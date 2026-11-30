@@ -361,7 +361,7 @@ describe('roster', () => {
     expect(people.map((p) => [p.name, p.employeeId, p.line])).toEqual([
       ['Chan', '10872482', 'UPL_CUT_SEW'],
       ['Mia', '10872483', 'UPL_GLUING'],
-      ['Leo', '', 'FACTORY_GENERAL'],
+      ['Leo', '', ''],
     ]);
   });
 

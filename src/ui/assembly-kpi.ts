@@ -10,7 +10,7 @@
  * whether each order met its Due Date. See `core/assembly-completions`.
  */
 
-import type { AssemblyAttendance, AssemblyDataLayer, AssemblyResult, AssemblyRosterPerson } from '../types/assembly';
+import type { AssemblyAttendance, AssemblyBoardCrew, AssemblyDataLayer, AssemblyResult, AssemblyRosterPerson } from '../types/assembly';
 import {
   attendanceByEmployee,
   attendanceWeeks,
@@ -20,6 +20,7 @@ import {
 } from '../core/attendance';
 import { firstWords, type HistoryRow } from '../core/assembly-history';
 import { lineLayout, type LineLayout } from '../../assembly/src/domain/lineLayout';
+import { planLanes } from '../core/assembly-crew';
 import { addDay, chartBuckets, efficiencySeries, personEfficiency, type Bucket, type EffPoint, type Grain } from '../core/assembly-efficiency';
 import { ASSEMBLY_THRESHOLDS, PRODUCTIVE_HOURS_PER_PERSON, colourClass } from '../core/assembly-metrics';
 import {
@@ -105,6 +106,7 @@ export function periodRange(key: PeriodKey, now: Date): { from: string; to: stri
  */
 let chosen: { period: PeriodKey; from: string; to: string } | null = null;
 let chosenPerson: string | null = null;
+let chosenLine: string | null = null;
 
 interface PageState {
   period: PeriodKey;
@@ -119,6 +121,8 @@ interface PageState {
    * table to one order.
    */
   person: string | null;
+  /** The line picked in the main table (a layout key): puts that line alone on the chart, beside the Total. */
+  line: string | null;
   job: string | null;
   loading: boolean;
   error: string;
@@ -127,6 +131,8 @@ interface PageState {
   rosterWarning: string | null;
   /** The board's line layout (from its plan); the built-in one until the plan is read. */
   layout: LineLayout;
+  /** The board's crew plan — who is on which order, which line each order sits on; null until (or unless) read. */
+  crew: AssemblyBoardCrew | null;
   /** Payroll's timesheets; null until read (or with none to read). */
   attendance: AssemblyAttendance | null;
   attendanceError: string;
@@ -158,6 +164,31 @@ function nameButton(name: string, active: string | null): string {
 /** The names cell beside People: who is on the line, or on the order. */
 const namesCell = (names: readonly string[], active: string | null): string =>
   `<td class="kpi-names">${names.map((name) => nameButton(name, active)).join('')}</td>`;
+
+/**
+ * A line's name in the main table: pressed, it puts that line alone on the
+ * Efficiency chart beside the Total; pressed again, every line.
+ */
+function lineButton(S: PageState, line: string): string {
+  const key = S.layout.lineOf(line)?.key ?? line;
+  const on = S.line === key;
+  return `<button type="button" class="kpi-line-pick${on ? ' a' : ''}" data-line-pick="${escapeHtml(key)}" title="${
+    on ? 'Show every line on the Efficiency chart' : `Show ${escapeHtml(line)} on the Efficiency chart`
+  }">${escapeHtml(line)}</button>`;
+}
+
+/**
+ * The people the board's plan has on no line in the period — on no order,
+ * on no lane, or on General: on leave or otherwise not on shift. Outside the
+ * TOTAL, which is who was planned on a line.
+ */
+function offShiftRow(off: readonly string[], active: string | null): string {
+  if (!off.length) return '';
+  const dash = '<td class="num">—</td>';
+  return `<tr class="kpi-idle kpi-offshift" title="On no line of the Assembly board's plan in this period — not allocated to any order (or left in General): on leave or not on shift. Not in the TOTAL."><th><span class="kpi-toggle-gap"></span><span class="kpi-mc-name">On leave</span></th><td class="kpi-material"></td>${dash.repeat(
+    3,
+  )}<td class="num">${off.length}</td>${namesCell(off, active)}${dash.repeat(4)}</tr>`;
+}
 
 /**
  * The metric cells of one row — a line, an order, or the floor. `names` is
@@ -203,32 +234,77 @@ interface Staffing {
   onShift: number;
 }
 
+/** The working days of From–To (every day when it holds no weekday). */
+function periodDays(from: string, to: string): string[] {
+  const all: string[] = [];
+  for (let d = from; d && d <= to && all.length < 400; d = addDay(d, 1)) all.push(d);
+  const weekdays = all.filter((d) => {
+    const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+    return wd !== 0 && wd !== 6;
+  });
+  return weekdays.length ? weekdays : all;
+}
+
 /**
- * Each line's people and the floor's: everyone on ASSY_Operator but
- * supervisors, managers and the lines not assessed, on their line on the
- * board (else their first Skill). On shift in the period = named on a
- * completion, or with hours on a timesheet, or — on the weekdays no timesheet
- * of theirs covers — not on leave on at least one of them.
+ * Each roster person's lane on the board's plan over From–To (a layout key),
+ * or null — on no order and on no lane, so not on shift (core/assembly-crew).
+ * Empty when the plan was not read.
  */
-function staffing(S: PageState, done: readonly CompletedOrderDay[]): { byLine: Map<string, Staffing>; total: Staffing } {
+function planLaneKeys(S: PageState): Map<string, string | null> {
+  if (!S.crew) return new Map();
+  // An order not placed on a line by hand is on the line its completions name.
+  const jobLine = new Map<string, string>();
+  for (const r of S.history ?? []) if (r.jobNum && r.planner) jobLine.set(r.jobNum, r.planner);
+  for (const d of completedOrderDays(S.rows)) if (d.line) jobLine.set(d.job, d.line);
+  return planLanes({
+    people: S.roster.map((r) => ({ id: r.id, placed: r.placed })),
+    crew: S.crew,
+    days: periodDays(S.from, S.to),
+    laneOf: (line) => {
+      const l = S.layout.lineOf(line);
+      return l && l.key !== 'FACTORY_GENERAL' ? l.key : null;
+    },
+    lineOfJob: (job) => jobLine.get(job) ?? null,
+  });
+}
+
+/**
+ * Each line's planned people and the floor's, from the board's actual
+ * arrangement (its saved plan) — not ASSY_Operator, which is only a
+ * reference. Supervisors, managers and the lines not assessed are left out.
+ * `off`: the people the plan has on no line (no order, no lane, or General) —
+ * on leave or otherwise not on shift; not in the TOTAL. On shift in the
+ * period (for the tooltip) = named on a completion, or with hours on a
+ * timesheet, or — on the weekdays no timesheet of theirs covers — not on
+ * leave on at least one of them.
+ */
+function staffing(
+  S: PageState,
+  done: readonly CompletedOrderDay[],
+): { byLine: Map<string, Staffing>; total: Staffing; off: string[] } {
+  const byLine = new Map<string, Staffing>();
+  const total: Staffing = { planned: 0, onShift: 0 };
+  const off: string[] = [];
+  if (!S.crew) return { byLine, total, off };
+  const lanes = planLaneKeys(S);
   const att = attendanceView(S);
   const clock = att ? attendanceByEmployee(att.entries, S.from, S.to) : new Map<string, PersonAttendance>();
   const named = new Set(done.flatMap((d) => d.people.map((p) => p.toLowerCase())));
-  const weekdays: string[] = [];
-  for (let d = S.from; d && d <= S.to && weekdays.length < 400; d = addDay(d, 1)) {
-    const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
-    if (wd !== 0 && wd !== 6) weekdays.push(d);
-  }
-  const byLine = new Map<string, Staffing>();
-  const total: Staffing = { planned: 0, onShift: 0 };
+  const weekdays = periodDays(S.from, S.to);
   for (const r of S.roster) {
-    if (OFF_THE_FLOOR.test(r.position) || notAssessed(S.layout, r.line)) continue;
+    if (OFF_THE_FLOOR.test(r.position)) continue;
+    const lane = lanes.get(r.id) ?? null;
+    if (lane && NOT_ASSESSED_LINES.has(lane)) continue;
+    if (!lane) {
+      off.push(r.name);
+      continue;
+    }
     const c = r.employeeId ? clock.get(r.employeeId) : undefined;
     const leave = new Set([...r.leaveDays, ...(c?.leaveDays ?? [])]);
     const unsheeted = weekdays.filter((d) => !(r.employeeId && att?.weeks.has(mondayOf(d))));
     const on =
       named.has(r.name.toLowerCase()) || (c ? c.direct + c.indirect > 0 : false) || unsheeted.some((d) => !leave.has(d));
-    const key = (S.layout.lineOf(r.line)?.name ?? '').toUpperCase();
+    const key = (S.layout.lineOf(lane)?.name ?? lane).toUpperCase();
     const held = byLine.get(key) ?? { planned: 0, onShift: 0 };
     held.planned++;
     total.planned++;
@@ -236,9 +312,9 @@ function staffing(S: PageState, done: readonly CompletedOrderDay[]): { byLine: M
       held.onShift++;
       total.onShift++;
     }
-    if (key) byLine.set(key, held);
+    byLine.set(key, held);
   }
-  return { byLine, total };
+  return { byLine, total, off: off.sort((a, b) => a.localeCompare(b)) };
 }
 
 /** Headline tiles: what the meeting opens with, before anyone drills in. */
@@ -283,6 +359,8 @@ interface TrendModel {
   target: number;
   /** Hours per line, stacked on the right axis; the stack is the Total's hours. Empty beside a person. */
   bars: TrendBarLayer[];
+  /** The line picked in the main table, by name; absent showing every line. */
+  picked?: string;
 }
 
 /** The Total line's colour: neutral, so it reads as the sum of the coloured lines. */
@@ -313,13 +391,19 @@ interface AttendanceView {
 function attendanceView(S: PageState): AttendanceView | null {
   if (!S.attendance || S.attendance.entries.length === 0) return null;
   const byEmployee = new Map(S.roster.filter((r) => r.employeeId).map((r) => [r.employeeId, r]));
+  const lanes = planLaneKeys(S);
   const entries = S.attendance.entries.filter((e) => byEmployee.has(e.employeeId) || /assembly/i.test(e.location));
   const unmatched = [...new Set(entries.filter((e) => !byEmployee.has(e.employeeId) && e.kind === 'direct').map((e) => e.name || e.employeeId))].sort();
   return {
     entries,
     weeks: attendanceWeeks(entries),
     byName: new Map(S.roster.map((r) => [r.name.toLowerCase(), r])),
-    groupOf: (id) => S.layout.lineOf(byEmployee.get(id)?.line ?? '')?.key ?? null,
+    // Hours go to the line the board's plan has the person on; without one,
+    // to where they were dragged, else the line their Skills name.
+    groupOf: (id) => {
+      const r = byEmployee.get(id);
+      return (r && lanes.get(r.id)) || S.layout.lineOf(r?.line ?? '')?.key || null;
+    },
     unmatched,
   };
 }
@@ -334,7 +418,7 @@ function pointDetail(p: EffPoint): string | null {
   return `${hoursOf(p.stdHours)} / ${hoursOf(hours)} h · ${how}`;
 }
 
-/** The From–To range's efficiency, in days, weeks or months: every line, or the person picked beside the whole floor. */
+/** The From–To range's efficiency, in days, weeks or months: every line, the line picked beside the Total, or the person picked beside the whole floor. */
 function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendModel | null {
   const att = attendanceView(S);
   const jobLine = new Map(
@@ -383,6 +467,23 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
       return v > 0.05 ? v : 0;
     });
     if (rest.some((v) => v > 0)) bars.push({ name: 'No line', color: NO_LINE_COLOUR, values: rest });
+    // A line picked in the main table: that line and its hours alone, the
+    // Total beside it (dashed) for comparison.
+    if (S.line) {
+      const picked = hist.lines.find((l) => l.key === S.line);
+      const name = S.layout.lineOf(S.line)?.name ?? S.line;
+      return {
+        grain,
+        labels,
+        target: ASSEMBLY_THRESHOLDS.effGreen,
+        series: [
+          ...(picked ? [toSeries(picked.name, lineColour(S.layout, picked.key), picked.points)] : []),
+          toSeries('Total', '#94a3b8', hist.floor, true),
+        ],
+        bars: picked ? [{ name: picked.name, color: lineColour(S.layout, picked.key), values: picked.points.map(hoursAt) }] : [],
+        picked: name,
+      };
+    }
     return {
       grain,
       labels,
@@ -421,7 +522,11 @@ function trendNote(S: PageState, model: TrendModel | null): string {
     }) ÷ hours: direct hours attended on days a timesheet in <code>Attendance</code> covers (● solid point), else the people confirmed on that day's completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (○ hollow point).${
       att ? '' : ' No timesheet read yet, so every point is the estimate.'
     }`,
-    model?.bars.length
+    model?.picked
+      ? `${escapeHtml(model.picked)} alone, picked in the table above${
+          model.series.length > 1 ? '' : ' (nothing of it in this range)'
+        }: its efficiency (left axis) and its hours (bars, right axis); dashed grey, the Total of every line. Press the line again, or ✕ All lines, for every line.`
+      : model?.bars.length
       ? `Bold dark line: Total, every line together (left axis). Bars: each line's hours, stacked (right axis); the stack is the Total's hours${
           model.bars.some((b) => b.name === 'No line') ? ', with grey for direct hours of people who have no line on ASSY_Operator' : ''
         }.`
@@ -431,7 +536,7 @@ function trendNote(S: PageState, model: TrendModel | null): string {
       ? `Dashed grey: the whole floor, for comparison.${
           who && !who.employeeId ? ` ${escapeHtml(S.person)} has no <code>EmployeeId</code> on ASSY_Operator, so their timesheet cannot be matched.` : ''
         }`
-      : 'Press a name to see that person beside the floor.',
+      : 'Press a name to see that person beside the floor, or a line in the table above to see that line alone.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -453,7 +558,7 @@ function trendCard(S: PageState, model: TrendModel | null): string {
   return `<div class="assembly-trend-card">
       <div class="trend-top">
         <div class="trend-legend">${legend}</div>
-        ${S.person ? '<button type="button" class="kpi-filter-clear" data-person-clear title="Every line">✕ All lines</button>' : ''}
+        ${S.person || S.line ? '<button type="button" class="kpi-filter-clear" data-person-clear title="Every line">✕ All lines</button>' : ''}
       </div>
       <div class="trend-plot" data-trend-plot>${
         model ? '' : '<div class="kpi-empty">Choose a From–To range.</div>'
@@ -729,11 +834,13 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
     rows: [],
     expanded: new Set(),
     person: chosenPerson,
+    line: chosenLine,
     job: null,
     loading: true,
     error: '',
     roster: [],
     rosterWarning: null,
+    crew: null,
     layout: lineLayout(),
     attendance: null,
     attendanceError: '',
@@ -782,9 +889,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
                   }</button>`
                 : '<span class="kpi-toggle-gap"></span>';
               return (
-                `<tr${line.orders.length ? '' : ' class="kpi-idle" title="People planned on this line, and no completion confirmed in this period"'}><th>${toggle}<span class="kpi-mc-name">${escapeHtml(
-                  line.line,
-                )}</span></th>${metricCells(line.summary, namesCell(line.summary.names, S.person), staff.byLine.get(line.line.toUpperCase()) ?? null)}</tr>` +
+                `<tr${line.orders.length ? '' : ' class="kpi-idle" title="People planned on this line, and no completion confirmed in this period"'}><th>${toggle}${lineButton(S, line.line)}</th>${metricCells(line.summary, namesCell(line.summary.names, S.person), staff.byLine.get(line.line.toUpperCase()) ?? null)}</tr>` +
                 (open
                   ? line.orders
                       .map(
@@ -806,7 +911,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
                   : '')
               );
             })
-            .join('');
+            .join('') + offShiftRow(staff.off, S.person);
 
     app.innerHTML = `
       <div class="kpi assembly-kpi">
@@ -841,7 +946,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
               <th title="Distinct orders with a completion in the period">Orders</th>
               <th title="Quantity Epicor shows finished">Qty</th>
               <th title="Standard hours of that quantity, as Epicor values it">Std h</th>
-              <th title="A line and the TOTAL: people named on its completions / people the Assembly board has on it. An order: people named as having finished it.">People</th>
+              <th title="A line and the TOTAL: people named on its completions / people the Assembly board's plan has on it (dragged to its lane, or allocated to its orders). An order: people named as having finished it.">People</th>
               <th class="kpi-names-head" title="Who they are — press a name to see their completions below">Names</th>
               <th title="Person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h — each person counted once for each day they are named on a completion">Used hours</th>
               <th title="Std h ÷ person-days (Used hours ÷ ${PRODUCTIVE_HOURS_PER_PERSON})">Std h / person-day</th>
@@ -862,7 +967,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         <div class="kpi-note">
           <div>Every figure comes from <code>ASSY_CompletedJobs</code>: one row per order finished on a day — what <code>CompletedJobs.csv</code> shows reported (every planner but PMD), once a supervisor has confirmed who finished it in the Assembly board's <b>✓ Completed</b> dialog. A big order finished over several days has a row for each day and is <b>one</b> order in every count.</div>
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
-          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board has on that line — where the supervisor put them, else the first line their Skills name, read the way the board reads it — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
+          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — the lane the supervisor dragged them to, else the line of the order they are allocated to (the line it was placed on, else the line its completions name), over the days of From–To — supervisors and managers excepted, leave included. <code>ASSY_Operator</code> Skills place nobody. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people the plan has on no line (allocated to no order, or left in General): not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
           <div><b>Used hours</b> = person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h, a person-day being one person named on at least one completion on one day. <b>Std h / person-day</b> = Std h ÷ person-days, and <b>Efficiency 🟢🟡🔴</b> is that over ${PRODUCTIVE_HOURS_PER_PERSON} h, the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
           <div><b>On time% 🟢🟡🔴</b> = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); in the Completions list a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the export's running total reached the order's quantity.</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted): <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>
@@ -903,6 +1008,8 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         const name = b.dataset.person!;
         S.person = S.person?.toLowerCase() === name.toLowerCase() ? null : name;
         chosenPerson = S.person;
+        // One thing on the chart at a time: a person, or a line.
+        if (S.person) S.line = chosenLine = null;
         render();
       }),
     );
@@ -916,8 +1023,17 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
     app.querySelector<HTMLButtonElement>('[data-person-clear]')?.addEventListener('click', () => {
       S.person = null;
       chosenPerson = null;
+      S.line = chosenLine = null;
       render();
     });
+    app.querySelectorAll<HTMLButtonElement>('[data-line-pick]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const key = b.dataset.linePick!;
+        S.line = chosenLine = S.line === key ? null : key;
+        if (S.line) S.person = chosenPerson = null;
+        render();
+      }),
+    );
     app.querySelector<HTMLButtonElement>('[data-clear-filter]')?.addEventListener('click', () => {
       S.person = null;
       chosenPerson = null;
@@ -961,7 +1077,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
   async function loadContext(): Promise<void> {
     const reason = (r: PromiseRejectedResult): string => (r.reason instanceof Error ? r.reason.message : String(r.reason));
     const [roster, attendance, history] = await Promise.allSettled([
-      dal.roster ? dal.roster() : Promise.resolve({ people: [], warning: null, layout: null }),
+      dal.roster ? dal.roster() : Promise.resolve({ people: [], warning: null, layout: null, crew: null }),
       dal.attendance ? dal.attendance() : Promise.resolve(null),
       dal.history ? dal.history() : Promise.resolve(null),
     ]);
@@ -976,6 +1092,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
       S.roster = roster.value.people;
       S.rosterWarning = roster.value.warning;
       if (roster.value.layout) S.layout = lineLayout(roster.value.layout);
+      S.crew = roster.value.crew ?? null;
     } else {
       S.rosterWarning = `ASSY_Operator not read (${roster.reason instanceof Error ? roster.reason.message : String(roster.reason)}): nobody without a completion is listed.`;
     }

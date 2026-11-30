@@ -2,7 +2,7 @@
 // per order finished on a day, confirmed on the Assembly board. `ASSY_Planning`
 // (the board's planning list, once `ASSY_Production`) is not read here: an
 // order leaves it once it is finished.
-import type { AssemblyDataLayer, AssemblyResult, AssemblyRosterPerson, EpicorCompletion } from '../../types/assembly';
+import type { AssemblyBoardCrew, AssemblyCrewWindow, AssemblyDataLayer, AssemblyResult, AssemblyRosterPerson, EpicorCompletion } from '../../types/assembly';
 import { fetchThroughThrottle } from './http';
 import { readCalendarDay, readSiteZone, type SiteZone } from './values';
 import { type ListField, resolveField } from '../../../assembly/src/data/sharepoint/fieldMap';
@@ -141,14 +141,19 @@ export function createAssemblyDataLayer(env: Record<string, string | undefined>,
       const body = await res.json() as { value?: Record<string, unknown>[] };
       // Days marked off on the board live in its saved plan, read the way the
       // board reads it. Without them the booked leave on the roster still counts.
-      let plan: BoardPlan = { leave: {}, lines: {}, layout: null };
+      let plan: BoardPlan | null = null;
       let warning: string | null = null;
       try {
         plan = await boardPlan(site, env.VITE_ASSEMBLY_PLAN_LIST || 'ASSY_Plans');
       } catch (e) {
-        warning = `The board's saved plan not read (${e instanceof Error ? e.message : String(e)}): only booked annual leave is counted, and lines come from Skills.`;
+        warning = `The board's saved plan not read (${e instanceof Error ? e.message : String(e)}): only booked annual leave is counted, nobody is planned on a line, and hours go to the line Skills name.`;
       }
-      return { people: rosterFrom(body.value ?? [], plan.leave, plan.lines), warning, layout: plan.layout };
+      return {
+        people: rosterFrom(body.value ?? [], plan?.leave ?? {}, plan?.lines ?? {}),
+        warning,
+        layout: plan?.layout ?? null,
+        crew: plan?.crew ?? null,
+      };
     },
     async attendance() {
       const folder = attendanceFolder(env);
@@ -179,6 +184,48 @@ interface BoardPlan {
   lines: Record<string, string>;
   /** The board's line layout — names, order, by process — or null when the plan has none. */
   layout: LayoutSettings | null;
+  /** Who is on which order, and which line each order sits on. */
+  crew: AssemblyBoardCrew;
+}
+
+const NO_CREW: AssemblyBoardCrew = { crew: {}, containers: {}, lastSeen: {} };
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** The plan's crew, containers and lastSeen, tolerating any shape a plan may hold. */
+export function crewFromPlan(plan: {
+  containers?: unknown;
+  assembly?: { orderCrewAssignments?: unknown; orderWorkers?: unknown; lastSeen?: unknown };
+}): AssemblyBoardCrew {
+  const a = plan.assembly ?? {};
+  const crew: Record<string, AssemblyCrewWindow[]> = {};
+  const windows = a.orderCrewAssignments && typeof a.orderCrewAssignments === 'object' ? (a.orderCrewAssignments as Record<string, unknown>) : {};
+  for (const [job, list] of Object.entries(windows)) {
+    if (!Array.isArray(list)) continue;
+    const out = list
+      .filter((w): w is Record<string, unknown> => !!w && typeof w === 'object' && (w as { workerId?: unknown }).workerId != null)
+      .map((w) => ({
+        workerId: String(w.workerId),
+        fromDay: isDay(w.fromDay) ? w.fromDay : null,
+        toDayExclusive: isDay(w.toDayExclusive) ? w.toDayExclusive : null,
+      }));
+    if (out.length) crew[job] = out;
+  }
+  // The shape crew was saved in before it had day windows: whole-order crews.
+  const legacy = a.orderWorkers && typeof a.orderWorkers === 'object' ? (a.orderWorkers as Record<string, unknown>) : {};
+  for (const [job, ids] of Object.entries(legacy)) {
+    if (crew[job] || !Array.isArray(ids)) continue;
+    crew[job] = ids.map((id) => ({ workerId: String(id), fromDay: null, toDayExclusive: null }));
+  }
+  const containers: Record<string, string[]> = {};
+  const held = plan.containers && typeof plan.containers === 'object' ? (plan.containers as Record<string, unknown>) : {};
+  for (const [line, jobs] of Object.entries(held)) {
+    if (line === '__pool__' || !Array.isArray(jobs) || !jobs.length) continue;
+    containers[line] = jobs.map(String);
+  }
+  const lastSeen: Record<string, string> = {};
+  const seen = a.lastSeen && typeof a.lastSeen === 'object' ? (a.lastSeen as Record<string, unknown>) : {};
+  for (const [job, day] of Object.entries(seen)) if (isDay(day)) lastSeen[job] = day;
+  return { crew, containers, lastSeen };
 }
 
 /**
@@ -200,9 +247,10 @@ async function boardPlan(site: string, listName: string): Promise<BoardPlan> {
     return hit.length === 1 ? String(hit[0].PlanJson ?? '') : null;
   };
   const head = await byTitle('current');
-  if (!head) return { leave: {}, lines: {}, layout: null };
+  if (!head) return { leave: {}, lines: {}, layout: null, crew: NO_CREW };
   const plan = JSON.parse(await readPlanText(head, byTitle, 'current')) as {
-    assembly?: { workerOnLeave?: Record<string, unknown>; workerLines?: Record<string, unknown> } & LayoutSettings;
+    containers?: unknown;
+    assembly?: { workerOnLeave?: Record<string, unknown>; workerLines?: Record<string, unknown>; orderCrewAssignments?: unknown; orderWorkers?: unknown; lastSeen?: unknown } & LayoutSettings;
   };
   const leave: Record<string, string[]> = {};
   for (const [id, days] of Object.entries(plan.assembly?.workerOnLeave ?? {})) {
@@ -219,7 +267,7 @@ async function boardPlan(site: string, listName: string): Promise<BoardPlan> {
     virtualLines: Array.isArray(a.virtualLines) ? a.virtualLines.filter((v) => v && typeof v.key === 'string' && typeof v.name === 'string') : [],
     lineOrder: Array.isArray(a.lineOrder) ? a.lineOrder.map(String) : [],
   };
-  return { leave, lines, layout };
+  return { leave, lines, layout, crew: crewFromPlan(plan) };
 }
 
 /** The name columns, in the order the board's own roster reader prefers them. */
@@ -266,12 +314,12 @@ export function rosterFrom(
       position: String(pick(['Position', 'Role', 'JobTitle']) ?? '').trim(),
       leaveDays: [...new Set([...booked, ...(marked[id] ?? [])])].sort(),
       employeeId: String(pick(['EmployeeId', 'EmployeeID', 'EmployeeNo', 'EmployeeNumber', 'PayrollId']) ?? '').trim().replace(/\.0+$/, ''),
-      // The board's own rule (operator.parser / lineOfWorkerToday): where the
-      // supervisor put them, else the first line their Skills name as the board
-      // reads that column, else General. Reading the raw first word left anyone
-      // whose Skills say "Final Assembly", "Assy", "Stool"… on no line here
-      // while the board showed them on one.
-      line: placed[id] ?? readSkills(pick(['Skills', 'Skill', 'SkillSet', 'Lines']))[0] ?? 'FACTORY_GENERAL',
+      // Where their timesheet hours go when the board's plan does not place
+      // them: where the supervisor put them, else the first line their Skills
+      // name, read the way the board reads that column. Planned staffing is
+      // read from the plan itself (core/assembly-crew), not from here.
+      line: placed[id] ?? readSkills(pick(['Skills', 'Skill', 'SkillSet', 'Lines']))[0] ?? '',
+      placed: placed[id] ?? '',
     });
   }
   return out;

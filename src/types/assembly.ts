@@ -62,6 +62,27 @@ export interface EpicorCompletion {
   confirmedAt: string;
 }
 
+/** One crew window of the board's plan: a person on an order from `fromDay` up to (not including) `toDayExclusive`; null = open-ended. */
+export interface AssemblyCrewWindow {
+  workerId: string;
+  fromDay: string | null;
+  toDayExclusive: string | null;
+}
+
+/**
+ * The board's actual arrangement, from its saved plan (`ASSY_Plans`): who is
+ * on which order and which line each order sits on. What KPIs · Assembly
+ * reads "planned" from — not `ASSY_Operator`, which is only a reference.
+ */
+export interface AssemblyBoardCrew {
+  /** Order (job number) → the people on it, by day window (`orderCrewAssignments`). */
+  crew: Record<string, AssemblyCrewWindow[]>;
+  /** Line key → the orders placed on it by hand (`containers`; the pool left out). */
+  containers: Record<string, string[]>;
+  /** Order → the last day it was in a planning export, i.e. still open (`lastSeen`). */
+  lastSeen: Record<string, string>;
+}
+
 /** One person on the Assembly roster (`ASSY_Operator`). */
 export interface AssemblyRosterPerson {
   /** The `ASSY_Operator` item id — the key the board files leave under. */
@@ -78,13 +99,14 @@ export interface AssemblyRosterPerson {
   /** Payroll's Employee Id (`ASSY_Operator.EmployeeId`): the key to their timesheet lines. '' when not filled in. */
   employeeId: string;
   /**
-   * The line their hours count towards, as the board names it: where the
-   * supervisor has put them (the saved plan's `workerLines`), else the first
+   * The line their hours count towards when the board's plan does not place
+   * them: where the supervisor has put them (`workerLines`), else the first
    * line their Skills name, read with the board's own rule
-   * (`assembly/src/data/sharepoint/skills.ts`); `FACTORY_GENERAL` when neither
-   * says, as on the board.
+   * (`assembly/src/data/sharepoint/skills.ts`). '' when neither says.
    */
   line: string;
+  /** The lane the supervisor dragged them to on the board (`workerLines`); '' when none. */
+  placed: string;
 }
 
 /** Payroll's timesheets as read from the Attendance folder. */
@@ -103,7 +125,13 @@ export interface AssemblyDataLayer {
    * says what could not be read (the board's leave), the roster still being
    * usable without it.
    */
-  roster?(): Promise<{ people: AssemblyRosterPerson[]; warning: string | null; layout?: LayoutSettings | null }>;
+  roster?(): Promise<{
+    people: AssemblyRosterPerson[];
+    warning: string | null;
+    layout?: LayoutSettings | null;
+    /** The board's crew plan; null when its saved plan could not be read. */
+    crew?: AssemblyBoardCrew | null;
+  }>;
   /** Every timesheet export in the Attendance folder; absent off SharePoint. */
   attendance?(): Promise<AssemblyAttendance>;
   /** Every entry of `CompletedJobs.csv` (standard hours by day and planner); absent off SharePoint. */

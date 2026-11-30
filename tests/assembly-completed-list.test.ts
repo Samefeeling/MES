@@ -198,9 +198,9 @@ it('names the roster the way the board does, each person once, with booked leave
     { Id: 10, Title: 'Sam Lee', Position: 'Supervisor' },
     { Id: 11, Title: '' },
   ], { '8': ['2026-11-18'], '7': ['2026-11-19'] })).toEqual([
-    { id: '7', name: 'Arisack', position: 'Operator', leaveDays: ['2026-11-19', '2026-11-20'], employeeId: '', line: 'FACTORY_GENERAL' },
-    { id: '8', name: 'Jimmy', position: '', leaveDays: ['2026-11-18'], employeeId: '', line: 'FACTORY_GENERAL' },
-    { id: '10', name: 'Sam Lee', position: 'Supervisor', leaveDays: [], employeeId: '', line: 'FACTORY_GENERAL' },
+    { id: '7', name: 'Arisack', position: 'Operator', leaveDays: ['2026-11-19', '2026-11-20'], employeeId: '', line: '', placed: '' },
+    { id: '8', name: 'Jimmy', position: '', leaveDays: ['2026-11-18'], employeeId: '', line: '', placed: '' },
+    { id: '10', name: 'Sam Lee', position: 'Supervisor', leaveDays: [], employeeId: '', line: '', placed: '' },
   ]);
 });
 
@@ -216,9 +216,10 @@ it('adds the days marked off on the board, from its saved plan', async () => {
   });
   const out = await dal().roster!();
   expect(out).toEqual({
-    people: [{ id: '8', name: 'Jimmy', position: '', leaveDays: ['2026-11-17', '2026-11-18'], employeeId: '', line: 'TABLE' }],
+    people: [{ id: '8', name: 'Jimmy', position: '', leaveDays: ['2026-11-17', '2026-11-18'], employeeId: '', line: 'TABLE', placed: 'TABLE' }],
     warning: null,
     layout: { lineNames: { UPL_GLUING: 'Upholstery' }, uplByProcess: true, virtualLines: [], lineOrder: ['TABLE', 'ASSY'] },
+    crew: { crew: {}, containers: {}, lastSeen: {} },
   });
 });
 

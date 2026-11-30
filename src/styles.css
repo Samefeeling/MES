@@ -1700,6 +1700,10 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .assembly-kpi .kpi-job-link{border-radius:6px;font-size:inherit}
 .assembly-kpi .kpi-name:hover,.assembly-kpi .kpi-job-link:hover{background:#eff6ff;border-color:var(--theme-dark)}
 .assembly-kpi .kpi-name.a,.assembly-kpi .kpi-job-link.a{background:var(--theme-dark);border-color:var(--theme-dark);color:#fff}
+.assembly-kpi .kpi-line-pick{border:0;background:none;padding:0 4px;margin:0 -4px;font:inherit;font-weight:inherit;color:inherit;cursor:pointer;border-radius:6px;vertical-align:middle}
+.assembly-kpi .kpi-line-pick:hover{background:#eff6ff;color:var(--theme-dark);text-decoration:underline}
+.assembly-kpi .kpi-line-pick.a{background:var(--theme-dark);color:#fff}
+.assembly-kpi tr.kpi-offshift th .kpi-mc-name{font-style:italic}
 .assembly-kpi tr.kpi-picked>*{background:#eff6ff}
 .assembly-kpi .kpi-filter{margin-left:10px;font-size:12px;font-weight:600;color:var(--tx)}
 .assembly-kpi .kpi-filter-clear{margin-left:8px;border:1px solid var(--bd);background:#fff;border-radius:6px;padding:1px 8px;font:inherit;font-size:12px;cursor:pointer}
