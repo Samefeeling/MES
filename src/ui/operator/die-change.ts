@@ -21,9 +21,9 @@ import { escapeHtml, openModal, closeModal } from '../modal';
 // check (1 Good · 2 Worn · 3 Damaged) that builds the die's health
 // history for the toolroom. EventKey includes the block's first slot, so a
 // later independent change on the same job does not overwrite this one.
-// The checks are PMD_DieChangeLog's 1 / 2 / 3 Choice columns. A press owes
-// one log with "Die" ticked per shift: the first D asks for it without a
-// Skip, later D's do not ask, and sign-off asks if it is still missing.
+// The checks are PMD_DieChangeLog's 1 / 2 / 3 Choice columns. D (Die
+// Change) and I (Insert Change) behave the same: each continuous block asks
+// for its log once, Skip is allowed, and sign-off does not check for it.
 
 interface DieChangeEventRef {
   start: number;
@@ -53,41 +53,9 @@ export function dieChangeEventsTouching(slots: number[]): DieChangeEventRef[] {
   return [...byStart.values()].sort((a, b) => a.start - b.start);
 }
 
-/**
- * Whether this press has a die change logged this shift — a saved Die Change
- * Log with "Die" ticked, whichever order it was filed under. One is what a
- * shift owes: the first D asks for it and will not take Skip, and once it is
- * saved no later D asks again. Throws when the log cannot be read.
- */
-async function shiftDieChangeLogged(): Promise<boolean> {
-  if (!dalRef.listDieChangeLog) return true;
-  const day = sid().slice(0, 10);
-  const norm = (v: string): string => v.trim().toUpperCase();
-  return (await dalRef.listDieChangeLog()).some(
-    (r) =>
-      norm(r.machineCode) === norm(S!.mc) &&
-      r.date === day &&
-      norm(r.shift) === norm(S!.shiftCode) &&
-      r.changeOver.includes('Die'),
-  );
-}
-
 export function maybeOpenDieChangeLog(code: StatusCode, events: DieChangeEventRef[]): void {
   if (!dalRef.createDieChangeLog || !S!.selJob) return;
   void (async () => {
-    if (code === 'D') {
-      // One die change log per press per shift, and it is not optional.
-      let logged: boolean;
-      try {
-        logged = await shiftDieChangeLogged();
-      } catch (e) {
-        console.warn('[pmd] die change log read failed:', e);
-        toast('Could not read the Die Change Log — it will be asked for at sign-off', 'warn');
-        return;
-      }
-      if (!logged) await openDieChangeLogModal(code, events[0], { required: true });
-      return;
-    }
     // A dragged range can skip slots occupied by another job, producing two
     // disjoint D/I blocks. Prompt for each block in sequence so every
     // continuous event gets its own row; opening them all at once would make
@@ -96,35 +64,6 @@ export function maybeOpenDieChangeLog(code: StatusCode, events: DieChangeEventRe
   })().catch((e) => {
       console.error('[pmd] die change log open failed:', e);
     });
-}
-
-/**
- * Sign-off's check that the shift's die change was logged: the selected
- * order has D on the timeline and the press has no Die Change Log this shift
- * (the popup was closed by a reload, or its save failed). Opens the required
- * log for the order's first D block; true when sign-off may go on.
- */
-export async function dieChangeLoggedForSignoff(): Promise<boolean> {
-  if (!dalRef.createDieChangeLog || !S!.selJob) return true;
-  const dSlots = S!.prod
-    .filter((r) => r.jobNumber === S!.selJob && r.statusCode === 'D')
-    .map((r) => r.slotIndex);
-  if (!dSlots.length) return true;
-  try {
-    if (await shiftDieChangeLogged()) return true;
-  } catch (e) {
-    toast(`Could not read the Die Change Log — try sign-off again (${e instanceof Error ? e.message : e})`, 'err');
-    return false;
-  }
-  const [event] = dieChangeEventsTouching(dSlots);
-  if (!event) return true;
-  toast('This shift has a die change (D): fill in the Die Change Log before signing off', 'warn');
-  await openDieChangeLogModal('D', event, { required: true });
-  try {
-    return await shiftDieChangeLogged();
-  } catch {
-    return false;
-  }
 }
 
 async function eventDieChangeLog(event: DieChangeEventRef): Promise<DieChangeLog | undefined> {
@@ -137,12 +76,7 @@ async function eventDieChangeLog(event: DieChangeEventRef): Promise<DieChangeLog
   }
 }
 
-async function openDieChangeLogModal(
-  trigger: StatusCode,
-  event: DieChangeEventRef,
-  opts: { required?: boolean } = {},
-): Promise<void> {
-  const required = !!opts.required;
+async function openDieChangeLogModal(trigger: StatusCode, event: DieChangeEventRef): Promise<void> {
   const saved = await eventDieChangeLog(event);
   const existing = saved != null;
   // The checks are PMD_DieChangeLog's own condition columns, so one the
@@ -232,10 +166,9 @@ async function openDieChangeLogModal(
   const mc = openModal(`<div class="bd-modal dcl-modal">
     <h2 class="bd-title dcl-title">🔁 Die Change Log${existing ? ' — edit' : ''}</h2>
     <p class="bd-sub dcl-editnote"><i>Timeline slots ${event.start + 1}–${event.end + 1} · one SharePoint row for this continuous event${existing ? ' · editing the saved row' : ''}.</i></p>
-    ${required ? '<p class="dcl-required"><b>Required:</b> one Die Change Log per press per shift. Once it is saved, no other D this shift asks for it.</p>' : ''}
     <div class="dcl-row">
       <label>Die setter<select data-dcl="setter">${setterOpts}</select></label>
-      <span class="dcl-cos">Change over ${required ? co('Die', true).replace('<input ', '<input disabled ') : co('Die', coChecked('Die', trigger === 'D'))}${co('Insert', coChecked('Insert', trigger === 'I'))}${co('Space In', coChecked('Space In', false))}${co('SpaceOut', coChecked('SpaceOut', false))}</span>
+      <span class="dcl-cos">Change over ${co('Die', coChecked('Die', trigger === 'D'))}${co('Insert', coChecked('Insert', trigger === 'I'))}${co('Space In', coChecked('Space In', false))}${co('SpaceOut', coChecked('SpaceOut', false))}</span>
     </div>
     <div class="dcl-row">
       <label>Die OUT<select data-dcl="out">${dieOpts(dieSel(saved?.dieNumberOut, dieOut?.dieNumber))}</select></label>
@@ -257,7 +190,7 @@ async function openDieChangeLogModal(
     <div class="dcl-signoff" data-dcl-signoff aria-live="polite"></div>
     <div class="bd-actions">
       <button class="btn-primary-big" data-dcl-save>${existing ? 'Update' : 'Save'} Die Change Log</button>
-      ${required ? '<button class="btn-ghost-big" data-dcl-skip hidden>Close — asked again at sign-off</button>' : '<button class="btn-ghost-big" data-dcl-skip>Skip</button>'}
+      <button class="btn-ghost-big" data-dcl-skip>Skip</button>
     </div>
   </div>`);
   let resolveModal!: () => void;
@@ -270,12 +203,11 @@ async function openDieChangeLogModal(
     finished = true;
     resolveModal();
   };
-  // Backdrop dismissal is equivalent to Skip for queue progression. A
-  // required log has no Skip, so the backdrop does nothing.
+  // Backdrop dismissal is equivalent to Skip for queue progression.
   const backdrop = document.getElementById('modal');
   if (backdrop) {
     backdrop.onclick = (e) => {
-      if (e.target !== backdrop || required) return;
+      if (e.target !== backdrop) return;
       closeModal();
       finish();
     };
@@ -347,8 +279,6 @@ async function openDieChangeLogModal(
       const changeOver = Array.from(
         mc.querySelectorAll<HTMLInputElement>('.dcl-co input:checked'),
       ).map((c) => c.value);
-      // What makes a required log count for the shift (shiftDieChangeLogged).
-      if (required && !changeOver.includes('Die')) changeOver.unshift('Die');
       const outDie = dies.find((d) => d.dieNumber === val('out'));
       const inDie = dies.find((d) => d.dieNumber === val('in'));
       const btn = mc.querySelector<HTMLButtonElement>('[data-dcl-save]');
@@ -394,9 +324,6 @@ async function openDieChangeLogModal(
           btn.disabled = false;
           btn.textContent = `${existing ? 'Update' : 'Save'} Die Change Log`;
         }
-        // A required log that cannot be saved must not trap the press: it
-        // may be closed now, and sign-off asks for it again.
-        mc.querySelector<HTMLButtonElement>('[data-dcl-skip]')?.removeAttribute('hidden');
       }
     })();
   });

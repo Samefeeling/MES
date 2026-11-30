@@ -12,7 +12,6 @@ import {
 } from './data';
 import { isSupervisor, clearSupervisor } from '../supervisor-auth';
 import { reopenedForCorrection, isJobLocked, lockInfo } from './lock';
-import { dieChangeLoggedForSignoff } from './die-change';
 import { jobTotals } from './index';
 import { openModal, escapeHtml, closeModal } from '../modal';
 import { multiFillApply } from './status-picker';
@@ -94,10 +93,6 @@ export async function openSaveSignoffModal(): Promise<void> {
     );
     return;
   }
-  // A shift with a die change owes its Die Change Log (one per press per
-  // shift). Exempt as the gaps gate is: a supervisor correcting data, or a
-  // reopened order whose timeline was already accepted.
-  if (!isSupervisor() && !reopenedForCorrection() && !(await dieChangeLoggedForSignoff())) return;
   // A hot stamp batch signs off as one list: Good and Reject per order, no
   // Count Start / End — see ./batch and core/hs-batch.
   if (batchCompanions().length) {
