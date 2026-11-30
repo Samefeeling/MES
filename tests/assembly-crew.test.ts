@@ -44,7 +44,29 @@ describe('planned staffing from the board plan', () => {
     expect(lanes.get('2')).toBe('ASSY');
   });
 
-  it('nobody is placed by Skills: on no order and no lane, or in General, is not on shift', () => {
+  it('with no drag and no order that day, the lane the board first put them on (first Skill)', () => {
+    const lanes = planLanes({
+      people: [
+        { id: '1', placed: '', initial: 'Foaming' },
+        { id: '2', placed: '', initial: 'TABLE' },
+        { id: '3', placed: '', initial: 'FACTORY_GENERAL' },
+      ],
+      crew: {
+        // Person 2 is on an Assembly order for two of the three days.
+        crew: { J1: [{ workerId: '2', fromDay: '2026-12-01', toDayExclusive: null }] },
+        containers: { ASSY: ['J1'] },
+        lastSeen: {},
+      },
+      days,
+      laneOf,
+      lineOfJob: () => null,
+    });
+    expect(lanes.get('1')).toBe('UPL_GLUING');
+    expect(lanes.get('2')).toBe('ASSY');
+    expect(lanes.get('3')).toBeNull();
+  });
+
+  it('on no order and no lane with no Skill, or in General, is not on shift', () => {
     const lanes = planLanes({
       people: [
         { id: '1', placed: '' },

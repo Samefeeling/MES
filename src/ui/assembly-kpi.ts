@@ -185,7 +185,7 @@ function lineButton(S: PageState, line: string): string {
 function offShiftRow(off: readonly string[], active: string | null): string {
   if (!off.length) return '';
   const dash = '<td class="num">—</td>';
-  return `<tr class="kpi-idle kpi-offshift" title="On no line of the Assembly board's plan in this period — not allocated to any order (or left in General): on leave or not on shift. Not in the TOTAL."><th><span class="kpi-toggle-gap"></span><span class="kpi-mc-name">On leave</span></th><td class="kpi-material"></td>${dash.repeat(
+  return `<tr class="kpi-idle kpi-offshift" title="In General, or on no lane, on the Assembly board in this period: on leave or not on shift. Not in the TOTAL."><th><span class="kpi-toggle-gap"></span><span class="kpi-mc-name">On leave</span></th><td class="kpi-material"></td>${dash.repeat(
     3,
   )}<td class="num">${off.length}</td>${namesCell(off, active)}${dash.repeat(4)}</tr>`;
 }
@@ -247,7 +247,7 @@ function periodDays(from: string, to: string): string[] {
 
 /**
  * Each roster person's lane on the board's plan over From–To (a layout key),
- * or null — on no order and on no lane, so not on shift (core/assembly-crew).
+ * or null — in General or on no lane, so not on shift (core/assembly-crew).
  * Empty when the plan was not read.
  */
 function planLaneKeys(S: PageState): Map<string, string | null> {
@@ -257,7 +257,7 @@ function planLaneKeys(S: PageState): Map<string, string | null> {
   for (const r of S.history ?? []) if (r.jobNum && r.planner) jobLine.set(r.jobNum, r.planner);
   for (const d of completedOrderDays(S.rows)) if (d.line) jobLine.set(d.job, d.line);
   return planLanes({
-    people: S.roster.map((r) => ({ id: r.id, placed: r.placed })),
+    people: S.roster.map((r) => ({ id: r.id, placed: r.placed, initial: r.line })),
     crew: S.crew,
     days: periodDays(S.from, S.to),
     laneOf: (line) => {
@@ -967,7 +967,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         <div class="kpi-note">
           <div>Every figure comes from <code>ASSY_CompletedJobs</code>: one row per order finished on a day — what <code>CompletedJobs.csv</code> shows reported (every planner but PMD), once a supervisor has confirmed who finished it in the Assembly board's <b>✓ Completed</b> dialog. A big order finished over several days has a row for each day and is <b>one</b> order in every count.</div>
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
-          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — the lane the supervisor dragged them to, else the line of the order they are allocated to (the line it was placed on, else the line its completions name), over the days of From–To — supervisors and managers excepted, leave included. <code>ASSY_Operator</code> Skills place nobody. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people the plan has on no line (allocated to no order, or left in General): not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
+          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people the board has in General or on no lane: not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
           <div><b>Used hours</b> = person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h, a person-day being one person named on at least one completion on one day. <b>Std h / person-day</b> = Std h ÷ person-days, and <b>Efficiency 🟢🟡🔴</b> is that over ${PRODUCTIVE_HOURS_PER_PERSON} h, the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
           <div><b>On time% 🟢🟡🔴</b> = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); in the Completions list a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the export's running total reached the order's quantity.</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted): <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>

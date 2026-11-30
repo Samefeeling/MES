@@ -9,11 +9,12 @@
  *   2. otherwise they are on the line of the order they are crewed on that
  *      day (`orderCrewAssignments`; the order's line is the one it was placed
  *      on by hand, `containers`, else the line its completions name);
- *   3. otherwise they are on no line — not allocated to any order, so not on
- *      shift. `ASSY_Operator.Skills` is only a reference and places nobody.
+ *   3. otherwise they are on the lane the board first put them on — the first
+ *      line their `ASSY_Operator.Skills` name — until the supervisor moves
+ *      them or allocates them to an order (the board's initial placement).
  *
- * A lane of General (the board's holding lane) counts as no line: people
- * there have no work on the plan. A period of several days puts a person on
+ * So the plan reads exactly as the board's lanes look. A lane of General (the
+ * board's holding lane), or no lane at all, counts as no line: not on shift. A period of several days puts a person on
  * the line the plan has them on most often (the later one on a tie), so each
  * person counts on one line and the lines add up to the TOTAL.
  *
@@ -24,7 +25,12 @@
 import type { AssemblyBoardCrew } from '../types/assembly';
 
 export interface PlanLaneInput {
-  people: ReadonlyArray<{ id: string; placed: string }>;
+  /**
+   * `placed`: the lane the supervisor dragged them to ('' when none).
+   * `initial`: the lane the board starts them on, the first line their Skills
+   * name ('' when none).
+   */
+  people: ReadonlyArray<{ id: string; placed: string; initial?: string }>;
   crew: AssemblyBoardCrew;
   /** The working days of the period, `YYYY-MM-DD`, ascending. */
   days: readonly string[];
@@ -66,6 +72,7 @@ export function planLanes(input: PlanLaneInput): Map<string, string | null> {
       out.set(p.id, input.laneOf(p.placed));
       continue;
     }
+    const initial = p.initial ? input.laneOf(p.initial) : null;
     const tally = new Map<string, { n: number; last: string }>();
     for (const day of days) {
       const hit = (byWorker.get(p.id) ?? []).find((w) => {
@@ -73,7 +80,7 @@ export function planLanes(input: PlanLaneInput): Map<string, string | null> {
         const seen = crew.lastSeen[w.job];
         return !seen || day <= seen;
       });
-      const lane = hit ? laneOfJob(hit.job) : null;
+      const lane = (hit ? laneOfJob(hit.job) : null) ?? initial;
       if (!lane) continue;
       const t = tally.get(lane) ?? { n: 0, last: '' };
       t.n++;
