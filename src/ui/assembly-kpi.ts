@@ -172,12 +172,15 @@ function metricCells(
 ): string {
   const t = ASSEMBLY_THRESHOLDS;
   const on = onTimeOf(sum);
-  // A line's or the floor's People: on shift / planned. An order's: who finished it.
+  // A line's or the floor's People: who worked on it (named on its
+  // completions) / who the board has on it. An order's: who finished it.
   const peopleCell =
     people && people.planned
-      ? `<td class="num" title="${people.onShift} of the ${people.planned} people planned on it were on shift in this period${
-          sum.people ? `; ${sum.people} named on its completions` : ''
-        }">${people.onShift}/${people.planned}</td>`
+      ? `<td class="num${sum.people < people.planned ? ' red' : ''}" title="${sum.people} named on its completions in this period · ${
+          people.planned
+        } on it on the Assembly board${
+          people.planned > people.onShift ? ` (${people.planned - people.onShift} of them on leave or not at work all period)` : ''
+        }">${sum.people} <span class="kpi-exp">/${people.planned}</span></td>`
       : cell(n(sum.people));
   return (
     `<td class="kpi-material"${material ? ` title="${escapeHtml(material)}"` : ''}>${escapeHtml(firstWords(material))}</td>` +
@@ -186,7 +189,8 @@ function metricCells(
     cell(h(sum.stdHours)) +
     peopleCell +
     names +
-    cell(n(sum.personDays)) +
+    // Used hours: each person-day named on a completion at a full shift.
+    cell(sum.personDays ? h(sum.personDays * PRODUCTIVE_HOURS_PER_PERSON) : '—') +
     cell(sum.perPersonDay === null ? '—' : sum.perPersonDay.toFixed(2)) +
     cell(pct(sum.efficiency), colourClass(sum.efficiency, t.effGreen, t.effAmber)) +
     cell(pct(on), colourClass(on, t.onTimeGreen, t.onTimeAmber))
@@ -837,10 +841,10 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
               <th title="Distinct orders with a completion in the period">Orders</th>
               <th title="Quantity Epicor shows finished">Qty</th>
               <th title="Standard hours of that quantity, as Epicor values it">Std h</th>
-              <th title="A line and the TOTAL: people on shift / people planned on it (ASSY_Operator, on their line on the board). An order: people named as having finished it.">People</th>
+              <th title="A line and the TOTAL: people named on its completions / people the Assembly board has on it. An order: people named as having finished it.">People</th>
               <th class="kpi-names-head" title="Who they are — press a name to see their completions below">Names</th>
-              <th title="One person named on at least one completion on one day">Person-days</th>
-              <th title="Std h ÷ Person-days">Std h / person-day</th>
+              <th title="Person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h — each person counted once for each day they are named on a completion">Used hours</th>
+              <th title="Std h ÷ person-days (Used hours ÷ ${PRODUCTIVE_HOURS_PER_PERSON})">Std h / person-day</th>
               <th title="Std h / person-day ÷ ${PRODUCTIVE_HOURS_PER_PERSON} h">Efficiency</th>
               <th>On time%</th>
             </tr></thead>
@@ -858,8 +862,8 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         <div class="kpi-note">
           <div>Every figure comes from <code>ASSY_CompletedJobs</code>: one row per order finished on a day — what <code>CompletedJobs.csv</code> shows reported (every planner but PMD), once a supervisor has confirmed who finished it in the Assembly board's <b>✓ Completed</b> dialog. A big order finished over several days has a row for each day and is <b>one</b> order in every count.</div>
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
-          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>on shift / planned</b>: planned = the people on <code>ASSY_Operator</code> whose line on the board (else their first Skill) is that line, supervisors and managers excepted; on shift = those named on a completion, with hours on a timesheet, or — on weekdays no timesheet of theirs covers — not on leave on at least one of them. A line with people planned and nothing confirmed still has a row. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
-          <div><b>Person-days</b> = each person counted once for each day they are named on a completion. <b>Std h / person-day</b> = Std h ÷ Person-days, and <b>Efficiency 🟢🟡🔴</b> is that over ${PRODUCTIVE_HOURS_PER_PERSON} h, the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
+          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board has on that line — where the supervisor put them, else the first line their Skills name, read the way the board reads it — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
+          <div><b>Used hours</b> = person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h, a person-day being one person named on at least one completion on one day. <b>Std h / person-day</b> = Std h ÷ person-days, and <b>Efficiency 🟢🟡🔴</b> is that over ${PRODUCTIVE_HOURS_PER_PERSON} h, the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
           <div><b>On time% 🟢🟡🔴</b> = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); in the Completions list a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the export's running total reached the order's quantity.</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted): <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>
           <div><b>Timesheets</b> are payroll's weekly exports in the <code>Attendance</code> folder beside Planning.csv (sheet <code>Export</code>), matched to people by <code>EmployeeId</code> on ASSY_Operator. <b>Direct h</b> = Total Duration of the lines at a Direct location (the 54-minute break already out of it), leave and Indirect excepted. By person's <b>Hours</b> are a person's direct hours on the days a timesheet of theirs covers, and ${PRODUCTIVE_HOURS_PER_PERSON} h for each other day they are named on a completion (marked *); their Efficiency is Std h ÷ Hours. <b>Efficiency</b> (the chart) covers From–To in days (up to 14 days), weeks (up to 26 weeks) or months: Std h finished in <code>CompletedJobs.csv</code> ÷ hours, by line — on a day a timesheet covers, the direct hours attended (a person's hours go to their line on the board, else the first line of their Skills); on any other day, the people confirmed on that day's completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (hollow points).</div>

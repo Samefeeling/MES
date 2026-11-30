@@ -360,9 +360,19 @@ describe('roster', () => {
     );
     expect(people.map((p) => [p.name, p.employeeId, p.line])).toEqual([
       ['Chan', '10872482', 'UPL_CUT_SEW'],
-      ['Mia', '10872483', 'Gluing'],
-      ['Leo', '', ''],
+      ['Mia', '10872483', 'UPL_GLUING'],
+      ['Leo', '', 'FACTORY_GENERAL'],
     ]);
+  });
+
+  it('reads Skills the way the board does, so a person is on the line the board shows them on', () => {
+    const people = rosterFrom([
+      { Id: 1, PreferName: 'Arisack', Skills: 'Final Assembly, Table' },
+      { Id: 2, PreferName: 'Luis', Skills: ['Assy'] },
+      { Id: 3, PreferName: 'Nisha', Skills: 'Cut & Sew' },
+      { Id: 4, PreferName: 'Ibrahim', Skills: 'Forklift, Upholstery' },
+    ]);
+    expect(people.map((p) => p.line)).toEqual(['ASSY', 'ASSY', 'UPL_CUT_SEW', 'UPL_GLUING']);
   });
 });
 

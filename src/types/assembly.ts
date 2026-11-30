@@ -80,7 +80,9 @@ export interface AssemblyRosterPerson {
   /**
    * The line their hours count towards, as the board names it: where the
    * supervisor has put them (the saved plan's `workerLines`), else the first
-   * line their Skills name. '' when neither says.
+   * line their Skills name, read with the board's own rule
+   * (`assembly/src/data/sharepoint/skills.ts`); `FACTORY_GENERAL` when neither
+   * says, as on the board.
    */
   line: string;
 }

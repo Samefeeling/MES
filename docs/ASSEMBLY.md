@@ -31,9 +31,9 @@ A **Names** column beside People shows who is on each line and each order. Press
 | Material | On each order under a line: the part's description, its first six words (hover for all of it) — `EpicorPartDescription`, written by the board since 23/11/2026 (the column is added to `ASSY_CompletedJobs` automatically), else `JobAsmbl_Description` from `CompletedJobs.csv` for that order. |
 | Orders | Distinct orders with a completion in the period. |
 | Qty / Std h | Epicor's quantity and standard hours (`LaborDtl_LaborQty`, `LaborDtl_LaborHrs` — standard hours, not clocked time). |
-| People | On a line and the TOTAL: **on shift / planned** (e.g. 11/15). Planned = the people on `ASSY_Operator` whose line on the board (`workerLines`, else their first Skill) is that line, supervisors, managers and TBP excepted. On shift = named on a completion in the period, or with hours on a timesheet, or — on the weekdays no timesheet of theirs covers — not on leave on at least one of them. A line with people planned and nothing confirmed still gets a row. On an order: the people named as having finished it. |
-| Person-days | Each person counted once for each day they are named on a completion. |
-| Std h / person-day | Std h ÷ Person-days. |
+| People | On a line and the TOTAL: **worked / planned** (e.g. 12/15), written like Output/plan on KPIs · PMD. Worked = the people named on its completions in the period (the TOTAL counts each person once). Planned = the people the Assembly board has on that line — where the supervisor put them (`workerLines`), else the first line their Skills name, read with the board's own rule (`assembly/src/data/sharepoint/skills.ts`), else General — supervisors, managers and TBP excepted, leave included. Red when fewer worked than were planned; the tooltip says how many of the planned were on leave or not at work all period. A line with people planned and nothing confirmed still gets a row. On an order: the people named as having finished it. |
+| Used hours | Person-days × 7.5 h; a person-day is one person named on at least one completion on one day. |
+| Std h / person-day | Std h ÷ person-days. |
 | Efficiency | Std h / person-day ÷ 7.5 h (the 07:00–15:30 shift less morning tea and lunch). 🟢 ≥ 90% · 🟡 ≥ 75%. It counts **finished** work only: a day spent on an order finished on a later day earns nothing that day, so it reads low for anyone on long orders. |
 | On time% | Orders finished in full in the period on or before their Due Date ÷ orders finished in full with a Due Date (see below). 🟢 ≥ 95% · 🟡 ≥ 85%. |
 

@@ -14,7 +14,8 @@
  */
 
 import { WorkerId } from '@/domain/ids';
-import { LINES, type LineKey, type Worker, type WorkKind } from '@/domain/assembly';
+import type { Worker, WorkKind } from '@/domain/assembly';
+import { readSkills, skillParts } from './skills';
 import type { ListItemFields } from './lists.client';
 import type { ParseOutcome } from '@/data/parsers/types';
 
@@ -32,24 +33,6 @@ type Column = keyof typeof COLUMNS;
 
 const norm = (s: string): string => s.replace(/[\s_.-]+/g, '').toLowerCase();
 
-/** What people write in the Skills column → the line it qualifies them for. */
-const SKILL_TO_LINE: [RegExp, LineKey][] = [
-  // Cutting before upholstery: "cutsew" starts with neither prefix of the
-  // other, but the intent is worth being explicit about.
-  [/^(?:upl)?(?:cut(?:ting)?(?:\/|&|and)?sew(?:ing)?|cutting|sewing|cut)$/, 'UPL_CUT_SEW'],
-  [/^(?:upl)?(?:smartsofties?|softies?|sotie)(?:\(sss\))?$/, 'UPL_SOFTIE'],
-  [/^(?:upl)?(?:glue|gluing)$/, 'UPL_GLUING'],
-  // "UPL" / "Upholstery" used to name one lane covering three benches. It now
-  // means Gluing, the bench that kept the bulk of that work. Nobody is put on
-  // the SSS bench by a word: that one is named, or it is not held.
-  [/^(upl|uph|upholster)/, 'UPL_GLUING'],
-  [/^(tbp)/, 'TBP'],
-  [/^(table|tbl)/, 'TABLE'],
-  [/^(assy|asm|assembl|finalassembl|sofa|chair)/, 'ASSY'],
-  [/^(general|factory)/, 'FACTORY_GENERAL'],
-  [/^(pmd|mould|mold)$/, 'PMD'],
-];
-
 /**
  * Trades within a line, written in the same column as the lines. A roster that
  * names none behaves exactly as it did before trades existed.
@@ -59,26 +42,6 @@ const SKILL_TO_KIND: [RegExp, WorkKind][] = [
   [/^(cut|cutsew|cutandsew|sew|sewing)/, 'cut-sew'],
   [/^(upholster)/, 'upholstery'],
 ];
-
-const skillParts = (raw: unknown): string[] => {
-  if (raw && typeof raw === 'object' && 'results' in raw) return skillParts(raw.results);
-  return Array.isArray(raw) ? raw.flatMap(skillParts) : String(raw ?? '').split(/[,;|+\n]+/);
-};
-
-function readSkills(raw: unknown): LineKey[] {
-  const out: LineKey[] = [];
-  for (const part of skillParts(raw)) {
-    const key = norm(part);
-    if (!key) continue;
-    const exact = LINES.find(line => norm(line.key) === key || norm(line.name) === key);
-    if (exact) { if (!out.includes(exact.key)) out.push(exact.key); continue; }
-    const aliases: Record<string, LineKey> = { 'cut/sewing': 'UPL_CUT_SEW', cutsewing: 'UPL_CUT_SEW', cutting: 'UPL_CUT_SEW', sewing: 'UPL_CUT_SEW', 'cut&sew': 'UPL_CUT_SEW', gluing: 'UPL_GLUING', softie: 'UPL_SOFTIE', sss: 'UPL_SOFTIE', stool: 'ASSY', seats: 'ASSY' };
-    if (aliases[key]) { if (!out.includes(aliases[key])) out.push(aliases[key]); continue; }
-    const hit = SKILL_TO_LINE.find(([re]) => re.test(key));
-    if (hit && !out.includes(hit[1])) out.push(hit[1]);
-  }
-  return out;
-}
 
 /**
  * The trades named in `Skills`, if any. `UPL` alone says which line; `UPL,

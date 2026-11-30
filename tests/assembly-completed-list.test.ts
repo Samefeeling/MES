@@ -198,9 +198,9 @@ it('names the roster the way the board does, each person once, with booked leave
     { Id: 10, Title: 'Sam Lee', Position: 'Supervisor' },
     { Id: 11, Title: '' },
   ], { '8': ['2026-11-18'], '7': ['2026-11-19'] })).toEqual([
-    { id: '7', name: 'Arisack', position: 'Operator', leaveDays: ['2026-11-19', '2026-11-20'], employeeId: '', line: '' },
-    { id: '8', name: 'Jimmy', position: '', leaveDays: ['2026-11-18'], employeeId: '', line: '' },
-    { id: '10', name: 'Sam Lee', position: 'Supervisor', leaveDays: [], employeeId: '', line: '' },
+    { id: '7', name: 'Arisack', position: 'Operator', leaveDays: ['2026-11-19', '2026-11-20'], employeeId: '', line: 'FACTORY_GENERAL' },
+    { id: '8', name: 'Jimmy', position: '', leaveDays: ['2026-11-18'], employeeId: '', line: 'FACTORY_GENERAL' },
+    { id: '10', name: 'Sam Lee', position: 'Supervisor', leaveDays: [], employeeId: '', line: 'FACTORY_GENERAL' },
   ]);
 });
 

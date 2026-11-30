@@ -7,6 +7,7 @@ import { fetchThroughThrottle } from './http';
 import { readCalendarDay, readSiteZone, type SiteZone } from './values';
 import { type ListField, resolveField } from '../../../assembly/src/data/sharepoint/fieldMap';
 import { readPlanText } from '../../../assembly/src/persistence/planCodec';
+import { readSkills } from '../../../assembly/src/data/sharepoint/skills';
 import type { LayoutSettings } from '../../../assembly/src/domain/lineLayout';
 import { attendanceFolder, completedJobsCsvPath, readAttendance, readCompletedJobsHistory } from './attendance';
 
@@ -265,17 +266,15 @@ export function rosterFrom(
       position: String(pick(['Position', 'Role', 'JobTitle']) ?? '').trim(),
       leaveDays: [...new Set([...booked, ...(marked[id] ?? [])])].sort(),
       employeeId: String(pick(['EmployeeId', 'EmployeeID', 'EmployeeNo', 'EmployeeNumber', 'PayrollId']) ?? '').trim().replace(/\.0+$/, ''),
-      line: placed[id] ?? firstSkill(pick(['Skills', 'Skill', 'SkillSet', 'Lines'])),
+      // The board's own rule (operator.parser / lineOfWorkerToday): where the
+      // supervisor put them, else the first line their Skills name as the board
+      // reads that column, else General. Reading the raw first word left anyone
+      // whose Skills say "Final Assembly", "Assy", "Stool"… on no line here
+      // while the board showed them on one.
+      line: placed[id] ?? readSkills(pick(['Skills', 'Skill', 'SkillSet', 'Lines']))[0] ?? 'FACTORY_GENERAL',
     });
   }
   return out;
-}
-
-/** The first entry of a Skills cell (a multi-choice column comes back as an array). */
-function firstSkill(raw: unknown): string {
-  const value = raw && typeof raw === 'object' && 'results' in raw ? (raw as { results: unknown }).results : raw;
-  const parts = Array.isArray(value) ? value.map(String) : String(value ?? '').split(/[,;|+\n]+/);
-  return parts.map((p) => p.trim()).find(Boolean) ?? '';
 }
 
 /** `YYYY-MM-DD` moved by whole days. */
