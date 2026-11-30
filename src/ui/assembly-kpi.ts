@@ -32,7 +32,7 @@ import {
   type CompletedOrderDay,
   type CompletionSummary,
 } from '../core/assembly-completions';
-import { SERIES_COLORS, renderEfficiencyTrend, type TrendSeries } from './charts';
+import { SERIES_COLORS, renderEfficiencyTrend, type TrendBarLayer, type TrendSeries } from './charts';
 import { departmentTabs } from './kpi-nav';
 import { resizableColumns } from './resizable-columns';
 import { escapeHtml } from './modal';
@@ -277,7 +277,14 @@ interface TrendModel {
   labels: string[];
   series: TrendSeries[];
   target: number;
+  /** Hours per line, stacked on the right axis; the stack is the Total's hours. Empty beside a person. */
+  bars: TrendBarLayer[];
 }
+
+/** The Total line's colour: neutral, so it reads as the sum of the coloured lines. */
+const TOTAL_COLOUR = '#1e293b';
+/** Hours the floor has and no drawn line does (a timesheet with no line on ASSY_Operator). */
+const NO_LINE_COLOUR = '#94a3b8';
 
 /** The history lines' colours: fixed, so a line keeps its colour whichever others appear. */
 const lineColour = (layout: LineLayout, key: string): string => {
@@ -359,7 +366,29 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
   });
   const labels = buckets.map((b) => `${b.label}${b.partial ? '*' : ''}`);
   if (!S.person) {
-    return { grain, labels, target: ASSEMBLY_THRESHOLDS.effGreen, series: hist.lines.map((l) => toSeries(l.name, lineColour(S.layout, l.key), l.points)) };
+    const hoursAt = (p: EffPoint): number => p.timesheetHours + p.estimatedHours;
+    const bars: TrendBarLayer[] = hist.lines.map((l) => ({
+      name: l.name,
+      color: lineColour(S.layout, l.key),
+      values: l.points.map(hoursAt),
+    }));
+    // The floor's hours the lines do not hold, so the stack adds up to the
+    // Total's hours: direct hours of people with no line on ASSY_Operator.
+    const rest = hist.floor.map((p, i) => {
+      const v = hoursAt(p) - bars.reduce((t, b) => t + b.values[i], 0);
+      return v > 0.05 ? v : 0;
+    });
+    if (rest.some((v) => v > 0)) bars.push({ name: 'No line', color: NO_LINE_COLOUR, values: rest });
+    return {
+      grain,
+      labels,
+      target: ASSEMBLY_THRESHOLDS.effGreen,
+      series: [
+        ...hist.lines.map((l) => toSeries(l.name, lineColour(S.layout, l.key), l.points)),
+        { ...toSeries('Total', TOTAL_COLOUR, hist.floor), bold: true },
+      ],
+      bars,
+    };
   }
   const who = S.roster.find((r) => r.name.toLowerCase() === S.person!.toLowerCase());
   return {
@@ -370,6 +399,7 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
       toSeries(S.person, SERIES_COLORS[0], personEfficiency(input, buckets, S.person, who?.employeeId ?? '')),
       toSeries('All Assembly', '#94a3b8', hist.floor, true),
     ],
+    bars: [],
   };
 }
 
@@ -387,13 +417,20 @@ function trendNote(S: PageState, model: TrendModel | null): string {
     }) ÷ hours: direct hours attended on days a timesheet in <code>Attendance</code> covers (● solid point), else the people confirmed on that day's completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (○ hollow point).${
       att ? '' : ' No timesheet read yet, so every point is the estimate.'
     }`,
+    model?.bars.length
+      ? `Bold dark line: Total, every line together (left axis). Bars: each line's hours, stacked (right axis); the stack is the Total's hours${
+          model.bars.some((b) => b.name === 'No line') ? ', with grey for direct hours of people who have no line on ASSY_Operator' : ''
+        }.`
+      : '',
     'UPL is its three benches together — the export does not tell them apart.',
     S.person
       ? `Dashed grey: the whole floor, for comparison.${
           who && !who.employeeId ? ` ${escapeHtml(S.person)} has no <code>EmployeeId</code> on ASSY_Operator, so their timesheet cannot be matched.` : ''
         }`
       : 'Press a name to see that person beside the floor.',
-  ].join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** The chart's card: legend and the plot (filled in by `drawTrend`). */
@@ -402,9 +439,12 @@ function trendCard(S: PageState, model: TrendModel | null): string {
     ? model.series
         .map(
           (s) =>
-            `<span class="trend-key${s.reference ? ' ref' : ''}"><i style="--c:${s.color}"></i>${escapeHtml(s.name)}</span>`,
+            `<span class="trend-key${s.reference ? ' ref' : ''}${s.bold ? ' bold' : ''}"><i style="--c:${s.color}"></i>${escapeHtml(s.name)}</span>`,
         )
-        .join('')
+        .join('') +
+      (model.bars.length
+        ? `<span class="trend-key bar" title="Each line's hours, stacked; the stack is the Total's hours"><i></i>Hours (right axis)</span>`
+        : '')
     : '';
   return `<div class="assembly-trend-card">
       <div class="trend-top">
@@ -427,10 +467,13 @@ function drawTrend(app: HTMLElement, model: TrendModel | null): ResizeObserver |
   const tip = plot.querySelector<HTMLElement>('.trend-tip')!;
   let xs: number[] = [];
   const draw = (): void => {
-    const g = renderEfficiencyTrend(model.labels, model.series, model.target, {
-      width: plot.clientWidth,
-      height: plot.clientHeight,
-    });
+    const g = renderEfficiencyTrend(
+      model.labels,
+      model.series,
+      model.target,
+      { width: plot.clientWidth, height: plot.clientHeight },
+      model.bars,
+    );
     plot.querySelector('svg')?.remove();
     plot.insertAdjacentHTML('afterbegin', g.svg);
     xs = g.xs;
@@ -454,7 +497,14 @@ function drawTrend(app: HTMLElement, model: TrendModel | null): ResizeObserver |
           }</div>`,
       )
       .join('');
-    tip.innerHTML = `<div class="trend-tip-head">${escapeHtml(model.labels[i])}</div>${rows}`;
+    const barTotal = model.bars.reduce((t, b) => t + b.values[i], 0);
+    const noLine = model.bars.find((b) => b.name === 'No line')?.values[i] ?? 0;
+    const hoursRow = model.bars.length
+      ? `<div class="trend-tip-hours">Hours (bars)<b>${hoursOf(barTotal)} h</b>${
+          noLine > 0 ? `<small>${hoursOf(noLine)} h no line</small>` : ''
+        }</div>`
+      : '';
+    tip.innerHTML = `<div class="trend-tip-head">${escapeHtml(model.labels[i])}</div>${rows}${hoursRow}`;
     tip.hidden = false;
     const left = xs[i] + 14 + tip.offsetWidth > plot.clientWidth ? xs[i] - 14 - tip.offsetWidth : xs[i] + 14;
     tip.style.left = `${Math.max(0, left)}px`;

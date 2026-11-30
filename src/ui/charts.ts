@@ -859,8 +859,9 @@ export function renderUtilizationByMachineChart(
 
 // =========================================================================
 // Efficiency trend — one line per series over a few weeks (KPIs · Assembly).
-// One y-axis in percent, a dashed target, a legend, and each line's name at
-// its last point so identity never rests on colour alone.
+// Left y-axis in percent, a dashed target, a legend, and each line's name at
+// its last point so identity never rests on colour alone. Optional stacked
+// hour bars behind the lines, on a right y-axis in hours.
 // =========================================================================
 
 /** Categorical order for series that are entities (lines, people): fixed, never cycled. */
@@ -876,6 +877,23 @@ export interface TrendSeries {
   details?: (string | null)[];
   /** Points drawn hollow: a figure resting on an estimate. */
   hollow?: boolean[];
+  /** Drawn heavier than the others (the Total over the lines). */
+  bold?: boolean;
+}
+
+/** One layer of the stacked hour bars (right axis): hours per point. */
+export interface TrendBarLayer {
+  name: string;
+  color: string;
+  values: number[];
+}
+
+/** The smallest of 1, 2, 2.5, 5 × 10ⁿ that is at least `x`. */
+export function niceStep(x: number): number {
+  if (!(x > 0)) return 1;
+  const e = 10 ** Math.floor(Math.log10(x));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= x - 1e-9) return m * e;
+  return 10 * e;
 }
 
 export interface TrendGeometry {
@@ -896,6 +914,7 @@ export function renderEfficiencyTrend(
   series: TrendSeries[],
   target: number,
   size: { width: number; height: number },
+  bars: TrendBarLayer[] = [],
 ): TrendGeometry {
   const width = Math.max(320, Math.round(size.width));
   const height = Math.max(150, Math.round(size.height));
@@ -905,8 +924,13 @@ export function renderEfficiencyTrend(
     const i = lastOf(s);
     return i < 0 ? '' : `${s.name} ${s.values[i]}%`;
   };
+  const stackOf = (i: number): number => bars.reduce((t, b) => t + Math.max(0, b.values[i] ?? 0), 0);
+  const maxStack = Math.max(0, ...labels.map((_, i) => stackOf(i)));
+  const hasBars = maxStack > 0;
+  // Right axis: hour labels sit just outside the plot, the line names after them.
+  const AXIS_R = hasBars ? 44 : 0;
   const PL = 46;
-  const PR = Math.min(170, 14 + Math.max(0, ...series.map((s) => endText(s).length)) * 7);
+  const PR = AXIS_R + Math.min(170, 14 + Math.max(0, ...series.map((s) => endText(s).length)) * 7);
   const PT = 12;
   const PB = 30;
   const innerW = width - PL - PR;
@@ -914,14 +938,43 @@ export function renderEfficiencyTrend(
   const top = Math.max(150, Math.ceil(Math.max(target, ...all) / 50) * 50);
   const step = innerH / (top / 25) >= 28 ? 25 : 50;
   const n = Math.max(labels.length, 1);
-  const xOf = (i: number): number => PL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  // With bars every point is the middle of its own band, so the first and
+  // last bars are not cut in half by the plot's edges.
+  const xOf = (i: number): number =>
+    hasBars ? PL + ((i + 0.5) / n) * innerW : PL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
   const yOf = (v: number): number => PT + innerH - (v / top) * innerH;
   const f = (v: number): string => v.toFixed(1);
+  // The right axis shares the left axis's grid lines: same number of steps.
+  const ticks = Math.round(top / step);
+  const hStep = hasBars ? niceStep(maxStack / ticks) : 1;
+  const hTop = hStep * ticks;
+  const yOfH = (v: number): number => PT + innerH - (v / hTop) * innerH;
+  const hText = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   let grid = '';
-  for (let v = 0; v <= top; v += step) {
+  for (let k = 0; k <= ticks; k++) {
+    const v = k * step;
     grid +=
       `<line x1="${PL}" x2="${PL + innerW}" y1="${f(yOf(v))}" y2="${f(yOf(v))}" stroke="${v === 0 ? '#cbd5e1' : '#eef2f6'}" stroke-width="1"/>` +
-      `<text x="${PL - 8}" y="${f(yOf(v) + 4)}" font-size="12" text-anchor="end" fill="#64748b">${v}%</text>`;
+      `<text x="${PL - 8}" y="${f(yOf(v) + 4)}" font-size="12" text-anchor="end" fill="#64748b">${v}%</text>` +
+      (hasBars
+        ? `<text x="${PL + innerW + 6}" y="${f(yOf(v) + 4)}" font-size="12" text-anchor="start" fill="#64748b">${hText(k * hStep)} h</text>`
+        : '');
+  }
+  // Stacked hours, one band per point, in the layers' order from the bottom.
+  const bw = Math.max(2, Math.min(34, (innerW / n) * 0.62));
+  let barRects = '';
+  if (hasBars) {
+    labels.forEach((_, i) => {
+      let base = 0;
+      for (const b of bars) {
+        const v = Math.max(0, b.values[i] ?? 0);
+        if (!v) continue;
+        const y1 = yOfH(base + v);
+        const y0 = yOfH(base);
+        barRects += `<rect x="${f(xOf(i) - bw / 2)}" y="${f(y1)}" width="${f(bw)}" height="${f(Math.max(0.5, y0 - y1))}" fill="${b.color}" fill-opacity="0.32" stroke="${b.color}" stroke-opacity="0.55" stroke-width="0.75"><title>${escAttr(`${b.name}: ${hText(Math.round(v * 10) / 10)} h`)}</title></rect>`;
+        base += v;
+      }
+    });
   }
   const targetLine =
     `<line x1="${PL}" x2="${PL + innerW}" y1="${f(yOf(target))}" y2="${f(yOf(target))}" stroke="#15803d" stroke-width="1" stroke-dasharray="5 4" opacity="0.7"/>` +
@@ -956,7 +1009,7 @@ export function renderEfficiencyTrend(
         .join('');
       const i = lastOf(s);
       if (i >= 0) ends.push({ y: yOf(s.values[i]!), text: endText(s), color: s.color });
-      return `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${s.reference ? 1.5 : 2}"${
+      return `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${s.reference ? 1.5 : s.bold ? 3 : 2}"${
         s.reference ? ' stroke-dasharray="6 4"' : ''
       } stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
     })
@@ -968,14 +1021,14 @@ export function renderEfficiencyTrend(
   const overflow = ends.length ? ends[ends.length - 1].y - (PT + innerH) : 0;
   if (overflow > 0) for (const e of ends) e.y -= overflow;
   const names = ends
-    .map((e) => `<text x="${PL + innerW + 10}" y="${f(e.y + 4)}" font-size="12.5" fill="#1e293b">${escAttr(e.text)}</text>`)
+    .map((e) => `<text x="${PL + innerW + AXIS_R + 10}" y="${f(e.y + 4)}" font-size="12.5" fill="#1e293b">${escAttr(e.text)}</text>`)
     .join('');
   const empty = all.length === 0
     ? `<text x="${f(PL + innerW / 2)}" y="${f(PT + innerH / 2)}" font-size="13" text-anchor="middle" fill="#64748b">Nothing finished in this range</text>`
     : '';
   const guide = `<line class="trend-guide" x1="0" x2="0" y1="${PT}" y2="${PT + innerH}" stroke="#94a3b8" stroke-width="1" visibility="hidden"/>`;
   return {
-    svg: `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Efficiency" font-family="inherit">${grid}${targetLine}${xLabels}${guide}${lines}${names}${empty}</svg>`,
+    svg: `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Efficiency${hasBars ? ' and hours' : ''}" font-family="inherit">${grid}${barRects}${targetLine}${xLabels}${guide}${lines}${names}${empty}</svg>`,
     xs: labels.map((_, i) => xOf(i)),
     top: PT,
     bottom: PT + innerH,

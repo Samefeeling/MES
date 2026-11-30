@@ -6,6 +6,8 @@ import {
   renderParetoChart,
   renderStackedBarsH,
   renderStackedLineChart,
+  renderEfficiencyTrend,
+  niceStep,
 } from '../src/ui/charts';
 
 describe('output/reject bar chart', () => {
@@ -140,5 +142,56 @@ describe('horizontal stacked bars — the stoppage ranking', () => {
 
   it('makes a row with a click key a control that names what clicking does', () => {
     expect(svg).toContain('data-bucket="Phong Xuan" role="button" tabindex="0"><title>Phong Xuan — 5</title>');
+  });
+});
+
+describe('efficiency trend with stacked hour bars', () => {
+  it('niceStep rounds up to 1 / 2 / 2.5 / 5 × 10ⁿ', () => {
+    expect(niceStep(37)).toBe(50);
+    expect(niceStep(21)).toBe(25);
+    expect(niceStep(100)).toBe(100);
+    expect(niceStep(0.3)).toBe(0.5);
+  });
+
+  it('draws one rect per non-zero layer per point and a right axis in hours', () => {
+    const g = renderEfficiencyTrend(
+      ['W1', 'W2'],
+      [
+        { name: 'A', color: '#2a78d6', values: [80, 90] },
+        { name: 'Total', color: '#1e293b', values: [85, 95], bold: true },
+      ],
+      90,
+      { width: 600, height: 300 },
+      [
+        { name: 'A', color: '#2a78d6', values: [100, 120] },
+        { name: 'B', color: '#eb6834', values: [60, 0] },
+      ],
+    );
+    expect((g.svg.match(/<rect /g) ?? []).length).toBe(3);
+    expect(g.svg).toMatch(/> ?\d+ h<\/text>/);
+    expect(g.svg).toContain('stroke-width="3"');
+  });
+
+  it('the right axis ends at or above the tallest stack, on the left axis grid', () => {
+    const g = renderEfficiencyTrend(
+      ['W1'],
+      [{ name: 'Total', color: '#000', values: [100] }],
+      90,
+      { width: 600, height: 300 },
+      [
+        { name: 'A', color: '#111', values: [170] },
+        { name: 'B', color: '#222', values: [130] },
+      ],
+    );
+    const hours = [...g.svg.matchAll(/>(\d+(?:\.\d)?) h<\/text>/g)].map((m) => Number(m[1]));
+    const percents = [...g.svg.matchAll(/>(\d+)%<\/text>/g)];
+    expect(Math.max(...hours)).toBeGreaterThanOrEqual(300);
+    expect(hours.length).toBe(percents.length);
+  });
+
+  it('without bars draws no rect and no hour axis', () => {
+    const g = renderEfficiencyTrend(['W1', 'W2'], [{ name: 'A', color: '#000', values: [80, 90] }], 90, { width: 600, height: 300 });
+    expect(g.svg).not.toContain('<rect');
+    expect(g.svg).not.toMatch(/ h<\/text>/);
   });
 });
