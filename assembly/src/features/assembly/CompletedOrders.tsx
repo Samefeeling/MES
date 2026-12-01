@@ -51,7 +51,7 @@ export function useCompletions(board: AssemblyGanttView | null, readStamp: numbe
   );
 
   useEffect(() => {
-    if (orders >= 0 && readStamp !== null && boardRef.current) void loadCompletions(boardRef.current);
+    if (orders >= 0 && readStamp !== null && boardRef.current) void loadCompletions(boardRef.current, new Date(), readStamp);
   }, [orders, readStamp, workerLines, people, leave, layout]);
 
   useEffect(() => {

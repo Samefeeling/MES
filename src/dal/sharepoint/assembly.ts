@@ -171,10 +171,23 @@ export function createAssemblyDataLayer(env: Record<string, string | undefined>,
     async history() {
       const path = completedJobsCsvPath(env);
       if (env.VITE_BACKEND !== 'sharepoint' || !path) return { rows: [], errors: [] };
-      return readCompletedJobsHistory(sameOriginSite(env), path);
+      // Megabytes, and the export is refreshed a few times a day: read once
+      // and kept for HISTORY_KEEP_MS, so going back and forth between the KPI
+      // tabs does not download and parse it again each time.
+      if (historyRead && historyRead.path === path && Date.now() - historyRead.at < HISTORY_KEEP_MS) return historyRead.value;
+      const value = readCompletedJobsHistory(sameOriginSite(env), path);
+      historyRead = { path, at: Date.now(), value };
+      value.catch(() => {
+        if (historyRead?.value === value) historyRead = null;
+      });
+      return value;
     },
   };
 }
+
+/** How long a read of `CompletedJobs.csv` is used again before it is read afresh. */
+const HISTORY_KEEP_MS = 10 * 60 * 1000;
+let historyRead: { path: string; at: number; value: ReturnType<typeof readCompletedJobsHistory> } | null = null;
 
 /** The configured site, which MES must be opened on to read it. */
 function sameOriginSite(env: Record<string, string | undefined>): string {

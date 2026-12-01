@@ -38,6 +38,7 @@ import {
   doneQtyByJob,
   doneQtyThrough,
   parseCompletedJobsCsv,
+  type CompletedLabourRow,
   type Completion,
 } from '@/engine/assembly/completedJobs';
 import {
@@ -346,7 +347,21 @@ async function confirmer(sp: SharePointConfig): Promise<string> {
 }
 
 let loading: Promise<void> | null = null;
-let queued: { board: AssemblyGanttView; now: Date } | null = null;
+let queued: { board: AssemblyGanttView; now: Date; stamp: number | null } | null = null;
+
+/**
+ * `CompletedJobs.csv` as last read, with the board read (`readAt`) it went
+ * with. The file is megabytes — a year of the plant's labour entries — and
+ * the dialog is read again whenever a person is moved, leave is marked or a
+ * line changes; none of that changes the file, so it is downloaded and parsed
+ * again only when the board itself reads its sources again.
+ */
+let csvRead: {
+  stamp: number;
+  parsed: ReturnType<typeof parseCompletedJobsCsv>;
+  doneQty: Record<string, number>;
+  byJob: Map<string, CompletedLabourRow[]>;
+} | null = null;
 
 /**
  * Read the window's completions and what the list already says about them.
@@ -355,21 +370,21 @@ let queued: { board: AssemblyGanttView; now: Date } | null = null;
  * as it then is — not dropped, or the board the plan has since filled in
  * would never be read.
  */
-export function loadCompletions(board: AssemblyGanttView, now = new Date()): Promise<void> {
+export function loadCompletions(board: AssemblyGanttView, now = new Date(), stamp: number | null = null): Promise<void> {
   if (loading) {
-    queued = { board, now };
+    queued = { board, now, stamp };
     return loading;
   }
-  loading = load(board, now).finally(() => {
+  loading = load(board, now, stamp).finally(() => {
     loading = null;
     const next = queued;
     queued = null;
-    if (next) void loadCompletions(next.board, next.now);
+    if (next) void loadCompletions(next.board, next.now, next.stamp);
   });
   return loading;
 }
 
-async function load(board: AssemblyGanttView, now: Date): Promise<void> {
+async function load(board: AssemblyGanttView, now: Date, stamp: number | null): Promise<void> {
   const set = useCompletionStore.setState;
   const window = confirmWindow(now);
   const csv = readCsvConfigFromEnv();
@@ -420,13 +435,22 @@ async function load(board: AssemblyGanttView, now: Date): Promise<void> {
     return;
   }
   set({ status: useCompletionStore.getState().status === 'ready' ? 'ready' : 'loading', window, local: false });
-  const text = await fetchCompletedJobsCsv(csv, sp);
-  if (!text.ok || text.value === null) {
-    set({ status: 'failed', error: text.ok ? 'CompletedJobs.csv not found.' : text.error });
-    return;
+  if (stamp === null || csvRead?.stamp !== stamp) {
+    const text = await fetchCompletedJobsCsv(csv, sp);
+    if (!text.ok || text.value === null) {
+      set({ status: 'failed', error: text.ok ? 'CompletedJobs.csv not found.' : text.error });
+      return;
+    }
+    const read = parseCompletedJobsCsv(text.value);
+    const byJob = new Map<string, CompletedLabourRow[]>();
+    for (const row of read.rows) {
+      const held = byJob.get(row.jobNum);
+      if (held) held.push(row);
+      else byJob.set(row.jobNum, [row]);
+    }
+    csvRead = { stamp: stamp ?? -1, parsed: read, doneQty: doneQtyByJob(read.rows), byJob };
   }
-  const parsed = parseCompletedJobsCsv(text.value);
-  const doneQty = doneQtyByJob(parsed.rows);
+  const { parsed, doneQty, byJob } = csvRead;
   const completions = completionsBetween(parsed.rows, window.from, window.to);
   const jobs = [...new Set(completions.map((c) => c.jobNum))];
   let planning = new Map<string, StoredDay[]>();
@@ -448,7 +472,7 @@ async function load(board: AssemblyGanttView, now: Date): Promise<void> {
   // An order the board files under TBP is left out too, whatever its planner.
   const items = completions
     .map((c) =>
-      itemFor(board, c, planning.get(c.jobNum) ?? [], completed.get(c.jobNum) ?? [], doneQtyThrough(parsed.rows, c.jobNum, c.day), workerLines),
+      itemFor(board, c, planning.get(c.jobNum) ?? [], completed.get(c.jobNum) ?? [], doneQtyThrough(byJob.get(c.jobNum) ?? [], c.jobNum, c.day), workerLines),
     )
     .filter((item) => isAssessedLine(item.line));
   const shown = keep(items);
