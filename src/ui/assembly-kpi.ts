@@ -708,7 +708,17 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
   const planCell = (name: string): string => {
     const p = placementOf(name);
     if (!S.crew) return '<td class="gray" title="The board\'s saved plan was not read">—</td>';
-    if (!p || !p.lane) return '<td class="gray" title="In General, or on no lane, on the Assembly board">General</td>';
+    if (!p || !p.lane) {
+      // Say exactly what the saved plan holds, so a person the board shows on
+      // a lane and this page does not can be traced to the record behind it.
+      const r = roster.get(name.toLowerCase());
+      const why = r?.placed
+        ? `Dragged to "${r.placed}" on the board's saved plan (ASSY_Plans), which is no line. A move not yet saved on the board (its Save button) is not seen here.`
+        : r?.line
+          ? `Not dragged, on no order, and the first line of their Skills ("${r.line}") is no line.`
+          : 'Not dragged, on no order, and no line in their Skills on ASSY_Operator.';
+      return `<td class="gray" title="${escapeHtml(why)}">${r?.placed ? 'General (dragged)' : 'No line'}</td>`;
+    }
     const line = S.layout.lineOf(p.lane)?.name ?? p.lane;
     const elsewhere = [...(workedOn.get(name.toLowerCase()) ?? [])].filter((l) => l !== lineGroup(S, p.lane!));
     return `<td class="kpi-plan-line" title="${escapeHtml(`Planned: ${HOW[p.how ?? 'skills']}${elsewhere.length ? `. Named on completions of ${elsewhere.map((l) => S.layout.lineOf(l)?.name ?? l).join(', ')} too` : ''}`)}">${escapeHtml(line)}${elsewhere.length ? ' <span class="kpi-exp">↗</span>' : ''}</td>`;
@@ -826,7 +836,7 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
         <table class="summary-table kpi-table assembly-people-table">
           <thead><tr>
             <th class="kpi-machine-head">Person</th>
-            <th title="The line the Assembly board's plan has them on in this period — dragged there, allocated to an order on it, or the board's first placement from their Skills; General when on no lane. ↗: named on another line's completions too. Hover for which.">Plan</th>
+            <th title="The line the Assembly board's plan has them on in this period — dragged there, allocated to an order on it, or the board's first placement from their Skills; General (dragged) or No line when on none — hover for the record behind it. Only the board's saved plan is read. ↗: named on another line's completions too. Hover for which.">Plan</th>
             <th title="Orders they are named on. An order three people finished is one order for each of them; its Std h is split three ways.">Orders</th>
             <th title="Their share of the standard hours of the orders they finished — an order finished by three people gives each a third">Std h</th>
             <th title="Days they are named on a completion">Days</th>
@@ -962,11 +972,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
                         (order) =>
                           `<tr class="kpi-sub"><th class="kpi-job-name" title="${escapeHtml(
                             order.partNum,
-                          )}">${jobButton(order.job, S.job)}<span class="kpi-sub-note">${
-                            order.days
-                          } ${order.days === 1 ? 'day' : 'days'}${
-                            order.due ? ` · due ${au(order.due)}` : ''
-                          }${order.finished ? ' · done' : ''}</span></th>${metricCells(
+                          )}">${jobButton(order.job, S.job)}</th>${metricCells(
                             order.summary,
                             namesCell(order.summary.names, S.person),
                             null,
