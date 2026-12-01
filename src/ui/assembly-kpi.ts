@@ -1029,6 +1029,49 @@ function jobButton(job: string, active: string | null): string {
   }">${escapeHtml(job)}</button>`;
 }
 
+/** The Assembly floor over From–To, as its page's TOTAL shows it. */
+export interface AssemblyFloorTotals {
+  stdHours: number;
+  hours: number;
+  /** Some of the hours are people × 7.5 h, no timesheet covering those days yet. */
+  estimated: boolean;
+}
+
+const floorReads = new Map<string, { at: number; value: Promise<AssemblyFloorTotals> }>();
+
+/**
+ * The Assembly floor's Std h and hours over From–To — the same reads and the
+ * same sums as KPIs · Assembly's TOTAL row and Efficiency chart — for the
+ * factory's Efficiency on the PMD page. Kept 10 minutes per range: it reads
+ * the completions, the roster and plan, the timesheets and CompletedJobs.csv.
+ */
+export function assemblyFloorTotals(dal: AssemblyDataLayer, from: string, to: string): Promise<AssemblyFloorTotals> {
+  const key = `${from}|${to}`;
+  const held = floorReads.get(key);
+  if (held && Date.now() - held.at < 10 * 60 * 1000) return held.value;
+  const value = (async (): Promise<AssemblyFloorTotals> => {
+    const [rows, roster, attendance, history] = await Promise.all([
+      dal.results(from, to),
+      dal.roster ? dal.roster().catch(() => null) : Promise.resolve(null),
+      dal.attendance ? dal.attendance().catch(() => null) : Promise.resolve(null),
+      dal.history ? dal.history().catch(() => null) : Promise.resolve(null),
+    ]);
+    const S: PageState = {
+      period: 'custom', from, to, rows, expanded: new Set(), person: null, line: null, job: null,
+      loading: false, error: '',
+      roster: roster?.people ?? [], rosterWarning: null,
+      layout: lineLayout(roster?.layout ?? undefined), crew: roster?.crew ?? null,
+      attendance, attendanceError: '', history: history?.rows ?? null, historyError: '',
+    };
+    const done = assessedDays(S);
+    const floor = rangeEfficiency(S, done).floor;
+    return { stdHours: floor.stdHours, hours: pointHours(floor), estimated: floor.estimatedHours > 0 };
+  })();
+  floorReads.set(key, { at: Date.now(), value });
+  value.catch(() => floorReads.delete(key));
+  return value;
+}
+
 export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
   const app = document.getElementById('app')!;
   const period: PeriodKey = chosen?.period ?? 'lastDay';

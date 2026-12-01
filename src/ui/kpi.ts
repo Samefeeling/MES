@@ -1,5 +1,5 @@
 import type { AssemblyDataLayer } from '../types/assembly';
-import { renderAssemblyKpi } from './assembly-kpi';
+import { assemblyFloorTotals, renderAssemblyKpi, type AssemblyFloorTotals } from './assembly-kpi';
 import { departmentTabs } from './kpi-nav';
 import { foldNote } from './kpi-fold';
 import type { PmdDataLayer } from '../dal';
@@ -379,6 +379,11 @@ interface KpiRow {
 }
 
 interface KpiState {
+  /**
+   * The Assembly floor's Std h and hours over the same days, for the
+   * factory's Efficiency tile; null while read (or with no Assembly source).
+   */
+  factory?: AssemblyFloorTotals | { error: string } | null;
   /** KPI periods plus the two operational panels moved from Trace. */
   view: KpiPageView;
   period: PeriodKey;
@@ -629,6 +634,7 @@ type ChartBucket = CoreChartBucket;
 
 let S: KpiState | null = null;
 let dalRef: PmdDataLayer;
+let assemblyRef: AssemblyDataLayer | undefined;
 
 /**
  * Machine Utilization (supervisor only): the financial year's months, April
@@ -1197,6 +1203,40 @@ function efficiencyOf(parts: {
   return parts.ratedJobs > 0 && parts.runHrs > 0 && parts.unratedRunHrs === 0
     ? Math.round((parts.stdHours / parts.runHrs) * 100)
     : null;
+}
+
+/**
+ * The factory's Efficiency: PMD and Assembly together, as the ratio of their
+ * sums — Σ standard hours earned ÷ Σ hours — so each weighs by its hours.
+ * PMD's hours are its presses' run hours (R), Assembly's its people's direct
+ * hours (timesheets, else people × 7.5 h); the two are different kinds of
+ * hour, and the tile's tooltip says so. "—" while PMD's own Efficiency is
+ * "—" (a run with no standard) or Assembly's figures are not in.
+ */
+function factoryTile(
+  tot: { stdHours: number; runHrs: number },
+  pmdEff: number | null,
+  stat: (label: string, value: string, cls?: string, title?: string) => string,
+): string {
+  const f = S!.factory;
+  if (f === undefined || !assemblyRef) return '';
+  if (f === null) return stat('Factory eff.', '…', '', 'Reading Assembly’s figures for the same days…');
+  if ('error' in f) return stat('Factory eff.', '—', '', `Assembly’s figures could not be read: ${f.error}`);
+  const std = tot.stdHours + f.stdHours;
+  const hours = tot.runHrs + f.hours;
+  const value = pmdEff !== null && hours > 0 ? Math.round((std / hours) * 100) : null;
+  const title = [
+    'PMD + Assembly: Σ standard hours ÷ Σ hours, the same days.',
+    `PMD: ${tot.stdHours.toFixed(1)} std h in ${tot.runHrs.toFixed(1)} run hours${pmdEff === null ? ' (its Efficiency is — : a run with no standard)' : ''}.`,
+    `Assembly: ${f.stdHours.toFixed(1)} std h of confirmed completions in ${f.hours.toFixed(1)} h of people's direct hours${f.estimated ? ' (partly people × 7.5 h — no timesheet yet)' : ''}.`,
+    'PMD counts press run hours, Assembly people hours: each weighs by its hours.',
+  ].join('\n');
+  return stat(
+    'Factory eff.',
+    value === null ? '—' : `${value}%${f.estimated ? '*' : ''}`,
+    value === null ? 'kpi-stat-factory' : `kpi-stat-factory is-${colourClass(value, S!.thresholds.effGreen, S!.thresholds.effAmber)}`,
+    title,
+  );
 }
 
 /** First two words of a part description — keeps the per-job row narrow
@@ -2009,6 +2049,23 @@ async function compute(now = new Date()): Promise<void> {
   state.errors = errors;
   state.loading = false;
   render();
+  // The factory's Efficiency needs Assembly's figures for the same days:
+  // read after the page is up, so PMD's own figures never wait on them.
+  state.factory = null;
+  if (assemblyRef) {
+    assemblyFloorTotals(assemblyRef, fromKey, toKey).then(
+      (t) => {
+        if (version !== computeVersion || S !== state) return;
+        state.factory = t;
+        render();
+      },
+      (e) => {
+        if (version !== computeVersion || S !== state) return;
+        state.factory = { error: (e as Error).message || 'read failed' };
+        render();
+      },
+    );
+  }
 }
 
 function colourClass(v: number | null, green: number, amber: number): string {
@@ -3848,6 +3905,7 @@ function render(): void {
           return stat('C/O hours', tot.setupHrs ? tot.setupHrs.toFixed(1) : '—', coCls ? 'is-' + coCls : '');
         })()}
         ${stat('Efficiency*', totOee != null ? totOee + '%' : '—', totOee != null ? 'is-' + colourClass(totOee, S!.thresholds.effGreen, S!.thresholds.effAmber) : '')}
+        ${factoryTile(tot, totOee, stat)}
       </div>`;
 
   // From/To always reflect the active window: for a preset tab they mirror
@@ -3948,6 +4006,7 @@ function render(): void {
         <div><b>Reject 🟢🔴</b> = judged per shift: 🟢 up to ${REJECT_PER_SHIFT_MAX} rejects a shift, 🔴 above. Rows covering several shifts (machine, order, TOTAL) scale the allowance by the shifts they roll up, so a machine isn't red for three green shifts.</div>
         <div><b>Startup h</b> = hours in S blocks (warm-up). Counted separately from the D / C / I changeover columns.</div>
         <div><b>Efficiency*</b> = Σ (Good × hours per piece) ÷ Σ R hours. The saved CycleTime is preferred; the matching machine/job planning standard is a fallback. A running job with no finite standard makes the result unavailable (“—”), rather than lowering it. Percentages are calculated from unrounded totals, not averaged. Co-running job rows retain their own output and run time.</div>
+        <div><b>Factory eff.</b> = (PMD's standard hours + Assembly's) ÷ (PMD's run hours + Assembly's hours), over the same days — PMD's figures as Efficiency* above; Assembly's as the TOTAL of KPIs · Assembly (Std h of the confirmed completions ÷ people's direct hours from the timesheets, else people × 7.5 h; * when partly that estimate). A ratio of sums, so each side weighs by its hours. PMD's hours are press run hours and Assembly's people hours — different kinds of hour; read it as earned hours over hours used. "—" while PMD's Efficiency* is "—".</div>
         ${comparisonHelp}
         <div><b>Die / Colour / Insert h 🟢🟡🔴</b> = hours in D / C / I blocks vs standard = changeovers × (die 4 h · colour 0.5 h · insert 0.5 h); 🟢 ≤ std, 🟡 ≤ std + 0.5 h, 🔴 above. <b>One changeover per order</b> — a die change the sheet logged in two pieces earns one 4 h allowance, not two.</div>
         <div>Colour thresholds for Output / Yield / Efficiency are editable in the panel above. Shift sub-rows show each shift's contribution to the period total.</div>
@@ -4526,6 +4585,7 @@ export async function renderKpi(dal: PmdDataLayer, assemblyDal?: AssemblyDataLay
     return;
   }
   dalRef = dal;
+  assemblyRef = assemblyDal;
   document.body.className = 'shift-day';
   // Everything the page needs before its first paint is asked for at once:
   // none of these reads waits on another, and one after the other each cost
