@@ -879,8 +879,12 @@ export interface TrendSeries {
   hollow?: boolean[];
   /** Drawn heavier than the others (the Total over the lines). */
   bold?: boolean;
-  /** No name and last value at its right end (the legend and the tooltip still name it). */
-  noEndLabel?: boolean;
+  /**
+   * The figure named at its right end: the whole range's (e.g. Std h over
+   * hours across every point), placed at that height on the left axis.
+   * Without it, the last point's value, beside the last point.
+   */
+  endValue?: number | null;
 }
 
 /** One layer of the stacked hour bars (right axis): hours per point. */
@@ -917,14 +921,26 @@ export function renderEfficiencyTrend(
   target: number,
   size: { width: number; height: number },
   bars: TrendBarLayer[] = [],
+  /** A heading over the end labels (e.g. the range they cover). */
+  endTitle = '',
 ): TrendGeometry {
   const width = Math.max(320, Math.round(size.width));
   const height = Math.max(150, Math.round(size.height));
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+  const ranged = series.flatMap((s) => (typeof s.endValue === 'number' ? [s.endValue] : []));
   const lastOf = (s: TrendSeries): number => s.values.reduce<number>((at, v, i) => (v === null ? at : i), -1);
-  const endText = (s: TrendSeries): string => {
+  // A long name is shortened so its figure always shows; hovering gives it whole.
+  const END_CHARS = 24;
+  const fullEnd = (s: TrendSeries): string => {
+    if (s.endValue !== undefined) return s.endValue === null ? '' : `${s.name} ${s.endValue}%`;
     const i = lastOf(s);
-    return i < 0 || s.noEndLabel ? '' : `${s.name} ${s.values[i]}%`;
+    return i < 0 ? '' : `${s.name} ${s.values[i]}%`;
+  };
+  const endText = (s: TrendSeries): string => {
+    const text = fullEnd(s);
+    if (text.length <= END_CHARS) return text;
+    const figure = text.slice(s.name.length);
+    return `${s.name.slice(0, Math.max(4, END_CHARS - figure.length - 1)).trimEnd()}…${figure}`;
   };
   const stackOf = (i: number): number => bars.reduce((t, b) => t + Math.max(0, b.values[i] ?? 0), 0);
   const maxStack = Math.max(0, ...labels.map((_, i) => stackOf(i)));
@@ -932,12 +948,12 @@ export function renderEfficiencyTrend(
   // Right axis: hour labels sit just outside the plot, the line names after them.
   const AXIS_R = hasBars ? 44 : 0;
   const PL = 46;
-  const PR = AXIS_R + Math.min(170, 14 + Math.max(0, ...series.map((s) => endText(s).length)) * 7);
+  const PR = AXIS_R + Math.min(190, 26 + Math.max(endTitle.length, ...series.map((s) => endText(s).length)) * 7);
   const PT = 12;
   const PB = 30;
   const innerW = width - PL - PR;
   const innerH = height - PT - PB;
-  const top = Math.max(150, Math.ceil(Math.max(target, ...all) / 50) * 50);
+  const top = Math.max(150, Math.ceil(Math.max(target, ...all, ...ranged) / 50) * 50);
   const step = innerH / (top / 25) >= 28 ? 25 : 50;
   const n = Math.max(labels.length, 1);
   // With bars every point is the middle of its own band, so the first and
@@ -991,7 +1007,7 @@ export function renderEfficiencyTrend(
         : '',
     )
     .join('');
-  const ends: Array<{ y: number; text: string; color: string }> = [];
+  const ends: Array<{ y: number; text: string; full: string; color: string; bold: boolean }> = [];
   const lines = series
     .map((s) => {
       let path = '';
@@ -1010,7 +1026,9 @@ export function renderEfficiencyTrend(
               : `<circle cx="${f(xOf(i))}" cy="${f(yOf(v))}" r="${r}" fill="${s.color}" stroke="#fff" stroke-width="${n > 26 ? 1 : 2}"/>`))
         .join('');
       const i = lastOf(s);
-      if (i >= 0 && !s.noEndLabel) ends.push({ y: yOf(s.values[i]!), text: endText(s), color: s.color });
+      if (s.endValue !== undefined) {
+        if (s.endValue !== null) ends.push({ y: yOf(s.endValue), text: endText(s), full: fullEnd(s), color: s.color, bold: !!s.bold });
+      } else if (i >= 0) ends.push({ y: yOf(s.values[i]!), text: endText(s), full: fullEnd(s), color: s.color, bold: !!s.bold });
       return `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${s.reference ? 1.5 : s.bold ? 3 : 2}"${
         s.reference ? ' stroke-dasharray="6 4"' : ''
       } stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
@@ -1022,9 +1040,25 @@ export function renderEfficiencyTrend(
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15);
   const overflow = ends.length ? ends[ends.length - 1].y - (PT + innerH) : 0;
   if (overflow > 0) for (const e of ends) e.y -= overflow;
-  const names = ends
-    .map((e) => `<text x="${PL + innerW + AXIS_R + 10}" y="${f(e.y + 4)}" font-size="12.5" fill="#1e293b">${escAttr(e.text)}</text>`)
-    .join('');
+  // Kept below the heading, when there is one.
+  const floorY = endTitle ? PT + 18 : -Infinity;
+  if (ends.length && ends[0].y < floorY) {
+    const shift = floorY - ends[0].y;
+    for (const e of ends) e.y += shift;
+  }
+  const xEnd = PL + innerW + AXIS_R + 10;
+  const names =
+    (endTitle && ends.length
+      ? `<text x="${xEnd}" y="${f(PT + 4)}" font-size="11.5" fill="#64748b">${escAttr(endTitle)}</text>`
+      : '') +
+    ends
+      .map(
+        (e) =>
+          `<g><title>${escAttr(e.full)}</title><circle cx="${xEnd + 4}" cy="${f(e.y)}" r="3.5" fill="${e.color}"/><text x="${xEnd + 12}" y="${f(e.y + 4)}" font-size="12.5" fill="#1e293b"${
+            e.bold ? ' font-weight="700"' : ''
+          }>${escAttr(e.text)}</text></g>`,
+      )
+      .join('');
   const empty = all.length === 0
     ? `<text x="${f(PL + innerW / 2)}" y="${f(PT + innerH / 2)}" font-size="13" text-anchor="middle" fill="#64748b">Nothing finished in this range</text>`
     : '';

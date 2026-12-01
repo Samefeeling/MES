@@ -394,6 +394,8 @@ interface TrendModel {
   bars: TrendBarLayer[];
   /** The line picked in the main table, by name; absent showing every line. */
   picked?: string;
+  /** The heading over the right-end figures: the range they are for. */
+  range: string;
 }
 
 /** The Total line's colour: neutral, so it reads as the sum of the coloured lines. */
@@ -477,16 +479,24 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
     excluded: (key: string) => NOT_ASSESSED_LINES.has(key),
   };
   const hist = efficiencySeries(input, buckets);
+  // The whole range's figure, named at each line's right end: its Std h over
+  // its hours across every point — not the last point's.
+  const rangeOf = (points: EffPoint[]): number | null => {
+    const hours = points.reduce((t, p) => t + pointHours(p), 0);
+    return hours > 0 ? Math.round((points.reduce((t, p) => t + p.stdHours, 0) / hours) * 100) : null;
+  };
   const toSeries = (name: string, color: string, points: EffPoint[], reference = false): TrendSeries => ({
     name,
     color,
     reference,
+    endValue: rangeOf(points),
     values: points.map((p) => p.efficiency),
     details: points.map(pointDetail),
     // Hours estimated from the people confirmed, not read off a timesheet.
     hollow: points.map((p) => p.basis === 'estimate'),
   });
   const labels = buckets.map((b) => `${b.label}${b.partial ? '*' : ''}`);
+  const range = `${au(S.from).slice(0, 5)} – ${au(S.to).slice(0, 5)}`;
   if (!S.person) {
     const hoursAt = pointHours;
     const bars: TrendBarLayer[] = hist.lines.map((l) => ({
@@ -508,6 +518,7 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
       const name = S.layout.lineOf(S.line)?.name ?? S.line;
       return {
         grain,
+        range,
         labels,
         target: ASSEMBLY_THRESHOLDS.effGreen,
         series: [
@@ -520,12 +531,11 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
     }
     return {
       grain,
+      range,
       labels,
       target: ASSEMBLY_THRESHOLDS.effGreen,
       series: [
-        // Only the Total is named at the right end: the lines are in the
-        // legend and the tooltip, and their ends crowd each other.
-        ...hist.lines.map((l) => ({ ...toSeries(l.name, lineColour(S.layout, l.key), l.points), noEndLabel: true })),
+        ...hist.lines.map((l) => toSeries(l.name, lineColour(S.layout, l.key), l.points)),
         { ...toSeries('Total', TOTAL_COLOUR, hist.floor), bold: true },
       ],
       bars,
@@ -534,6 +544,7 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
   const who = S.roster.find((r) => r.name.toLowerCase() === S.person!.toLowerCase());
   return {
     grain,
+    range,
     labels,
     target: ASSEMBLY_THRESHOLDS.effGreen,
     series: [
@@ -567,6 +578,7 @@ function trendNote(S: PageState, model: TrendModel | null): string {
           model.bars.some((b) => b.name === 'No line') ? ', with grey for direct hours of people who have no line on ASSY_Operator' : ''
         }.`
       : '',
+    `On the right: each line's${S.person ? ' (or the person’s)' : ''} efficiency over the whole of From–To — its Std h over its hours across every point, not its last point — with the Total.`,
     'UPL is its three benches together — the export does not tell them apart.',
     S.person
       ? `Dashed grey: the whole floor, for comparison.${
@@ -618,6 +630,7 @@ function drawTrend(app: HTMLElement, model: TrendModel | null): ResizeObserver |
       model.target,
       { width: plot.clientWidth, height: plot.clientHeight },
       model.bars,
+      model.range,
     );
     plot.querySelector('svg')?.remove();
     plot.insertAdjacentHTML('afterbegin', g.svg);

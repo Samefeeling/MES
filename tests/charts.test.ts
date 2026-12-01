@@ -194,4 +194,22 @@ describe('efficiency trend with stacked hour bars', () => {
     expect(g.svg).not.toContain('<rect');
     expect(g.svg).not.toMatch(/ h<\/text>/);
   });
+
+  it("names each series' figure for the whole range at its end, under the range's heading", () => {
+    const g = renderEfficiencyTrend(
+      ['Mon', 'Tue'],
+      [
+        { name: 'Assembly', color: '#0a0', values: [60, 133], endValue: 88 },
+        { name: 'Total', color: '#000', values: [80, 70], endValue: 75, bold: true },
+      ],
+      90,
+      { width: 700, height: 300 },
+      [],
+      '23/11 – 29/11',
+    );
+    expect(g.svg).toContain('>Assembly 88%</text>');
+    expect(g.svg).toContain('>Total 75%</text>');
+    expect(g.svg).not.toContain('Assembly 133%');
+    expect(g.svg).toContain('>23/11 – 29/11</text>');
+  });
 });
