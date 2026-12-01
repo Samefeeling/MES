@@ -79,19 +79,20 @@ describe('Epicor completions on KPIs · Assembly', () => {
     expect(completionSummary([d])).toMatchObject({ datedOrders: 0 });
   });
 
-  it("judges in full by the order's quantity and the quantity reported to date, from the export", () => {
-    // J1: 60 ordered; 20 on the 17th, 40 on the 19th. JobCompleted never set.
+  it("judges in full by the order's quantity (OrderQty) and the quantity reported to date (the export)", () => {
+    // J1: 60 ordered; 20 on the 17th, 40 on the 19th. JobCompleted never set;
+    // only the first row was written knowing the quantity.
     const ledger = orderLedger([
-      { jobNum: 'J1', day: '2026-11-17', qty: 20, prodQty: 60 },
-      { jobNum: 'J1', day: '2026-11-19', qty: 40, prodQty: 60 },
-      { jobNum: 'J2', day: '2026-11-18', qty: 5, prodQty: 10 },
+      { jobNum: 'J1', day: '2026-11-17', qty: 20 },
+      { jobNum: 'J1', day: '2026-11-19', qty: 40 },
+      { jobNum: 'J2', day: '2026-11-18', qty: 5 },
     ]);
     const done = completedOrderDays(
       [
-        row({ day: '2026-11-17', epicor: epicor({ qty: 20 }) }),
-        row({ id: '2', day: '2026-11-19', epicor: epicor({ qty: 40 }) }),
+        row({ day: '2026-11-17', orderQty: 60, remainingQty: 40, epicor: epicor({ qty: 20 }) }),
+        row({ id: '2', day: '2026-11-19', orderQty: 40, epicor: epicor({ qty: 40 }) }),
         // J2: 5 of 10, its last completion — a part all the same, the quantities say so.
-        row({ id: '3', job: 'J2', day: '2026-11-18', epicor: epicor({ qty: 5 }) }),
+        row({ id: '3', job: 'J2', day: '2026-11-18', orderQty: 10, remainingQty: 5, epicor: epicor({ qty: 5 }) }),
       ],
       ledger,
     );

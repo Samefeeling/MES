@@ -253,9 +253,7 @@ export function itemFor(
   const order: CompletionOrder = {
     line: layout.nameOf(held?.line || listed.line || row?.line || completion.planner),
     dueDate: held?.dueDate ?? listed.dueDate ?? row?.dueDate ?? null,
-    // Epicor's own quantity for the order when the export carries it; else
-    // the board's (Planning.csv) while it still holds the order; else ASSY_Planning's.
-    orderQty: completion.prodQty ?? held?.orderQty ?? listed.orderQty ?? null,
+    orderQty: held?.orderQty ?? listed.orderQty ?? null,
   };
   const line = layout.nameOf((confirmed && row?.line) || order.line);
   const group = lineCrewFor(board, workerLines, line, completion.day);

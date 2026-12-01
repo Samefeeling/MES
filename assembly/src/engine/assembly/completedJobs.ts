@@ -48,8 +48,6 @@ export interface CompletedLabourRow {
   planner: string;
   partNum: string;
   description: string;
-  /** The order's quantity (`JobHead_ProdQty`), when the export carries it. */
-  prodQty?: number | null;
 }
 
 /** One order finished on one day: its labour entries of that day, summed. */
@@ -66,11 +64,9 @@ export interface Completion {
   /** `YYYY-MM-DDTHH:MM` of the last entry that day. */
   lastAt: string;
   entries: number;
-  /** The order's quantity, when the export carries it (`JobHead_ProdQty`). */
-  prodQty?: number | null;
 }
 
-type Field = 'jobNum' | 'createDate' | 'createTime' | 'createDateTime' | 'qty' | 'hours' | 'planner' | 'partNum' | 'description' | 'prodQty';
+type Field = 'jobNum' | 'createDate' | 'createTime' | 'createDateTime' | 'qty' | 'hours' | 'planner' | 'partNum' | 'description';
 
 const ALIASES: Record<Field, readonly string[]> = {
   jobNum: ['LaborDtl_JobNum', 'JobNum'],
@@ -82,8 +78,6 @@ const ALIASES: Record<Field, readonly string[]> = {
   planner: ['Calculated_PlannerID', 'PlannerID', 'PersonID'],
   partNum: ['JobAsmbl_PartNum', 'PartNum'],
   description: ['JobAsmbl_Description', 'Description'],
-  // The order's quantity: optional, read when the BAQ carries it.
-  prodQty: ['JobHead_ProdQty', 'ProdQty', 'JobAsmbl_RequiredQty', 'RequiredQty', 'OrderQty'],
 };
 
 /** Comma unless the header row is plainly tab-separated (a paste from Excel). */
@@ -159,10 +153,6 @@ export function parseCompletedJobsCsv(text: string): {
       // First line only: a configured table's description runs to five lines
       // of colours, which the dialog has no room for and the KPI no use for.
       description: cell(row, 'description').split(/\r?\n/)[0].trim(),
-      prodQty: ((): number | null => {
-        const n = number(cell(row, 'prodQty'));
-        return Number.isFinite(n) && n > 0 ? n : null;
-      })(),
     });
   });
   return { rows, errors };
@@ -200,7 +190,6 @@ export function completionsBetween(
       held.hours += row.hours;
       held.entries++;
       if (stamp > held.lastAt) held.lastAt = stamp;
-      if (row.prodQty && !held.prodQty) held.prodQty = row.prodQty;
       continue;
     }
     byKey.set(key, {
@@ -214,7 +203,6 @@ export function completionsBetween(
       description: row.description,
       lastAt: stamp,
       entries: 1,
-      prodQty: row.prodQty ?? null,
     });
   }
   return [...byKey.values()]

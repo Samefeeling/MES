@@ -139,30 +139,28 @@ const names = (s: string): string[] => s.split(',').map((p) => p.trim()).filter(
  * its Complete, standard and Operators instead.
  */
 /**
- * What Epicor's export says of each order: its quantity (ProdQty, when the
- * export carries it) and the quantity reported on it up to a day — every
- * labour entry of the order the export holds, whatever day it falls on.
+ * What Epicor's export says of each order: the quantity reported on it up to
+ * a day (`LaborDtl_LaborQty`) — every labour entry of the order the export
+ * holds, whatever day it falls on. The export has no order quantity; that is
+ * Planning1.csv's ProdQty, which the board keeps in ASSY_Planning's OrderQty
+ * and writes onto each completion it confirms.
  */
 export interface OrderLedger {
-  orderQty(job: string): number | null;
   /** null when the export holds nothing of the order. */
   doneThrough(job: string, day: string): number | null;
 }
 
 /** The ledger of `CompletedJobs.csv`'s entries. */
-export function orderLedger(rows: ReadonlyArray<{ jobNum?: string; day: string; qty?: number; prodQty?: number | null }>): OrderLedger {
-  const qty = new Map<string, number>();
+export function orderLedger(rows: ReadonlyArray<{ jobNum?: string; day: string; qty?: number }>): OrderLedger {
   const entries = new Map<string, Array<[string, number]>>();
   for (const r of rows) {
     if (!r.jobNum) continue;
-    if (r.prodQty && r.prodQty > (qty.get(r.jobNum) ?? 0)) qty.set(r.jobNum, r.prodQty);
     const held = entries.get(r.jobNum);
     const e: [string, number] = [r.day, r.qty ?? 0];
     if (held) held.push(e);
     else entries.set(r.jobNum, [e]);
   }
   return {
-    orderQty: (job) => qty.get(job) ?? null,
     doneThrough: (job, day) => {
       const held = entries.get(job);
       if (!held) return null;
@@ -175,7 +173,15 @@ export function completedOrderDays(rows: readonly AssemblyResult[], ledger: Orde
   // Each order's last completion in the rows read: where an order whose
   // quantity nobody knew is taken to have been finished.
   const lastDay = new Map<string, string>();
+  // Each order's quantity: the OrderQty the board wrote from ASSY_Planning
+  // (Planning1.csv's ProdQty) — on a row that also says what was left, the
+  // mark that the board knew the order's quantity; without it OrderQty is
+  // only that day's quantity. The same for every row of the order.
+  const orderQtyOf = new Map<string, number>();
   for (const row of rows) {
+    if (row.remainingQty != null && Number.isFinite(row.remainingQty) && (row.orderQty ?? 0) > (orderQtyOf.get(row.job) ?? 0)) {
+      orderQtyOf.set(row.job, row.orderQty!);
+    }
     if (!row.epicor && !(row.complete > 0)) continue;
     if ((lastDay.get(row.job) ?? '') < row.day) lastDay.set(row.job, row.day);
   }
@@ -193,9 +199,7 @@ export function completedOrderDays(rows: readonly AssemblyResult[], ledger: Orde
       // full; earlier ones are parts.
       const remaining = row.remainingQty ?? null;
       const known = remaining !== null && Number.isFinite(remaining);
-      // The order's quantity: the export's ProdQty, else the list's OrderQty
-      // when the row says what was left (OrderQty is then the order's own).
-      const orderQty = ledger?.orderQty(row.job) ?? (known && (row.orderQty ?? 0) > 0 ? row.orderQty! : null);
+      const orderQty = orderQtyOf.get(row.job) ?? null;
       // Reported to date: the export's running total, else what the row's
       // RemainingQty implies — the larger, should the export not reach back
       // to the order's first entries.
