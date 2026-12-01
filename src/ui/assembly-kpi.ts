@@ -199,7 +199,7 @@ function offShiftRow(off: readonly OffShiftPerson[], active: string | null): str
     .join('');
   return `<tr class="kpi-idle kpi-offshift" title="Named on no completion in this period — planned on a line and not working it, or in General / on no lane of the Assembly board: on leave or not on shift. Not in the TOTAL."><th><span class="kpi-toggle-gap"></span><span class="kpi-mc-name">On leave</span></th><td class="kpi-material"></td>${dash.repeat(
     3,
-  )}<td class="num">${off.length}</td><td class="kpi-names">${names}</td>${dash.repeat(4)}</tr>`;
+  )}<td class="num">${off.length}</td>${dash.repeat(4)}<td class="kpi-names">${names}</td></tr>`;
 }
 
 /**
@@ -231,12 +231,13 @@ function metricCells(
     cell(n(sum.qty)) +
     cell(h(sum.stdHours)) +
     peopleCell +
-    names +
     // Used hours: each person-day named on a completion at a full shift.
     cell(sum.personDays ? h(sum.personDays * PRODUCTIVE_HOURS_PER_PERSON) : '—') +
     cell(sum.perPersonDay === null ? '—' : sum.perPersonDay.toFixed(2)) +
     cell(pct(sum.efficiency), colourClass(sum.efficiency, t.effGreen, t.effAmber)) +
-    cell(pct(on), colourClass(on, t.onTimeGreen, t.onTimeAmber))
+    cell(pct(on), colourClass(on, t.onTimeGreen, t.onTimeAmber)) +
+    // Who: last, where a long list of names has the room to wrap.
+    names
   );
 }
 
@@ -1009,8 +1010,8 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
               <col class="kpi-col-machine">
               <col class="kpi-col-material">
               <col class="kpi-col-metric"><col class="kpi-col-metric"><col class="kpi-col-metric"><col class="kpi-col-metric">
-              <col class="kpi-col-names">
               <col class="kpi-col-metric"><col class="kpi-col-metric"><col class="kpi-col-metric"><col class="kpi-col-metric">
+              <col class="kpi-col-names">
             </colgroup>
             <thead><tr>
               <th class="kpi-machine-head">Line</th>
@@ -1019,11 +1020,11 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
               <th title="Quantity Epicor shows finished">Qty</th>
               <th title="Standard hours of that quantity, as Epicor values it">Std h</th>
               <th title="A line and the TOTAL: people named on its completions / people the Assembly board's plan has on it (dragged to its lane, or allocated to its orders). An order: people named as having finished it.">People</th>
-              <th class="kpi-names-head" title="Who they are — press a name to see their completions below">Names</th>
               <th title="Person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h — each person counted once for each day they are named on a completion">Used hours</th>
               <th title="Std h ÷ person-days (Used hours ÷ ${PRODUCTIVE_HOURS_PER_PERSON})">Std h / person-day</th>
               <th title="Std h / person-day ÷ ${PRODUCTIVE_HOURS_PER_PERSON} h">Efficiency</th>
               <th>On time%</th>
+              <th class="kpi-names-head" title="Who they are — press a name to see their completions below">Names</th>
             </tr></thead>
             <tbody>${body}</tbody>
             ${
@@ -1049,7 +1050,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         </div>
       </div>`;
     wire();
-    resizableColumns(app.querySelector<HTMLTableElement>('.assembly-kpi-table'), 'mes.assemblyKpi.columns.v1');
+    resizableColumns(app.querySelector<HTMLTableElement>('.assembly-kpi-table'), 'mes.assemblyKpi.columns.v2');
     trendObserver?.disconnect();
     trendObserver = S.loading ? null : drawTrend(app, trendModel(S, assessedDays(S)));
   }
