@@ -53,7 +53,7 @@ import { ShortageDetail } from './ShortageDetail';
 import { boardHours, type BoardHours } from './crewCapacity';
 import { overdueOrders } from './overdue';
 import { OverdueDetail } from './OverdueDetail';
-import { ManualOrderButton } from './ManualOrders';
+import { ManualOrderDialog } from './ManualOrders';
 import { AHEAD_DAYS } from './levelLoad';
 import { Metric, MetricNote } from './Metric';
 import { FactoryCalendar } from './FactoryCalendar';
@@ -87,6 +87,10 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
   /* The Show chips — Weekends, hidden columns, folded lines, Show all — are
      folded behind one button, so the row is not a wall of "+" chips. */
   const [showOpen, setShowOpen] = useState(false);
+  // New support order's form, held here: its button is in the Show panel,
+  // which folds away when the form takes the screen.
+  const [manualOpen, setManualOpen] = useState(false);
+  const unlocked = useSupervisorStore((s) => s.unlocked);
   useEffect(() => {
     if (!showOpen) return;
     const down = (e: PointerEvent) => {
@@ -197,7 +201,7 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
           title={
             heldBack
               ? `${heldBack} hidden from the board — press to see what, and to bring it back`
-              : 'Weekends, and anything hidden from the board'
+              : 'Weekends, hidden columns and lines, + Line and + Order'
           }
         >
           Show{heldBack ? <span className="show-count">{heldBack}</span> : null} <span aria-hidden="true">{showOpen ? '▴' : '▾'}</span>
@@ -253,6 +257,22 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
             to undo. Chip by chip is fine for the one column somebody hid a
             minute ago; it is not how you get back from a board that opened
             folded, had a day picked on it and then Due ≤ 2d. */}
+        <AddLine />
+        <button
+          className="date-restore add-order"
+          disabled={!unlocked}
+          onClick={() => {
+            setShowOpen(false);
+            setManualOpen(true);
+          }}
+          title={
+            unlocked
+              ? 'New support order: Factory General work another department needs, in hours'
+              : 'Sign in as a supervisor to add a support order'
+          }
+        >
+          + Order
+        </button>
         {narrowed && (
           <button
             className="show-all"
@@ -265,15 +285,10 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
         </div>
         )}
         </div>
-        <AddLine />
+        {manualOpen && <ManualOrderDialog board={board} onClose={() => setManualOpen(false)} />}
         <UpholsteryByProcess />
         <ReopenOrders board={board} />
         <MarkedSet />
-        {/* The one control on this row that adds to the board instead of
-            narrowing it, and the reason it is on this row at all: it is not
-            the action this board is opened for, and it used to have the
-            far corner that says it is. */}
-        <ManualOrderButton board={board} />
         {/* Ctrl-picking a week of days, every line, then right-clicking —
             in one press. Opens the same panel, which writes nothing until
             Level is pressed. */}
@@ -601,10 +616,9 @@ function CrewPoolsEditor({ board }: { board: AssemblyGanttView }) {
 }
 
 /**
- * Reset plan: every order's planning let go — where it was placed, the day
- * its bar was dragged to, its crew, its weekend and double-booking approvals
- * — and the board planned afresh from the export. The people on each lane,
- * the lines, manual orders and every shift record stay (`resetPlan`).
+ * Reset plan: every start day a planner dragged a bar to is let go, and each
+ * order runs from where the schedule puts it again (`resetPlan`). Its line,
+ * crew and approvals stay.
  *
  * Planning like any other: on this board until Save publishes it, so it is
  * asked once, and a supervisor's to do.
@@ -612,20 +626,19 @@ function CrewPoolsEditor({ board }: { board: AssemblyGanttView }) {
 function ResetPlanButton() {
   const unlocked = useSupervisorStore((s) => s.unlocked);
   const reset = () => {
+    const dragged = Object.keys(usePlanStore.getState().orderStarts).length;
+    if (dragged === 0) {
+      window.alert('No order has a start day dragged by hand: there is nothing to reset.');
+      return;
+    }
     const ok = window.confirm(
-      'Reset plan?\n\n' +
-        'Every order goes back to its own line and is planned afresh: where orders were moved, the days bars were dragged to, ' +
-        'the crews allocated to orders, and weekend and double-booking approvals are all cleared.\n\n' +
-        'Kept: the people on each lane, the lines and their names, manual orders, leave and everything booked.\n\n' +
+      `Reset plan?\n\n` +
+        `The start days dragged by hand on ${dragged} ${dragged === 1 ? 'order are' : 'orders are'} cleared, and each order runs from where the schedule puts it again.\n\n` +
+        'Kept: the line each order is on, its crew, weekend and double-booking approvals, the people on each lane, leave and everything booked.\n\n' +
         'Nothing is published until you press Save.',
     );
     if (!ok) return;
-    const plan = usePlanStore.getState();
-    plan.resetPlan();
-    // File every order on its line now, rather than leave the board empty
-    // until the next refresh.
-    const data = useDataStore.getState().dataset;
-    if (data) plan.reconcile(data.workCenters, data.jobs, undefined, data.jobLinks);
+    usePlanStore.getState().resetPlan();
   };
   return (
     <Button
@@ -633,7 +646,7 @@ function ResetPlanButton() {
       disabled={!unlocked}
       title={
         unlocked
-          ? 'Clear every order’s placement, dragged start, crew and approvals, and plan the board afresh — asks first; nothing is published until Save'
+          ? 'Clear every start day dragged by hand, so each order runs from where the schedule puts it — lines and crews stay; asks first; nothing is published until Save'
           : 'Sign in as a supervisor to reset the plan'
       }
     >

@@ -55,13 +55,14 @@ deliberately; being able to place the work in front of them is not.
 Left to right it reads as a question and its answer.
 
 **Show** — what the board is being asked to draw. Weekends, any folded line, any
-hidden column and **Show all** are folded behind one **Show ▾** button, which
-carries a count of the columns and lines hidden and opens them as a panel under
-it; pressing outside it, or Esc, folds it again. Then **+ Line**, and **New support order**, which is the one control
-on the row that adds to the board instead of narrowing it. It used to have the
+hidden column, **+ Line**, **+ Order** (a new support order) and **Show all**
+are folded behind one **Show ▾** button, which carries a count of the columns
+and lines hidden and opens them as a panel under it; pressing outside it, or
+Esc, folds it again (+ Order folds it as its form opens). + Order is the one
+control there that adds to the board instead of narrowing it. It used to have the
 far corner, which is the position a board's most frequent action takes; this one
 is pressed once or twice a week. Below 1500px the whole Show group takes a line
-of its own, so **New support order** can never come to rest beside **Refresh** —
+of its own, so **+ Order** can never come to rest beside **Refresh** —
 one creates a support order and the other re-reads the export, and a support
 order raised by somebody reaching for Refresh is a row in the plan nobody meant
 to make.
@@ -523,15 +524,13 @@ levels that block alone. A day or week with nothing planned on it is still a
 block — blank until pointed at, tinted once picked — because an empty day the
 crew works is room to level into.
 
-**↺ Reset plan**, beside Level the week, lets go of every order's planning and
-plans the board afresh from the export: where orders were moved (each goes back
-to its own line, or the pool), the days bars were dragged to, the crews allocated
-to orders (one the source already crews starts with that crew again), and weekend
-and double-booking approvals. It keeps how the floor is set up — the people on
-each lane, the lines and their names, upholstery by process, crew pools and
-rules, manual orders — and every shift record: leave, starts, bookings. It asks
-first, is a supervisor's, and like any planning is on that board until **Save**
-publishes it.
+**↺ Reset plan**, beside Level the week, lets go of every start day a planner
+dragged a bar to, so each order runs from where the schedule puts it again.
+Nothing else moves: the line each order is on, its crew, its weekend and
+double-booking approvals, the people on each lane, and every shift record stay.
+It says how many orders have a dragged start and asks first (with none, it says
+so and does nothing), is a supervisor's, and like any planning is on that board
+until **Save** publishes it.
 
 **⇤ Level the week**, in the toolbar, is that pick made in one press: every
 line's block on the next five working days, today included — a rolling week,

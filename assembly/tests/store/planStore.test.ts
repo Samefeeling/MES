@@ -454,7 +454,7 @@ describe('surviving a twice-daily export', () => {
     expect(state().orderStarts.B).toBe('2026-09-14');
   });
 
-  it('Reset plan lets go of every placement, start, crew and approval, and keeps the floor and its records', () => {
+  it('Reset plan lets go of the dragged start days only', () => {
     const state = () => usePlanStore.getState();
     // B moved by hand to Assembly, and C to the pool; Tom on Table's lane; a booking.
     usePlanStore.setState({
@@ -466,14 +466,13 @@ describe('surviving a twice-daily export', () => {
       production: { A: [entry(5)] },
     });
     state().resetPlan();
-    state().reconcile(centres, planned, day('2026-09-08'));
-    expect(state().containers.TBP.map(String)).toEqual(['A', 'B']);
-    expect(state().containers.ASSY.map(String)).toEqual(['C']);
     expect(state().orderStarts).toEqual({});
-    expect(state().orderCrewAssignments).toEqual({});
-    expect(state().orderOvertime).toEqual({});
-    expect(state().orderDoubleBooked).toEqual({});
-    expect(state().pooledByHand).toEqual([]);
+    // Everything else as it was: placements, crew, approvals, lanes, records.
+    expect(state().containers).toEqual({ TBP: ['A'], ASSY: ['B'], __pool__: ['C'] });
+    expect(state().pooledByHand).toEqual(['C']);
+    expect(state().orderCrewAssignments.B).toHaveLength(2);
+    expect(state().orderOvertime).toEqual({ B: true });
+    expect(state().orderDoubleBooked).toEqual({ B: ['W02'] });
     expect(state().workerLines).toEqual({ W09: 'TABLE' });
     expect(state().workerOnLeave).toEqual({ W09: ['2026-09-09'] });
     expect(state().production.A).toHaveLength(1);

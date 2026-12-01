@@ -387,16 +387,10 @@ interface PlanState {
    */
   reopenOrder: (jobId: JobId) => void;
   /**
-   * Reset plan: every order's planning let go, for the board to plan afresh —
-   * where orders were placed (each goes back to its own line, or the pool),
-   * the days bars were dragged to, the crews allocated (an order the source
-   * already crews starts with that crew again, as a new order would),
-   * weekend approvals and double-booking approvals.
-   *
-   * What it keeps: the people on each lane (`workerLines`), the lines and
-   * their names, how upholstery is run, the crew pools and rules, manual
-   * orders, and every shift record — leave, starts, bookings, last-seen.
-   * Those are how the floor is set up and what happened, not the plan.
+   * Reset plan: every start day a planner dragged a bar to is let go, so each
+   * order runs from where the schedule puts it again. Nothing else moves —
+   * the line each order is on, its crew, the approvals, the people on each
+   * lane, the lines, and every shift record all stay.
    *
    * Planning like any other: on this board until Save publishes it.
    */
@@ -1044,15 +1038,7 @@ export const usePlanStore = create<PlanState>((set, get) => ({
   },
 
   resetPlan() {
-    set({
-      // Empty: the next reconcile files every order as new, on its own line.
-      containers: {},
-      orderStarts: {},
-      orderCrewAssignments: {},
-      orderOvertime: {},
-      orderDoubleBooked: {},
-      pooledByHand: [],
-    });
+    set({ orderStarts: {} });
   },
 
   reopenOrder(jobId) {

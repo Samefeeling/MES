@@ -20,10 +20,21 @@ function readDay(text: string): string {
 export function ManualOrderButton({ board }: { board: AssemblyGanttView }) {
   const unlocked = useSupervisorStore(s => s.unlocked);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState('');
   return <>
     <Button disabled={!unlocked} onClick={() => setOpen(true)}>New support order</Button>
-    {open && <div className="manual-backdrop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}>
+    {open && <ManualOrderDialog board={board} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+/**
+ * The New support order form, on its own so the control that opens it can
+ * live somewhere that folds away (the board's Show panel) without taking the
+ * open form with it.
+ */
+export function ManualOrderDialog({ board, onClose }: { board: AssemblyGanttView; onClose: () => void }) {
+  const [error, setError] = useState('');
+  const setOpen = (open: boolean): void => { if (!open) onClose(); };
+  return <div className="manual-backdrop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}>
       <form className="manual-dialog" role="dialog" aria-modal="true" aria-label="New support order" onSubmit={e => {
         e.preventDefault();
         try {
@@ -49,8 +60,7 @@ export function ManualOrderButton({ board }: { board: AssemblyGanttView }) {
         {error && <p role="alert">{error}</p>}
         <div><Button type="button" onClick={() => setOpen(false)}>Cancel</Button> <Button type="submit">Create order</Button></div>
       </form>
-    </div>}
-  </>;
+    </div>;
 }
 
 export function ManualOrderInspector({ board, id }: { board: AssemblyGanttView; id: string }) {
