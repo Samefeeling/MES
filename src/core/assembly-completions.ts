@@ -65,6 +65,8 @@ export interface CompletionSummary {
    */
   datedOrders: number;
   onTimeOrders: number;
+  /** The judged orders finished after their Due Date: the order, the day it was finished, its Due Date. */
+  lateOrders: Array<{ job: string; day: string; due: string }>;
 }
 
 export interface PersonCompletions {
@@ -209,6 +211,10 @@ export function completionSummary(done: readonly CompletedOrderDay[]): Completio
     efficiency: perPersonDay === null ? null : Math.round((perPersonDay / PRODUCTIVE_HOURS_PER_PERSON) * 100),
     datedOrders: judged.length,
     onTimeOrders: judged.filter((d) => d.day <= d.due!).length,
+    lateOrders: judged
+      .filter((d) => d.day > d.due!)
+      .map((d) => ({ job: d.job, day: d.day, due: d.due! }))
+      .sort((a, b) => a.day.localeCompare(b.day) || a.job.localeCompare(b.job)),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { AssemblyDataLayer } from '../types/assembly';
 import { renderAssemblyKpi } from './assembly-kpi';
 import { departmentTabs } from './kpi-nav';
+import { foldNote } from './kpi-fold';
 import type { PmdDataLayer } from '../dal';
 import type {
   Machine,
@@ -835,9 +836,9 @@ function renderUtilizationSection(): string {
   }
   return `<section class="kpi-util" aria-label="Machine Utilization">
     <h3>Machine Utilization 🔒</h3>
-    <div class="kpi-chart-note">Utilization = hours marked <b>R</b> (Running) ÷ available hours, where available = every weekday the FactoryCalendar list does not shut (holidays and RDOs) × ${UTILIZATION_HOURS_PER_WEEKDAY} h, plus ${UTILIZATION_HOURS_PER_SHIFT} h for each shift the press worked on a weekend, holiday or RDO (any status but O). <b>Total</b> = Σ R hours of the nine presses ÷ Σ their available hours. The financial year runs April → March; <b>YTD</b> (dark bar, first) is Σ R hours ÷ Σ available hours of its months from ${escapeHtml(firstFull)}, the first month MES recorded in full — the months before it have no bar. The month under way (paler bar) is the month so far. Click a press on the left chart to see it by month on the right; click it again, or Total, for every press.${
-      load.calendarError ? ` <b>⚠ FactoryCalendar not read (${escapeHtml(load.calendarError)}): no holidays or RDOs taken off.</b>` : ''
-    }</div>
+    ${foldNote('pmd.utilization', 'How Utilization is worked out', `Utilization = hours marked <b>R</b> (Running) ÷ available hours, where available = every weekday the FactoryCalendar list does not shut (holidays and RDOs) × ${UTILIZATION_HOURS_PER_WEEKDAY} h, plus ${UTILIZATION_HOURS_PER_SHIFT} h for each shift the press worked on a weekend, holiday or RDO (any status but O). <b>Total</b> = Σ R hours of the nine presses ÷ Σ their available hours. The financial year runs April → March; <b>YTD</b> (dark bar, first) is Σ R hours ÷ Σ available hours of its months from ${escapeHtml(firstFull)}, the first month MES recorded in full — the months before it have no bar. The month under way (paler bar) is the month so far. Click a press on the left chart to see it by month on the right; click it again, or Total, for every press.`, 'kpi-chart-note')}${
+      load.calendarError ? `<div class="kpi-chart-note"><b>⚠ FactoryCalendar not read (${escapeHtml(load.calendarError)}): no holidays or RDOs taken off.</b></div>` : ''
+    }
     ${body}
   </section>`;
 }
@@ -3709,7 +3710,7 @@ function render(): void {
     ? `<div class="kpi-chart kpi-chart-box">
           <h4>Changeover &amp; breakdown duration spread 🔒 — box = middle half, line = median, dots = outliers (hover names the press and order)</h4>
           ${renderBoxPlotChart(changeoverBoxSeries(floorEvents))}
-          <div class="kpi-chart-note">
+          ${foldNote('pmd.changeoverSpread', 'How changeovers are counted', `
             One D / C / I per order counts as a single changeover however
             many pieces the sheet recorded it in; each unbroken run of B is
             one breakdown. Dashed “std” = the floor allowance (die 4 h ·
@@ -3719,7 +3720,7 @@ function render(): void {
                 ? 'Hot-stamp stoppages are excluded — they have their own chart.'
                 : ''
             }
-          </div>
+          `, 'kpi-chart-note')}
           ${
             dalRef.updateDieMaster
               ? `<button type="button" class="btn kpi-median-import" data-import-die-medians
@@ -3743,7 +3744,7 @@ function render(): void {
       ? `<div class="kpi-chart kpi-chart-box">
           <h4>Hstamp setup duration by shift 🔒 — box = middle half, line = median, dots = outliers (hover names the order and codes)</h4>
           ${renderBoxPlotChart(hstampSetupBoxSeries(S!.hstampSetupEvents, hstampBreakdowns))}
-          <div class="kpi-chart-note">
+          ${foldNote('pmd.hstampSpread', 'How setups are counted', `
             Every setup code counts as one setup here — D, I, S, C and P
             all mean the same job of work on this press, so a setup keyed
             partly as D and partly as S is one setup, not two. One setup
@@ -3751,7 +3752,7 @@ function render(): void {
             but each shift's own setup time stays its own. Hot stamp
             normally runs Day and Afternoon only; a Night box appears only
             if something was logged.
-          </div>
+          `, 'kpi-chart-note')}
         </div>`
       : '';
   // One line above both trend charts explaining the rollup, plus a chip
@@ -3936,7 +3937,7 @@ function render(): void {
       ${charts}
       ${renderUtilizationSection()}
       ${isSupervisor() && !S!.loading ? renderOperatorSection({ ...S!.ops, thresholds: S!.thresholds }) : ''}
-      <div class="kpi-note">
+      ${foldNote('pmd.notes', 'How these figures are worked out', `
         <div>Every metric uses one traffic-light language: <b>🟢 met · 🟡 close · 🔴 short</b>.</div>
         <div><b>Output 🟢🟡🔴</b> shows Total Good; the small “/n” is the saved ShiftTarget total; “/—” means target data is missing. Its colour matches the comparison percentage beside it.</div>
         <div><b>Yield%</b> = Good ÷ (Good + Reject).</div>
@@ -3946,7 +3947,7 @@ function render(): void {
         ${comparisonHelp}
         <div><b>Die / Colour / Insert h 🟢🟡🔴</b> = hours in D / C / I blocks vs standard = changeovers × (die 4 h · colour 0.5 h · insert 0.5 h); 🟢 ≤ std, 🟡 ≤ std + 0.5 h, 🔴 above. <b>One changeover per order</b> — a die change the sheet logged in two pieces earns one 4 h allowance, not two.</div>
         <div>Colour thresholds for Output / Yield / Efficiency are editable in the panel above. Shift sub-rows show each shift's contribution to the period total.</div>
-      </div>
+      `)}
     </div>`;
 
   wireKpiNavigation(app);

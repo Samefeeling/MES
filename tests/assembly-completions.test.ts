@@ -63,7 +63,12 @@ describe('Epicor completions on KPIs · Assembly', () => {
       ['J2', '2026-11-17', null],
     ]);
     // Judged: J1 (late) and J4 (on time). J2 has no Due Date, J5 is not finished.
-    expect(completionSummary(done)).toMatchObject({ orders: 4, datedOrders: 2, onTimeOrders: 1 });
+    expect(completionSummary(done)).toMatchObject({
+      orders: 4,
+      datedOrders: 2,
+      onTimeOrders: 1,
+      lateOrders: [{ job: 'J1', day: '2026-11-21', due: '2026-11-20' }],
+    });
   });
 
   it('counts a part delivered after the Due Date as late before the order is finished', () => {

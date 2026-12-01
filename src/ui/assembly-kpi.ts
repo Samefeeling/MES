@@ -35,6 +35,7 @@ import {
 } from '../core/assembly-completions';
 import { SERIES_COLORS, renderEfficiencyTrend, type TrendBarLayer, type TrendSeries } from './charts';
 import { departmentTabs } from './kpi-nav';
+import { foldNote } from './kpi-fold';
 import { resizableColumns } from './resizable-columns';
 import { escapeHtml } from './modal';
 
@@ -153,6 +154,30 @@ function cell(value: string, cls = ''): string {
 const onTimeOf = (sum: CompletionSummary): number | null =>
   sum.datedOrders ? Math.round((sum.onTimeOrders / sum.datedOrders) * 100) : null;
 
+/** MIFOT's hover: the orders finished late, or why there are none. */
+function lateTitle(sum: CompletionSummary): string {
+  if (!sum.datedOrders) return 'No order finished in full with a Due Date in this period';
+  const late = sum.lateOrders;
+  if (!late.length)
+    return sum.datedOrders === 1
+      ? 'Finished in full on or before its Due Date'
+      : `All ${sum.datedOrders} finished in full on or before their Due Date`;
+  const SHOWN = 20;
+  const list = late
+    .slice(0, SHOWN)
+    .map((o) => `${o.job} — finished ${au(o.day)}, due ${au(o.due)}`)
+    .join('\n');
+  return `Late: ${late.length} of ${sum.datedOrders}\n${list}${late.length > SHOWN ? `\n… and ${late.length - SHOWN} more` : ''}`;
+}
+
+/** The MIFOT cell: coloured by its band, the late orders on hover. */
+function mifotCell(sum: CompletionSummary): string {
+  const t = ASSEMBLY_THRESHOLDS;
+  const on = onTimeOf(sum);
+  const cls = colourClass(on, t.onTimeGreen, t.onTimeAmber);
+  return `<td class="num${cls ? ' ' + cls : ''}${sum.lateOrders.length ? ' kpi-has-late' : ''}" title="${escapeHtml(lateTitle(sum))}">${pct(on)}</td>`;
+}
+
 /** A name that narrows the Completions table to that person when pressed. */
 function nameButton(name: string, active: string | null, note = ''): string {
   const on = active !== null && active.toLowerCase() === name.toLowerCase();
@@ -170,13 +195,14 @@ const namesCell = (names: readonly string[], active: string | null, temps: reado
 
 /**
  * A line's name in the main table: pressed, it puts that line alone on the
- * Efficiency chart beside the Total; pressed again, every line.
+ * Efficiency chart beside the Total and narrows By person and Completions to
+ * it; pressed again, every line.
  */
 function lineButton(S: PageState, line: string): string {
   const key = S.layout.lineOf(line)?.key ?? line;
   const on = S.line === key;
   return `<button type="button" class="kpi-line-pick${on ? ' a' : ''}" data-line-pick="${escapeHtml(key)}" title="${
-    on ? 'Show every line on the Efficiency chart' : `Show ${escapeHtml(line)} on the Efficiency chart`
+    on ? 'Show every line again' : `Show ${escapeHtml(line)} alone: on the Efficiency chart, in By person and in Completions`
   }">${escapeHtml(line)}</button>`;
 }
 
@@ -217,7 +243,6 @@ function metricCells(
   eff: EffPoint | null = null,
 ): string {
   const t = ASSEMBLY_THRESHOLDS;
-  const on = onTimeOf(sum);
   // A line's or the floor's People: who worked on it (named on its
   // completions) / who the board has on it. An order's: who finished it.
   const temps = sum.tempNames.length
@@ -238,7 +263,7 @@ function metricCells(
     cell(h(sum.stdHours)) +
     peopleCell +
     usedCells(sum, eff, t) +
-    cell(pct(on), colourClass(on, t.onTimeGreen, t.onTimeAmber)) +
+    mifotCell(sum) +
     // Who: last, where a long list of names has the room to wrap.
     names
   );
@@ -413,8 +438,8 @@ function statTiles(sum: CompletionSummary, eff: EffPoint): string {
   const hours = pointHours(eff);
   const perDay = hours > 0 ? sum.stdHours / (hours / PRODUCTIVE_HOURS_PER_PERSON) : null;
   const on = onTimeOf(sum);
-  const tile = (label: string, value: string, cls = ''): string =>
-    `<div class="kpi-stat${cls ? ' ' + cls : ''}"><span class="kpi-stat-label">${escapeHtml(
+  const tile = (label: string, value: string, cls = '', title = ''): string =>
+    `<div class="kpi-stat${cls ? ' ' + cls : ''}"${title ? ` title="${escapeHtml(title)}"` : ''}><span class="kpi-stat-label">${escapeHtml(
       label,
     )}</span><b class="kpi-stat-value">${value}</b></div>`;
   const band = (v: number | null, green: number, amber: number): string =>
@@ -426,7 +451,7 @@ function statTiles(sum: CompletionSummary, eff: EffPoint): string {
     ${tile('People', n(sum.people))}
     ${tile('Std h / person-day', perDay === null ? '—' : perDay.toFixed(2))}
     ${tile('Efficiency', pct(eff.efficiency), band(eff.efficiency, t.effGreen, t.effAmber))}
-    ${tile('On time', pct(on), band(on, t.onTimeGreen, t.onTimeAmber))}
+    ${tile('MIFOT', pct(on), band(on, t.onTimeGreen, t.onTimeAmber), lateTitle(sum))}
   </div>`;
 }
 
@@ -732,12 +757,16 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
   const t = ASSEMBLY_THRESHOLDS;
   const filter = { person: S.person, job: S.job };
   const people = completionsByPerson(done);
-  const shown = filterCompletions(done, filter);
+  // A line picked in the main table narrows the Completions list too.
+  const pickedLine = S.line ? lineGroup(S, S.line) : null;
+  const pickedName = S.line ? S.layout.lineOf(S.line)?.name ?? S.line : '';
+  const shown = filterCompletions(done, filter).filter((d) => !pickedLine || lineGroup(S, d.line) === pickedLine);
   const person = filter.person;
   // A person's share of each completion: its Std h split equally among the
   // people who finished it — the figure their row in By person adds up.
   const share = (d: CompletedOrderDay): number => (d.people.length ? d.stdHours / d.people.length : 0);
   const filterNote = [
+    pickedLine ? `on <b>${escapeHtml(pickedName)}</b>` : '',
     person ? `named on by <b>${escapeHtml(person)}</b>` : '',
     filter.job ? `of order <b>${escapeHtml(filter.job)}</b>` : '',
   ]
@@ -762,7 +791,6 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
       workedOn.set(who.toLowerCase(), set);
     }
   }
-  const pickedLine = S.line ? lineGroup(S, S.line) : null;
   const inLine = (name: string): boolean => {
     if (!pickedLine) return true;
     const lane = placementOf(name)?.lane;
@@ -887,7 +915,7 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
     unusual.length ? ` Counted as work: ${unusual.map(escapeHtml).join(', ')}.` : ''
   }`;
   const leaveNote =
-    (timedNote ? `<div class="kpi-chart-note">${timedNote}</div>` : '') +
+    foldNote('assembly.hours', 'How hours are counted', timedNote, 'kpi-chart-note') +
     warnings.map((w) => `<div class="kpi-chart-note">⚠ ${escapeHtml(w!)}</div>`).join('');
   const model = trendModel(S, done);
   return `<div class="assembly-people-grid">
@@ -918,19 +946,19 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
     </div>
     ${trendCard(S, model)}
     <div class="apg-note-l">${leaveNote}</div>
-    <div class="apg-note-r"><div class="kpi-chart-note">${trendNote(S, model)}</div></div>
+    <div class="apg-note-r">${foldNote('assembly.chart', 'How to read the chart', trendNote(S, model), 'kpi-chart-note')}</div>
   </div>
     ${done.length ? `<h3 class="kpi-section-title">Completions${
       filterNote
         ? `<span class="kpi-filter">${shown.length} ${filterNote} <button type="button" class="kpi-filter-clear" data-clear-filter title="Show every completion">✕ Show all</button></span>`
-        : '<span class="kpi-sub-note">press a name or an order to narrow this list</span>'
+        : '<span class="kpi-sub-note">press a line, a name or an order to narrow this list</span>'
     }</h3>
     <div class="kpi-table-wrap kpi-bookings">
       <table class="summary-table kpi-table">
         <thead><tr>
           <th>Completed</th><th>Order</th><th>Part</th><th>Line</th><th>Qty</th><th>Std h</th>
           ${person ? `<th title="${escapeHtml(person)}'s share: Std h ÷ the people who finished it">Share</th>` : ''}
-          <th>Due</th><th>On time</th><th title="This day finished the order's whole quantity">Order done</th><th>Finished by</th><th>Confirmed by</th>
+          <th>Due</th><th title="Made In Full, On Time — judged on the day the order was finished in full: Yes on or before its Due Date, Late after it. A part delivered after the Due Date is Late already; one before it is In progress.">MIFOT</th><th title="This day finished the order's whole quantity">Order done</th><th>Finished by</th><th>Confirmed by</th>
         </tr></thead>
         <tbody>${shown
           .map(
@@ -1041,7 +1069,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
                         (order) =>
                           `<tr class="kpi-sub"><th class="kpi-job-name" title="${escapeHtml(
                             order.partNum,
-                          )}">${jobButton(order.job, S.job)}</th>${metricCells(
+                          )}"><span class="kpi-job-plain">${escapeHtml(order.job)}</span></th>${metricCells(
                             order.summary,
                             namesCell(order.summary.names, S.person, order.summary.tempNames),
                             null,
@@ -1091,7 +1119,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
               <th title="A line and the TOTAL: direct hours from the timesheets on the days one covers (they arrive a week late), else the people named on its completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate); temporary help's hours on top. An order: people × ${PRODUCTIVE_HOURS_PER_PERSON} h and its temps' hours. The Efficiency chart's hours.">Used hours</th>
               <th title="Std h per ${PRODUCTIVE_HOURS_PER_PERSON} h of Used hours">Std h / person-day</th>
               <th title="Std h ÷ Used hours — on a line and the TOTAL, the Efficiency chart's figure for the whole of From–To">Efficiency</th>
-              <th>On time%</th>
+              <th title="Made In Full, On Time: orders finished in full on or before their Due Date ÷ orders finished in full with a Due Date. Hover a figure for the late orders.">MIFOT</th>
               <th class="kpi-names-head" title="Who they are — press a name to see their completions below">Names</th>
             </tr></thead>
             <tbody>${body}</tbody>
@@ -1105,17 +1133,17 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
 
         ${S.loading ? '' : detailTables(done, S)}
 
-        <div class="kpi-note">
+        ${foldNote('assembly.notes', 'How these figures are worked out', `
           <div>Every figure comes from <code>ASSY_CompletedJobs</code>: one row per order finished on a day — what <code>CompletedJobs.csv</code> shows reported (every planner but PMD), once a supervisor has confirmed who finished it in the Assembly board's <b>✓ Completed</b> dialog. A big order finished over several days has a row for each day and is <b>one</b> order in every count.</div>
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
-          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people named on no completion in the period — planned on a line and not working it (hover a name for the line), or in General / on no lane of the board; somebody who finished an order is never there: not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart and to narrow By person to the people planned on it or named on its completions. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
-          <div><b>Used hours</b> = person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h, a person-day being one person named on at least one completion on one day. <b>Std h / person-day</b> = Std h ÷ person-days, and <b>Efficiency 🟢🟡🔴</b> is that over ${PRODUCTIVE_HOURS_PER_PERSON} h, the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
-          <div><b>On time% 🟢🟡🔴</b> = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); in the Completions list a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the export's running total reached the order's quantity.</div>
+          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people named on no completion in the period — planned on a line and not working it (hover a name for the line), or in General / on no lane of the board; somebody who finished an order is never there: not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart, to narrow By person to the people planned on it or named on its completions, and the Completions list to its orders. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
+          <div><b>Used hours</b> on a line and the TOTAL = direct hours from the timesheets on the days one covers, else person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate), a person-day being one person named on at least one completion on one day; temporary help's hours on top. On an order: person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h and its temps' hours. <b>Std h / person-day</b> = Std h per ${PRODUCTIVE_HOURS_PER_PERSON} h of Used hours, and <b>Efficiency 🟢🟡🔴</b> = Std h ÷ Used hours — ${PRODUCTIVE_HOURS_PER_PERSON} h being the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
+          <div><b>MIFOT 🟢🟡🔴</b> (Made In Full, On Time) = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); hover a MIFOT figure for the orders finished late. In the Completions list's MIFOT column, a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the export's running total reached the order's quantity.</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted). <b>Plan</b> is the line the board's plan has them on (hover for why — dragged, an order, or their Skills; ↗ named on another line's completions too). <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>
           <div><b>Timesheets</b> are payroll's weekly exports in the <code>Attendance</code> folder beside Planning.csv (sheet <code>Export</code>), matched to people by <code>EmployeeId</code> on ASSY_Operator. <b>Direct h</b> = Total Duration of the lines at a Direct location (the 54-minute break already out of it), leave and Indirect excepted. By person's <b>Hours</b> are a person's direct hours on the days a timesheet of theirs covers, and ${PRODUCTIVE_HOURS_PER_PERSON} h for each other day they are named on a completion (marked *); their Efficiency is Std h ÷ Hours. <b>Efficiency</b> (the chart) covers From–To in days (up to 14 days), weeks (up to 26 weeks) or months: Std h of the confirmed completions ÷ hours, by line — the same figures as the main table's lines and TOTAL — on a day a timesheet covers, the direct hours attended (a person's hours go to their line on the board, else the first line of their Skills); on any other day, the people confirmed on that day's completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (hollow points).</div>
           <div><b>Last 24h</b> is the last working day before today (Friday to Sunday on a Monday); <b>Last Week</b> is Monday to Sunday of the week before this one.</div>
-          <div>Press "+" on a line to see the orders behind its figures. Press a name or an order number to narrow the Completions list to it (a name also puts that person on the chart); filtered by a person, it adds their <b>Share</b> of each order (Std h ÷ the people who finished it), which is what their row in By person adds up.</div>
-        </div>
+          <div>Press "+" on a line to see the orders behind its figures. Press a line's name to narrow the chart, By person and the Completions list to it. Press a name, or an order number in the Completions list, to narrow that list to it (a name also puts that person on the chart); filtered by a person, it adds their <b>Share</b> of each order (Std h ÷ the people who finished it), which is what their row in By person adds up. ✕ Show all lets go of every one of them.</div>
+        `)}
       </div>`;
     wire();
     resizableColumns(app.querySelector<HTMLTableElement>('.assembly-kpi-table'), 'mes.assemblyKpi.columns.v2');
@@ -1179,6 +1207,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
       S.person = null;
       chosenPerson = null;
       S.job = null;
+      S.line = chosenLine = null;
       render();
     });
     app.querySelectorAll<HTMLButtonElement>('[data-line]').forEach((b) =>

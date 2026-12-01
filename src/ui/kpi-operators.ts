@@ -19,6 +19,7 @@ import { yieldPctOf } from '../core/impw';
 import type { ProductionRecord } from '../types';
 import { renderStackedBarsH, renderStackedLineChart, type BarRow, type StackBucket } from './charts';
 import { escapeHtml } from './modal';
+import { foldNote } from './kpi-fold';
 
 export interface OperatorView {
   /** Every signed-off record in the window, before the machine filter. */
@@ -491,11 +492,11 @@ function stopsTable(v: OperatorView): string {
         ${foot}
       </table>
     </div>
-    <div class="kpi-chart-note">
+    ${foldNote('pmd.opsStoppages', 'How stoppages are counted', `
       Over the limit reads over / all of that kind; each operator's shifts are in the output table. A die / colour / insert change is one per order however many half-hours the sheet logged it in; a startup runs until the machine runs; a breakdown is each unbroken run of B — the same events as the duration chart.
       One that crosses a shift change goes to the operator who logged most of it, while the hours columns count each half-hour under whoever logged it.
       The hot-stamp machine keys its setups its own way and is left out of the limits.
-    </div>
+    `, 'kpi-chart-note')}
   </div>`;
 }
 

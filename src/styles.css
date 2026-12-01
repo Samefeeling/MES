@@ -90,6 +90,13 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 /* Formula footnote — one formula per line, small print. */
 .kpi-note{margin:0;font-size:11.5px;line-height:1.6;color:var(--mu)}
 .kpi-note b{color:#334155}
+/* An explanation folded behind one ▶ line (kpi-fold.ts). */
+.kpi-fold>summary{cursor:pointer;list-style:none;width:max-content;max-width:100%;font-size:12px;font-weight:600;color:var(--mu);user-select:none}
+.kpi-fold>summary::-webkit-details-marker{display:none}
+.kpi-fold>summary::before{content:'▶';display:inline-block;width:12px;margin-right:4px;font-size:9px;transition:transform .15s}
+.kpi-fold[open]>summary::before{transform:rotate(90deg)}
+.kpi-fold>summary:hover{color:var(--theme-dark)}
+.kpi-fold-body{margin-top:4px}
 /* From/To range picker — always visible, sits inline inside .kpi-head
    (which already supplies the white card), so it stays transparent. */
 .kpi-range{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
@@ -888,6 +895,7 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 /* Job number is a link-button that opens the Trace detail popup. */
 .kpi-job-link{background:none;border:0;padding:0;font:inherit;color:#1d4ed8;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .kpi-job-link:hover{color:#1e3a8a}
+.kpi-job-plain{font-weight:600}
 .kpi-job-part{margin-left:8px;color:#94a3b8;font-style:italic;font-weight:400}
 /* Color column: 16px square swatch + label. Neutral falls back to a
    diagonal-hatch pattern so it reads "no colour requirement" at a
