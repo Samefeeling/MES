@@ -189,7 +189,10 @@ Lines outside the comparison:
   output only. Every (press, shift, order) with production on its sheet
   (a machine status, a counter, a reject) and no signed record is listed
   (`core/unsigned`), planned or not, and whatever else of the shift was
-  signed. The press row, the shift row and TOTAL are tagged **UNSIGNED**
+  signed — provided somebody chose an Operator or a Supervisor on it (a
+  sheet nobody put a name to drops off), and, from 8 h after its shift
+  ended, provided it records a Machine Status (counters alone then drop off,
+  as the sweep of PMD_LiveStatus takes such rows off the list too). The press row, the shift row and TOTAL are tagged **UNSIGNED**
   (**2 UNSIGNED** for two), and the tag's tooltip names the shift and order
   of each. (It used to be left out of both sides, which let a shift nobody
   signed take its plan out of the comparison; then it was tagged only when

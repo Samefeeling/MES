@@ -1510,7 +1510,11 @@ async function compute(now = new Date()): Promise<void> {
     const b = shiftBounds(sid);
     return !!b && b.end <= now;
   };
-  const unsignedByMachine = perMachineRead.map((recs) => unsignedTuples(recs, finishedBy));
+  // A sheet nobody chose an Operator or Supervisor on, or one with no
+  // Machine Status 8 h after its shift ended, is not waiting on anybody.
+  const unsignedByMachine = perMachineRead.map((recs) =>
+    unsignedTuples(recs, finishedBy, { shiftEnd: (sid) => shiftBounds(sid)?.end ?? null, now }),
+  );
   const awaitingSignOff = perMachineRead.map((recs, i) => shiftsAwaitingSignOff(recs, unsignedByMachine[i]));
   // Every finished shift of the window is judged, run or not.
   const periodShifts = finishedShiftsInPeriod(from, to, shiftIds, now);

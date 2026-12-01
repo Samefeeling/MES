@@ -9,7 +9,7 @@ describe('unsigned order-shifts', () => {
   it('names an order left unsigned beside one of the same shift that was signed', () => {
     const rows = [
       rec({ machineCode: '1600T', shiftId: DAY, jobNumber: 'J1', slotIndex: 0, statusCode: 'R', locked: true }),
-      rec({ machineCode: '1600T', shiftId: DAY, jobNumber: 'J2', slotIndex: 8, statusCode: 'R' }),
+      rec({ machineCode: '1600T', shiftId: DAY, jobNumber: 'J2', slotIndex: 8, statusCode: 'R', operator: 'Joe' }),
     ];
     expect(unsignedTuples(rows)).toEqual([{ machineCode: '1600T', shiftId: DAY, jobNumber: 'J2' }]);
     // The shift as a whole is not waiting: one of its orders is signed.
@@ -17,7 +17,7 @@ describe('unsigned order-shifts', () => {
   });
 
   it('a shift with nothing signed is waiting as a whole', () => {
-    const rows = [rec({ machineCode: '1600T', shiftId: AFT, jobNumber: 'J3', slotIndex: 0, statusCode: '', countStart: 5 })];
+    const rows = [rec({ machineCode: '1600T', shiftId: AFT, jobNumber: 'J3', slotIndex: 0, statusCode: '', countStart: 5, supervisor: 'Sue' })];
     expect([...shiftsAwaitingSignOff(rows, unsignedTuples(rows))]).toEqual([AFT]);
   });
 
@@ -26,10 +26,27 @@ describe('unsigned order-shifts', () => {
     expect(unsignedTuples(rows)).toEqual([]);
   });
 
+  it('drops a sheet nobody chose an Operator or Supervisor on', () => {
+    const rows = [rec({ shiftId: DAY, jobNumber: 'J7', slotIndex: 0, statusCode: 'R', countStart: 3 })];
+    expect(unsignedTuples(rows)).toEqual([]);
+  });
+
+  it('drops a sheet with no Machine Status 8 h after its shift ended, and keeps one with a status', () => {
+    const end = new Date('2026-11-24T15:00:00');
+    const shiftEnd = (): Date => end;
+    const rows = [
+      rec({ shiftId: DAY, jobNumber: 'J8', slotIndex: 0, statusCode: '', countStart: 3, operator: 'Joe' }),
+      rec({ shiftId: DAY, jobNumber: 'J9', slotIndex: 0, statusCode: 'R', operator: 'Joe' }),
+    ];
+    const at = (h: number) => unsignedTuples(rows, () => true, { shiftEnd, now: new Date(end.getTime() + h * 3_600_000) }).map((t) => t.jobNumber);
+    expect(at(7.5)).toEqual(['J8', 'J9']);
+    expect(at(8.5)).toEqual(['J9']);
+  });
+
   it('keeps only the shifts asked for (the finished ones)', () => {
     const rows = [
-      rec({ shiftId: DAY, jobNumber: 'J5', slotIndex: 0, statusCode: 'R' }),
-      rec({ shiftId: AFT, jobNumber: 'J6', slotIndex: 0, statusCode: 'R' }),
+      rec({ shiftId: DAY, jobNumber: 'J5', slotIndex: 0, statusCode: 'R', operator: 'Joe' }),
+      rec({ shiftId: AFT, jobNumber: 'J6', slotIndex: 0, statusCode: 'R', operator: 'Joe' }),
     ];
     expect(unsignedTuples(rows, (sid) => sid === DAY).map((t) => t.jobNumber)).toEqual(['J5']);
   });

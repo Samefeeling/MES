@@ -33,20 +33,54 @@ const tupleKey = (machineCode: string, shiftId: string, jobNumber: string): stri
  * press and order. `keep` narrows the shifts (the finished ones of the
  * period, on the KPI page).
  */
+/** After this long past its shift's end, a sheet with no machine status is no longer waiting on anybody. */
+export const UNSIGNED_STALE_HOURS = 8;
+
+/**
+ * When an order-shift counts as unsigned work — what the KPI page warns
+ * about, as against a sheet somebody opened and left:
+ *
+ * - somebody chose an Operator or a Supervisor on it. A sheet nobody put a
+ *   name to — a counter typed in and walked away from — drops off;
+ * - and, once `UNSIGNED_STALE_HOURS` have passed since its shift ended, it
+ *   records a Machine Status. One with counters only by then never ran a
+ *   shift worth signing and drops off too.
+ *
+ * `shiftEnd` and `now` are what that second test needs; without them it is
+ * not applied.
+ */
+export interface UnsignedOptions {
+  shiftEnd?: (shiftId: string) => Date | null;
+  now?: Date;
+}
+
 export function unsignedTuples(
   records: ReadonlyArray<ProductionRecord>,
   keep: (shiftId: string) => boolean = () => true,
+  opts: UnsignedOptions = {},
 ): UnsignedTuple[] {
   const signed = new Set<string>();
   for (const r of records) if (r.locked) signed.add(tupleKey(r.machineCode, r.shiftId, r.jobNumber));
-  const found = new Map<string, UnsignedTuple>();
+  const found = new Map<string, UnsignedTuple & { named: boolean; status: boolean }>();
   for (const r of records) {
     if (r.locked || !r.jobNumber.trim() || !recordsWork(r) || !keep(r.shiftId)) continue;
     const key = tupleKey(r.machineCode, r.shiftId, r.jobNumber);
-    if (signed.has(key) || found.has(key)) continue;
-    found.set(key, { machineCode: r.machineCode.trim(), shiftId: r.shiftId, jobNumber: r.jobNumber.trim() });
+    if (signed.has(key)) continue;
+    const held =
+      found.get(key) ??
+      { machineCode: r.machineCode.trim(), shiftId: r.shiftId, jobNumber: r.jobNumber.trim(), named: false, status: false };
+    held.named ||= !!(r.operator?.trim() || r.supervisor?.trim());
+    held.status ||= !!r.statusCode;
+    found.set(key, held);
   }
-  return [...found.values()].sort(
+  const stale = (sid: string): boolean => {
+    const end = opts.now ? opts.shiftEnd?.(sid) : null;
+    return !!end && opts.now!.getTime() - end.getTime() > UNSIGNED_STALE_HOURS * 3_600_000;
+  };
+  return [...found.values()]
+    .filter((t) => t.named && (t.status || !stale(t.shiftId)))
+    .map(({ machineCode, shiftId, jobNumber }) => ({ machineCode, shiftId, jobNumber }))
+    .sort(
     (a, b) => a.shiftId.localeCompare(b.shiftId) || a.machineCode.localeCompare(b.machineCode) || a.jobNumber.localeCompare(b.jobNumber),
   );
 }
