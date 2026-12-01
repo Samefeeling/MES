@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { AssemblyGanttView } from '@/engine/assembly/board';
 import { shortDay } from '@/engine/assembly/completedJobs';
 import { signInAt, useSupervisorStore } from '@/store/supervisorStore';
-import { unconfirmedCount, useCompletionStore, type CompletionItem, type Person } from '@/store/completionStore';
+import { hasNames, unconfirmedCount, useCompletionStore, type CompletionItem, type Person } from '@/store/completionStore';
 import { Button } from '@/ui';
 import { usePlanStore } from '@/store/planStore';
 import { confirmCompletion, groupByLine, loadCompletions } from './completions';
@@ -253,10 +253,105 @@ function PeoplePicker({ item, board, locked }: { item: CompletionItem; board: As
   );
 }
 
+/**
+ * Temporary help on the order — agency, or somebody lent from another
+ * department, not on ASSY_Operator — typed by name with the hours they spent
+ * on this order that day. KPIs · Assembly adds their hours to the line's.
+ */
+function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean }) {
+  const setTemps = useCompletionStore((s) => s.setTemps);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [hours, setHours] = useState('7.5');
+  const key = item.completion.key;
+  const h = Number(hours);
+  const valid = name.trim() !== '' && Number.isFinite(h) && h > 0 && h <= 24;
+  const add = () => {
+    if (!valid) return;
+    const others = item.temps.filter((t) => t.name.toLowerCase() !== name.trim().toLowerCase());
+    setTemps(key, [...others, { name: name.trim(), hours: Math.round(h * 100) / 100 }]);
+    setName('');
+    setHours('7.5');
+    setAdding(false);
+  };
+  if (locked && item.temps.length === 0) return null;
+  return (
+    <div className="completed-temps">
+      {item.temps.map((t) => (
+        <span key={t.name} className="completed-person temp" title={`Temporary help: ${t.hours} h on this order`}>
+          {t.name} · {t.hours} h
+          {!locked && (
+            <button type="button" aria-label={`Remove ${t.name}`} onClick={() => setTemps(key, item.temps.filter((q) => q !== t))}>
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {!locked &&
+        (adding ? (
+          <span className="completed-temp-form">
+            <input
+              autoFocus
+              type="text"
+              placeholder="Temp name"
+              aria-label="Temporary helper's name"
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  add();
+                } else if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  setAdding(false);
+                }
+              }}
+            />
+            <input
+              type="number"
+              min="0.25"
+              max="24"
+              step="0.25"
+              aria-label="Hours on this order"
+              title="Hours they spent on this order that day"
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  add();
+                }
+              }}
+            />
+            <span className="completed-temp-h">h</span>
+            <button type="button" className="completed-temp-ok" disabled={!valid} onClick={add}>
+              Add
+            </button>
+            <button type="button" className="completed-temp-cancel" aria-label="Cancel" onClick={() => setAdding(false)}>
+              ×
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="completed-temp-add"
+            onClick={() => setAdding(true)}
+            title="Somebody not on the roster helped on this order — agency, or lent from another department. Their hours count on KPIs · Assembly."
+          >
+            + Temp
+          </button>
+        ))}
+    </div>
+  );
+}
+
 /** Confirm every order with names in a list, unless it is already confirmed. */
 const confirmEach = (items: readonly CompletionItem[]): void => {
   for (const item of items) {
-    if (!item.confirmed && item.people.length > 0) void confirmCompletion(item.completion.key);
+    if (!item.confirmed && hasNames(item)) void confirmCompletion(item.completion.key);
   }
 };
 
@@ -309,8 +404,8 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
     const item = hit[0];
     if (gated) return setNote(`Sign in as ${gate} to confirm.`);
     if (item.confirmed) return setNote(`${item.completion.jobNum} is already confirmed.`);
-    if (item.people.length === 0) return setNote(`Add who finished ${item.completion.jobNum}, then confirm it.`);
-    setNote(`${item.completion.jobNum} confirmed: ${item.people.map((p) => p.name).join(', ')}.`);
+    if (!hasNames(item)) return setNote(`Add who finished ${item.completion.jobNum}, then confirm it.`);
+    setNote(`${item.completion.jobNum} confirmed: ${[...item.people.map((p) => p.name), ...item.temps.map((t) => `${t.name} (temp)`)].join(', ')}.`);
     setQuery('');
     void confirmCompletion(item.completion.key);
   };
@@ -331,7 +426,7 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
         </div>
         <p className="ot-note">
           Finished in Epicor (CompletedJobs.csv), PMD and TBP excepted (TBP is not measured), grouped by line. Each order offers its line’s group on
-          the board that day, less anyone on leave. Drag a name onto an order, or Fill line, then confirm a line at a time. The names go to {s.local ? 'this demo only' : 'ASSY_CompletedJobs'}, which KPIs · Assembly reads.
+          the board that day, less anyone on leave. Drag a name onto an order, or Fill line; + Temp adds temporary help with their hours on the order. Then confirm a line at a time. The names go to {s.local ? 'this demo only' : 'ASSY_CompletedJobs'}, which KPIs · Assembly reads.
         </p>
         {gated && <p className="ot-gate">Sign in as {gate} to confirm.</p>}
         {s.error && <p className="completed-error" role="alert">{s.error}</p>}
@@ -380,7 +475,7 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
                 <tr><td colSpan={8} className="completed-empty">{q ? 'No finished order with that number.' : 'Epicor shows no Assembly order finished in this window.'}</td></tr>
               )}
               {groups.map((group) => {
-                const ready = group.items.filter((i) => !i.confirmed && i.people.length > 0);
+                const ready = group.items.filter((i) => !i.confirmed && hasNames(i));
                 const open = group.items.filter((i) => !i.confirmed).length;
                 return [
                   <tr key={`line:${group.line}`} className="completed-line">
@@ -423,6 +518,7 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
                     <td className="num">{c.hours.toFixed(2)}</td>
                     <td>
                       <PeoplePicker item={item} board={board} locked={item.confirmed || gated} />
+                      <TempPicker item={item} locked={item.confirmed || gated} />
                     </td>
                     <td className="completed-act">
                       {item.confirmed ? (
@@ -445,7 +541,7 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
                       ) : (
                         <Button
                           variant="primary"
-                          disabled={gated || item.saving || item.people.length === 0}
+                          disabled={gated || item.saving || !hasNames(item)}
                           onClick={() => void confirmCompletion(c.key)}
                         >
                           {item.saving ? 'Saving…' : 'Confirm'}
@@ -465,10 +561,10 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
         <div className="ot-actions">
           <Button
             variant="primary"
-            disabled={gated || !s.items.some((i) => !i.confirmed && i.people.length > 0)}
+            disabled={gated || !s.items.some((i) => !i.confirmed && hasNames(i))}
             onClick={confirmAll}
           >
-            Confirm all with names ({s.items.filter((i) => !i.confirmed && i.people.length > 0).length})
+            Confirm all with names ({s.items.filter((i) => !i.confirmed && hasNames(i)).length})
           </Button>
           <Button onClick={() => setOpen(false)}>{waiting ? 'Later' : 'Close'}</Button>
         </div>

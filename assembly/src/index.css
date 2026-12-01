@@ -4493,6 +4493,56 @@ button {
 .completed-person.drag[draggable='true'] {
   cursor: grab;
 }
+.completed-temps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.completed-person.temp {
+  border-style: dashed;
+  background: transparent;
+}
+.completed-temp-add,
+.completed-temp-ok,
+.completed-temp-cancel {
+  height: 22px;
+  padding: 0 6px;
+  font-size: 12px;
+  border: 1px solid var(--line-band-bd);
+  border-radius: 4px;
+  background: var(--panel, transparent);
+  color: inherit;
+  cursor: pointer;
+}
+.completed-temp-add {
+  border-style: dashed;
+  color: var(--muted);
+}
+.completed-temp-ok:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.completed-temp-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.completed-temp-form input {
+  height: 22px;
+  font-size: 12px;
+}
+.completed-temp-form input[type='text'] {
+  width: 110px;
+}
+.completed-temp-form input[type='number'] {
+  width: 52px;
+}
+.completed-temp-h {
+  color: var(--muted);
+  font-size: 12px;
+}
 .completed-person.away {
   opacity: 0.6;
   text-decoration: line-through;

@@ -7,7 +7,9 @@
 
 import { create } from 'zustand';
 import type { Completion } from '@/engine/assembly/completedJobs';
-import type { CompletionOrder, StoredDay } from '@/engine/assembly/completionRecord';
+import type { CompletionOrder, StoredDay, TempWorker } from '@/engine/assembly/completionRecord';
+
+export type { TempWorker };
 
 export interface Person {
   id: string;
@@ -26,6 +28,8 @@ export interface CompletionItem {
   doneToDate: number;
   /** Who is down as having finished it — confirmed, or offered until it is. */
   people: Person[];
+  /** Temporary help on it that day (not on the roster), with their hours on it. */
+  temps: TempWorker[];
   /**
    * Where the names first offered came from: the saved confirmation, the
    * line's group on the board that day, the board's crew on the order, the
@@ -81,6 +85,7 @@ interface CompletionState {
   setPeople: (key: string, people: Person[]) => void;
   /** Add one person to an order, if they are not on it already. */
   addPerson: (key: string, person: Person) => void;
+  setTemps: (key: string, temps: TempWorker[]) => void;
   setLineGroup: (line: string, people: Person[]) => void;
   /** Put the line's group on every order of the line not yet confirmed. */
   fillLine: (line: string) => void;
@@ -115,6 +120,10 @@ export const useCompletionStore = create<CompletionState>((set) => ({
           : { ...item, people: [...item.people, person], edited: true, error: null },
       ),
     })),
+  setTemps: (key, temps) =>
+    set((s) => ({
+      items: s.items.map((item) => (item.completion.key === key ? { ...item, temps, edited: true, error: null } : item)),
+    })),
   setLineGroup: (line, people) =>
     set((s) => {
       const held = s.lineGroups[line];
@@ -140,3 +149,6 @@ export const unconfirmedCount = (items: readonly CompletionItem[]): number =>
 /** Orders with a completion in the window nobody has confirmed yet. */
 export const unconfirmedJobs = (items: readonly CompletionItem[]): string[] =>
   [...new Set(items.filter((item) => !item.confirmed).map((item) => item.completion.jobNum))].sort();
+
+/** Anybody down on it — a roster person or a temp: what a confirmation needs. */
+export const hasNames = (item: Pick<CompletionItem, 'people' | 'temps'>): boolean => item.people.length > 0 || item.temps.length > 0;

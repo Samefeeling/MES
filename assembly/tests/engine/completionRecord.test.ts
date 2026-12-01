@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   COMPLETION_COLUMNS as C,
   completionRow,
+  parseTemps,
   orderFromRows,
   readStoredDay,
   recordFor,
@@ -35,7 +36,7 @@ const done: Completion = {
 const row = (over: Partial<StoredDay> = {}): StoredDay => ({
   id: '1', recordKey: '', day: '2026-11-17', op: '', wip: false, line: 'Table',
   operators: [], operatorIds: [], dueDate: null, orderQty: null, plannedHours: null,
-  completedBy: [], completedByIds: [], confirmedBy: '', confirmedAt: '', epicorQty: null, ...over,
+  completedBy: [], completedByIds: [], confirmedBy: '', confirmedAt: '', epicorQty: null, temps: [], ...over,
 });
 
 describe('the row a completion is written into', () => {
@@ -93,6 +94,18 @@ describe('the row a completion is written into', () => {
     // With no order quantity known, the day's own quantity carries the rate.
     expect(completionRow(done, people, 'J', new Date(), { line: 'Table', dueDate: null, orderQty: null }, 150))
       .toMatchObject({ OrderQty: 150, PlannedHours: 18.75, JobCompleted: false });
+  });
+
+  it('writes temporary help with their hours, and reads it back', () => {
+    const people = [{ id: '11', name: 'Ana' }];
+    const order = { line: 'Table', dueDate: null, orderQty: 300 };
+    const temps = [{ name: 'Sam (agency)', hours: 7.5 }, { name: 'Kim', hours: 4 }, { name: '', hours: 3 }];
+    const fields = completionRow(done, people, 'J', new Date(), order, 150, temps);
+    expect(fields[C.tempWorkers]).toBe('Sam agency (7.5); Kim (4)');
+    expect(parseTemps(fields[C.tempWorkers])).toEqual([{ name: 'Sam agency', hours: 7.5 }, { name: 'Kim', hours: 4 }]);
+    expect(parseTemps('Lee (3.5h); no hours; ; Max(2)')).toEqual([{ name: 'Lee', hours: 3.5 }, { name: 'Max', hours: 2 }]);
+    // None: the column is cleared, so taking a temp off a confirmation sticks.
+    expect(completionRow(done, people, 'J', new Date(), order, 150)[C.tempWorkers]).toBe('');
   });
 
   it('takes the order’s line, Due Date and quantity from the planning rows, receiving rows first', () => {

@@ -879,6 +879,8 @@ export interface TrendSeries {
   hollow?: boolean[];
   /** Drawn heavier than the others (the Total over the lines). */
   bold?: boolean;
+  /** No name and last value at its right end (the legend and the tooltip still name it). */
+  noEndLabel?: boolean;
 }
 
 /** One layer of the stacked hour bars (right axis): hours per point. */
@@ -922,7 +924,7 @@ export function renderEfficiencyTrend(
   const lastOf = (s: TrendSeries): number => s.values.reduce<number>((at, v, i) => (v === null ? at : i), -1);
   const endText = (s: TrendSeries): string => {
     const i = lastOf(s);
-    return i < 0 ? '' : `${s.name} ${s.values[i]}%`;
+    return i < 0 || s.noEndLabel ? '' : `${s.name} ${s.values[i]}%`;
   };
   const stackOf = (i: number): number => bars.reduce((t, b) => t + Math.max(0, b.values[i] ?? 0), 0);
   const maxStack = Math.max(0, ...labels.map((_, i) => stackOf(i)));
@@ -1008,7 +1010,7 @@ export function renderEfficiencyTrend(
               : `<circle cx="${f(xOf(i))}" cy="${f(yOf(v))}" r="${r}" fill="${s.color}" stroke="#fff" stroke-width="${n > 26 ? 1 : 2}"/>`))
         .join('');
       const i = lastOf(s);
-      if (i >= 0) ends.push({ y: yOf(s.values[i]!), text: endText(s), color: s.color });
+      if (i >= 0 && !s.noEndLabel) ends.push({ y: yOf(s.values[i]!), text: endText(s), color: s.color });
       return `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${s.reference ? 1.5 : s.bold ? 3 : 2}"${
         s.reference ? ' stroke-dasharray="6 4"' : ''
       } stroke-linejoin="round" stroke-linecap="round"/>${dots}`;

@@ -291,7 +291,7 @@ describe('weeks and people', () => {
       ['Table', [null, null]],
     ]);
     // A week no timesheet covers and nobody confirmed: Std h, no hours.
-    expect(out.lines.find((l) => l.name === 'Table')!.points[1]).toEqual({ stdHours: 20, timesheetHours: 0, estimatedHours: 0, efficiency: null, basis: null });
+    expect(out.lines.find((l) => l.name === 'Table')!.points[1]).toEqual({ stdHours: 20, timesheetHours: 0, estimatedHours: 0, tempHours: 0, efficiency: null, basis: null });
     // 45.2 Std h over 62 h; PMD's and TBP's hours and Std h left out; ODD counts for the floor.
     expect(out.floor[0]).toMatchObject({ stdHours: 45.2, timesheetHours: 62, efficiency: 73, basis: 'timesheet' });
   });

@@ -29,6 +29,7 @@
 
 import type { NewColumn } from '@/engine/dispatch/waybillList';
 import type { Completion } from './completedJobs';
+import { formatTemps, parseTemps, type TempWorker } from './tempWorkers';
 
 /** The completion's own columns, named as they are created in the list. */
 export const COMPLETION_COLUMNS = {
@@ -41,6 +42,7 @@ export const COMPLETION_COLUMNS = {
   completedByIds: 'CompletedByIds',
   confirmedBy: 'CompletionConfirmedBy',
   confirmedAt: 'CompletionConfirmedAt',
+  tempWorkers: 'TempWorkers',
 } as const;
 
 /** The same columns as `createfieldasxml` makes them. */
@@ -54,7 +56,10 @@ export const COMPLETION_COLUMN_SPEC: readonly NewColumn[] = [
   { name: COMPLETION_COLUMNS.completedByIds, type: 'text' },
   { name: COMPLETION_COLUMNS.confirmedBy, type: 'text', inView: true },
   { name: COMPLETION_COLUMNS.confirmedAt, type: 'instant', inView: true },
+  { name: COMPLETION_COLUMNS.tempWorkers, type: 'text', inView: true },
 ];
+
+export { formatTemps, parseTemps, type TempWorker } from './tempWorkers';
 
 /** Columns a completion row cannot go without; everything else is written only where the list has it. */
 export const ESSENTIAL_COLUMNS = ['Title', 'Date', 'RecordKey'] as const;
@@ -79,6 +84,8 @@ export interface StoredDay {
   confirmedBy: string;
   confirmedAt: string;
   epicorQty: number | null;
+  /** Temporary help confirmed on it (`TempWorkers`). */
+  temps: TempWorker[];
 }
 
 /** What is known of the order a completion belongs to. */
@@ -149,6 +156,7 @@ export function readStoredDay(item: { id: string; etag?: string; fields: Record<
     confirmedBy: String(f[c.confirmedBy] ?? '').trim(),
     confirmedAt: String(f[c.confirmedAt] ?? '').trim(),
     epicorQty: numberOrNull(f[c.epicorQty]),
+    temps: parseTemps(f[c.tempWorkers]),
   };
 }
 
@@ -202,6 +210,7 @@ export function completionRow(
   at: Date,
   order: CompletionOrder,
   doneToDate: number,
+  temps: readonly TempWorker[] = [],
 ): Record<string, unknown> {
   const c = COMPLETION_COLUMNS;
   const [day, time] = completion.lastAt.split('T');
@@ -240,6 +249,8 @@ export function completionRow(
     [c.completedByIds]: people.map((p) => p.id).join(','),
     [c.confirmedBy]: confirmedBy,
     [c.confirmedAt]: at.toISOString(),
+    // Always written, so taking a temp off a confirmation clears them.
+    [c.tempWorkers]: formatTemps(temps),
   };
 }
 

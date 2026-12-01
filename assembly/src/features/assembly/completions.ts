@@ -55,7 +55,7 @@ import { isOnLeave } from '@/engine/assembly/attendance';
 import { usePlanStore } from '@/store/planStore';
 import { lineOfWorkerToday } from './boardView';
 import { fromDayKey, toDayKey } from '@/lib/time';
-import { useCompletionStore, type CompletionItem, type LineGroupCrew, type Person } from '@/store/completionStore';
+import { hasNames, useCompletionStore, type CompletionItem, type LineGroupCrew, type Person } from '@/store/completionStore';
 import { useDataStore } from '@/store/dataStore';
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -272,6 +272,7 @@ export function itemFor(
     order,
     doneToDate,
     people: offered.people,
+    temps: confirmed && row ? row.temps : [],
     offeredFrom: offered.from,
     onLeave: group.onLeave,
     edited: false,
@@ -385,9 +386,9 @@ async function load(board: AssemblyGanttView, now: Date): Promise<void> {
       const was = held.get(item.completion.key);
       if (!was) return item;
       if (useCompletionStore.getState().local && was.confirmed) {
-        return { ...item, people: was.people, confirmed: true, confirmedBy: was.confirmedBy, edited: was.edited };
+        return { ...item, people: was.people, temps: was.temps, confirmed: true, confirmedBy: was.confirmedBy, edited: was.edited };
       }
-      return item.confirmed || !was.edited ? item : { ...item, people: was.people, edited: true };
+      return item.confirmed || !was.edited ? item : { ...item, people: was.people, temps: was.temps, edited: true };
     });
   };
   /** The line headings' groups, keeping any the supervisor has changed. */
@@ -468,7 +469,7 @@ export async function confirmCompletion(key: string): Promise<void> {
   if (!item || item.saving) return;
   const patch = (over: Partial<CompletionItem>) =>
     store.setState((s) => ({ items: s.items.map((i) => (i.completion.key === key ? { ...i, ...over } : i)) }));
-  if (item.people.length === 0) {
+  if (!hasNames(item)) {
     patch({ error: 'Choose who finished it.' });
     return;
   }
@@ -488,7 +489,7 @@ export async function confirmCompletion(key: string): Promise<void> {
     if (!columns.ok) throw new Error(columns.error);
     const by = await confirmer(sp);
     const order = { ...item.order, line: item.line };
-    const fields = fieldsFor(completionRow(item.completion, item.people, by, new Date(), order, item.doneToDate), columns.value);
+    const fields = fieldsFor(completionRow(item.completion, item.people, by, new Date(), order, item.doneToDate, item.temps), columns.value);
     const res = await writeCompletion(sp, list, item.completion, item.row, fields);
     if (!res.ok) throw new Error(res.error);
     patch({ saving: false, confirmed: true, confirmedBy: by, row: res.value });

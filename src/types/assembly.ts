@@ -42,6 +42,12 @@ export interface AssemblyResult {
   /** The part's description (`EpicorPartDescription`); '' on a row written before the board sent it. */
   partDescription?: string;
   /**
+   * Temporary help on the order that day, not on the roster — agency, or lent
+   * from another department — and the hours each spent on it (`TempWorkers`,
+   * written by the board's completed-orders dialog). Empty on rows without.
+   */
+  temps?: Array<{ name: string; hours: number }>;
+  /**
    * Epicor's completion of the order that day (`CompletedJobs.csv`), and who
    * the supervisor confirmed finished it — the `ASSY_CompletedJobs` row's own
    * columns, written by the board's completed-orders dialog. `null` on a row

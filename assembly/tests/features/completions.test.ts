@@ -29,7 +29,7 @@ const done = (over: Partial<Completion> = {}): Completion => ({
 const stored = (over: Partial<StoredDay> = {}): StoredDay => ({
   id: '1', recordKey: '', day: '2026-11-17', op: '', wip: false, line: 'Assembly', operators: [], operatorIds: [],
   dueDate: null, orderQty: null, plannedHours: null,
-  completedBy: [], completedByIds: [], confirmedBy: '', confirmedAt: '', epicorQty: null, ...over,
+  completedBy: [], completedByIds: [], confirmedBy: '', confirmedAt: '', epicorQty: null, temps: [], ...over,
 });
 
 describe('who the dialog offers', () => {

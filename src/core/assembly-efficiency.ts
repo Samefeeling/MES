@@ -96,6 +96,8 @@ export interface EffPoint {
   timesheetHours: number;
   /** People confirmed × 7.5 h, on the days none does. */
   estimatedHours: number;
+  /** Temporary help's own hours, confirmed on the completions — on any day, as no timesheet holds them. */
+  tempHours: number;
   efficiency: number | null;
   /** What the hours rest on; null with no hours at all. */
   basis: Basis | null;
@@ -127,13 +129,14 @@ export interface EfficiencyInputs {
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
-function point(std: number, sheet: number, estimate: number, coveredDays: number, otherDays: number): EffPoint {
-  const hours = sheet + estimate;
+function point(std: number, sheet: number, estimate: number, coveredDays: number, otherDays: number, temp = 0): EffPoint {
+  const hours = sheet + estimate + temp;
   const basis: Basis | null = !hours ? null : sheet && estimate ? 'mixed' : sheet || (coveredDays && !otherDays) ? 'timesheet' : 'estimate';
   return {
     stdHours: round1(std),
     timesheetHours: round1(sheet),
     estimatedHours: round1(estimate),
+    tempHours: round1(temp),
     efficiency: hours > 0 ? Math.round((std / hours) * 100) : null,
     basis,
   };
@@ -154,6 +157,7 @@ export function efficiencySeries(
   // Per `day|group` (group '*' = the floor).
   const std = new Map<string, number>();
   const direct = new Map<string, number>();
+  const temps = new Map<string, number>();
   const people = new Map<string, Set<string>>();
   const add = (m: Map<string, number>, key: string, v: number): void => {
     m.set(key, (m.get(key) ?? 0) + v);
@@ -174,6 +178,11 @@ export function efficiencySeries(
     if (!input.rows) {
       if (g) add(std, `${d.day}|${g}`, d.stdHours);
       add(std, `${d.day}|*`, d.stdHours);
+    }
+    const tempHours = d.temps.reduce((t, w) => t + w.hours, 0);
+    if (tempHours) {
+      if (g) add(temps, `${d.day}|${g}`, tempHours);
+      add(temps, `${d.day}|*`, tempHours);
     }
     for (const name of d.people) {
       for (const key of [...(g ? [`${d.day}|${g}`] : []), `${d.day}|*`]) {
@@ -196,9 +205,11 @@ export function efficiencySeries(
     let estimate = 0;
     let coveredDays = 0;
     let otherDays = 0;
+    let temp = 0;
     for (let day = b.from; day <= b.to; day = addDay(day, 1)) {
       const key = `${day}|${g}`;
       s += std.get(key) ?? 0;
+      temp += temps.get(key) ?? 0;
       if (input.covered.has(mondayOf(day))) {
         sheet += direct.get(key) ?? 0;
         coveredDays++;
@@ -207,10 +218,10 @@ export function efficiencySeries(
         otherDays++;
       }
     }
-    return point(s, sheet, estimate, coveredDays, otherDays);
+    return point(s, sheet, estimate, coveredDays, otherDays, temp);
   };
   const lines = drawn.filter((l) => !excluded(l.key)).map((l) => ({ key: l.key, name: l.name, points: buckets.map((b) => at(b, l.key)) })).filter((l) =>
-    l.points.some((p) => p.stdHours > 0 || p.timesheetHours > 0 || p.estimatedHours > 0),
+    l.points.some((p) => p.stdHours > 0 || p.timesheetHours > 0 || p.estimatedHours > 0 || p.tempHours > 0),
   );
   return { lines, floor: buckets.map((b) => at(b, '*')) };
 }
@@ -231,7 +242,7 @@ export function personEfficiency(
   const named = new Set<string>();
   for (const d of input.done) {
     if (!d.people.some((p) => p.toLowerCase() === key)) continue;
-    share.set(d.day, (share.get(d.day) ?? 0) + d.stdHours / d.people.length);
+    share.set(d.day, (share.get(d.day) ?? 0) + d.stdHours / (d.people.length + d.temps.length));
     named.add(d.day);
   }
   const direct = new Map<string, number>();

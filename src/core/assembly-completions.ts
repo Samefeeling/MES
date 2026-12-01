@@ -34,6 +34,8 @@ export interface CompletedOrderDay {
   /** The day finished the order in full (JobCompleted). */
   finished: boolean;
   people: string[];
+  /** Temporary help on it, not on the roster, with their hours on it. */
+  temps: Array<{ name: string; hours: number }>;
   confirmedBy: string;
 }
 
@@ -48,7 +50,12 @@ export interface CompletionSummary {
   names: string[];
   /** Distinct person × day pairs. */
   personDays: number;
-  /** Std h over person-days; null with nobody named. */
+  /** Temporary help: their names (distinct, alphabetical), and the hours they put in. */
+  tempNames: string[];
+  tempHours: number;
+  /** Hours used: person-days × 7.5 h, plus the temps' own hours. */
+  hours: number;
+  /** Std h per 7.5 h of those hours (a person-day's worth); null with nobody named. */
   perPersonDay: number | null;
   /** `perPersonDay` over a 7.5 h day, as a percentage. */
   efficiency: number | null;
@@ -140,6 +147,7 @@ export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOr
         onTime: !due ? null : row.completed ? row.day <= due : row.day > due ? false : null,
         finished: row.completed,
         people: e?.people.length ? e.people : names(row.operators),
+        temps: (row.temps ?? []).filter((t) => t.name && t.hours > 0),
         confirmedBy: e?.confirmedBy ?? '',
       }];
     })
@@ -182,9 +190,11 @@ export function completionSummary(done: readonly CompletedOrderDay[]): Completio
   const judged = [...finishedOn.values()].filter((d) => d.due !== null);
   const personDays = new Set(done.flatMap((d) => d.people.map((p) => `${p.toLowerCase()}|${d.day}`))).size;
   const stdHours = round(done.reduce((s, d) => s + d.stdHours, 0));
-  // Only the hours somebody is named against count towards a person-day.
-  const namedHours = done.reduce((s, d) => s + (d.people.length ? d.stdHours : 0), 0);
-  const perPersonDay = personDays ? namedHours / personDays : null;
+  // Only the hours somebody is named against count, a temp included.
+  const namedHours = done.reduce((s, d) => s + (d.people.length || d.temps.length ? d.stdHours : 0), 0);
+  const tempHours = done.reduce((s, d) => s + d.temps.reduce((t, w) => t + w.hours, 0), 0);
+  const hours = personDays * PRODUCTIVE_HOURS_PER_PERSON + tempHours;
+  const perPersonDay = hours > 0 ? namedHours / (hours / PRODUCTIVE_HOURS_PER_PERSON) : null;
   return {
     orders: last.size,
     qty: done.reduce((s, d) => s + d.qty, 0),
@@ -192,6 +202,9 @@ export function completionSummary(done: readonly CompletedOrderDay[]): Completio
     people: new Set(done.flatMap((d) => d.people.map((p) => p.toLowerCase()))).size,
     names: distinctNames(done.flatMap((d) => d.people)),
     personDays,
+    tempNames: distinctNames(done.flatMap((d) => d.temps.map((t) => t.name))),
+    tempHours: round(tempHours),
+    hours: round(hours),
     perPersonDay: perPersonDay === null ? null : round(perPersonDay),
     efficiency: perPersonDay === null ? null : Math.round((perPersonDay / PRODUCTIVE_HOURS_PER_PERSON) * 100),
     datedOrders: judged.length,
@@ -204,7 +217,8 @@ export function completionsByPerson(done: readonly CompletedOrderDay[]): PersonC
   const by = new Map<string, { name: string; orders: Set<string>; hours: number; days: Set<string> }>();
   for (const d of done) {
     if (d.people.length === 0) continue;
-    const share = d.stdHours / d.people.length;
+    // Temps who helped take their share too, as one head each.
+    const share = d.stdHours / (d.people.length + d.temps.length);
     for (const name of d.people) {
       const key = name.toLowerCase();
       const held = by.get(key) ?? { name, orders: new Set<string>(), hours: 0, days: new Set<string>() };

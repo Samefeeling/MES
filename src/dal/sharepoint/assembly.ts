@@ -8,6 +8,7 @@ import { readCalendarDay, readSiteZone, type SiteZone } from './values';
 import { type ListField, resolveField } from '../../../assembly/src/data/sharepoint/fieldMap';
 import { readPlanText } from '../../../assembly/src/persistence/planCodec';
 import { readSkills } from '../../../assembly/src/data/sharepoint/skills';
+import { parseTemps } from '../../../assembly/src/engine/assembly/tempWorkers';
 import type { LayoutSettings } from '../../../assembly/src/domain/lineLayout';
 import { attendanceFolder, completedJobsCsvPath, readAttendance, readCompletedJobsHistory } from './attendance';
 
@@ -39,6 +40,8 @@ export const DEFAULT_ASSEMBLY_FIELDS = {
   epicorQty: "EpicorQty", epicorHours: "EpicorHours", epicorPartNum: "EpicorPartNum", epicorCompletedAt: "EpicorCompletedAt",
   // The part's description, written by the board from 23/11/2026; older rows have none.
   partDescription: "EpicorPartDescription",
+  // Temporary help and their hours on the order, `Name (7.5); Other (4)`; from 02/12/2026.
+  tempWorkers: "TempWorkers",
   completedBy: "CompletedBy", confirmedBy: "CompletionConfirmedBy", confirmedAt: "CompletionConfirmedAt",
 };
 
@@ -120,6 +123,7 @@ export function createAssemblyDataLayer(env: Record<string, string | undefined>,
             completed: row[fields.completed] === true, due: row[fields.due] ? readCalendarDay(row[fields.due], zone) : null,
             completedAt: row[fields.completedAt] ? String(row[fields.completedAt]) : null,
             partDescription: absent.has('partDescription') ? '' : String(row[fields.partDescription] ?? '').trim(),
+            temps: absent.has('tempWorkers') ? [] : parseTemps(row[fields.tempWorkers]),
             epicor: hasCompletions ? epicorOf(row, fields) : null };
           if (held !== undefined) output[held] = result;
           else keys.set(key, output.push(result) - 1);

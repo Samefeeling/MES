@@ -162,9 +162,11 @@ function nameButton(name: string, active: string | null, note = ''): string {
   )}">${escapeHtml(name)}</button>`;
 }
 
-/** The names cell beside People: who is on the line, or on the order. */
-const namesCell = (names: readonly string[], active: string | null): string =>
-  `<td class="kpi-names">${names.map((name) => nameButton(name, active)).join('')}</td>`;
+/** The names cell: who is on the line, or on the order — temporary help after, marked. */
+const namesCell = (names: readonly string[], active: string | null, temps: readonly string[] = []): string =>
+  `<td class="kpi-names">${names.map((name) => nameButton(name, active)).join('')}${temps
+    .map((t) => `<span class="kpi-temp" title="Temporary help — not on ASSY_Operator; their hours are in Used hours">${escapeHtml(t)}</span>`)
+    .join('')}</td>`;
 
 /**
  * A line's name in the main table: pressed, it puts that line alone on the
@@ -217,22 +219,28 @@ function metricCells(
   const on = onTimeOf(sum);
   // A line's or the floor's People: who worked on it (named on its
   // completions) / who the board has on it. An order's: who finished it.
+  const temps = sum.tempNames.length
+    ? ` <span class="kpi-temp-n" title="${sum.tempNames.length} temporary help (${h(sum.tempHours)} h): ${escapeHtml(sum.tempNames.join(', '))}">+${sum.tempNames.length}</span>`
+    : '';
   const peopleCell =
     people && people.planned
       ? `<td class="num${sum.people < people.planned ? ' red' : ''}" title="${sum.people} named on its completions in this period · ${
           people.planned
         } on it on the Assembly board${
           people.planned > people.onShift ? ` (${people.planned - people.onShift} of them on leave or not at work all period)` : ''
-        }">${sum.people} <span class="kpi-exp">/${people.planned}</span></td>`
-      : cell(n(sum.people));
+        }${sum.tempNames.length ? ` · +${sum.tempNames.length} temporary help` : ''}">${sum.people}${temps} <span class="kpi-exp">/${people.planned}</span></td>`
+      : `<td class="num">${n(sum.people)}${temps}</td>`;
   return (
     `<td class="kpi-material"${material ? ` title="${escapeHtml(material)}"` : ''}>${escapeHtml(firstWords(material))}</td>` +
     cell(n(sum.orders)) +
     cell(n(sum.qty)) +
     cell(h(sum.stdHours)) +
     peopleCell +
-    // Used hours: each person-day named on a completion at a full shift.
-    cell(sum.personDays ? h(sum.personDays * PRODUCTIVE_HOURS_PER_PERSON) : '—') +
+    // Used hours: each person-day named on a completion at a full shift,
+    // and the hours temporary help put in.
+    `<td class="num"${sum.tempHours ? ` title="${h(sum.personDays * PRODUCTIVE_HOURS_PER_PERSON)} h people × ${PRODUCTIVE_HOURS_PER_PERSON} h + ${h(sum.tempHours)} h temporary help"` : ''}>${
+      sum.hours ? h(sum.hours) : '—'
+    }</td>` +
     cell(sum.perPersonDay === null ? '—' : sum.perPersonDay.toFixed(2)) +
     cell(pct(sum.efficiency), colourClass(sum.efficiency, t.effGreen, t.effAmber)) +
     cell(pct(on), colourClass(on, t.onTimeGreen, t.onTimeAmber)) +
@@ -438,10 +446,11 @@ const hoursOf = (v: number | null): string => (v === null ? '—' : v.toFixed(v 
 /** What each point's hours rest on, for the tooltip. */
 function pointDetail(p: EffPoint): string | null {
   if (!p.stdHours && !p.basis) return null;
-  const hours = p.timesheetHours + p.estimatedHours;
-  const how = p.basis === 'timesheet' ? 'timesheet' : p.basis === 'estimate' ? `people × ${PRODUCTIVE_HOURS_PER_PERSON} h` : p.basis === 'mixed' ? 'part timesheet' : 'no hours';
-  return `${hoursOf(p.stdHours)} / ${hoursOf(hours)} h · ${how}`;
+  return `${hoursOf(p.stdHours)} / ${hoursOf(pointHours(p))} h`;
 }
+
+/** A point's hours: timesheet, estimate and temporary help together. */
+const pointHours = (p: EffPoint): number => p.timesheetHours + p.estimatedHours + p.tempHours;
 
 /** The From–To range's efficiency, in days, weeks or months: every line, the line picked beside the Total, or the person picked beside the whole floor. */
 function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendModel | null {
@@ -479,7 +488,7 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
   });
   const labels = buckets.map((b) => `${b.label}${b.partial ? '*' : ''}`);
   if (!S.person) {
-    const hoursAt = (p: EffPoint): number => p.timesheetHours + p.estimatedHours;
+    const hoursAt = pointHours;
     const bars: TrendBarLayer[] = hist.lines.map((l) => ({
       name: l.name,
       color: lineColour(S.layout, l.key),
@@ -514,7 +523,9 @@ function trendModel(S: PageState, done: readonly CompletedOrderDay[]): TrendMode
       labels,
       target: ASSEMBLY_THRESHOLDS.effGreen,
       series: [
-        ...hist.lines.map((l) => toSeries(l.name, lineColour(S.layout, l.key), l.points)),
+        // Only the Total is named at the right end: the lines are in the
+        // legend and the tooltip, and their ends crowd each other.
+        ...hist.lines.map((l) => ({ ...toSeries(l.name, lineColour(S.layout, l.key), l.points), noEndLabel: true })),
         { ...toSeries('Total', TOTAL_COLOUR, hist.floor), bold: true },
       ],
       bars,
@@ -577,7 +588,7 @@ function trendCard(S: PageState, model: TrendModel | null): string {
         )
         .join('') +
       (model.bars.length
-        ? `<span class="trend-key bar" title="Each line's hours, stacked; the stack is the Total's hours"><i></i>Hours (right axis)</span>`
+        ? `<span class="trend-key bar" title="Each line's hours, stacked, on the right axis; the stack is the Total's hours"><i></i>Hours</span>`
         : '')
     : '';
   return `<div class="assembly-trend-card">
@@ -966,7 +977,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
                   }</button>`
                 : '<span class="kpi-toggle-gap"></span>';
               return (
-                `<tr${line.orders.length ? '' : ' class="kpi-idle" title="People planned on this line, and no completion confirmed in this period"'}><th>${toggle}${lineButton(S, line.line)}</th>${metricCells(line.summary, namesCell(line.summary.names, S.person), staff.byLine.get(line.line.toUpperCase()) ?? null)}</tr>` +
+                `<tr${line.orders.length ? '' : ' class="kpi-idle" title="People planned on this line, and no completion confirmed in this period"'}><th>${toggle}${lineButton(S, line.line)}</th>${metricCells(line.summary, namesCell(line.summary.names, S.person, line.summary.tempNames), staff.byLine.get(line.line.toUpperCase()) ?? null)}</tr>` +
                 (open
                   ? line.orders
                       .map(
@@ -975,7 +986,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
                             order.partNum,
                           )}">${jobButton(order.job, S.job)}</th>${metricCells(
                             order.summary,
-                            namesCell(order.summary.names, S.person),
+                            namesCell(order.summary.names, S.person, order.summary.tempNames),
                             null,
                             order.description || csvDescription.get(order.job) || '',
                           )}</tr>`,

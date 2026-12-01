@@ -40,7 +40,7 @@ describe('chartBuckets', () => {
 describe('efficiency: timesheet hours where there are timesheets, people × 7.5 h where not', () => {
   const csv = (day: string, planner: string, stdHours: number): HistoryRow => ({ day, planner, stdHours, group: historyGroup(planner) });
   const done = (day: string, line: string, people: string[], stdHours = 10): CompletedOrderDay => ({
-    job: `J-${day}-${line}`, day, line, partNum: '', description: '', qty: 1, stdHours, due: null, onTime: null, finished: true, people, confirmedBy: '',
+    job: `J-${day}-${line}`, day, line, partNum: '', description: '', qty: 1, stdHours, due: null, onTime: null, finished: true, people, temps: [], confirmedBy: '',
   });
   const att = (employeeId: string, day: string, hours: number): AttendanceEntry => ({ employeeId, name: employeeId, day, hours, kind: 'direct', workType: 'Ordinary', location: 'x / Assembly Direct' });
   const groups: Record<string, ReturnType<typeof historyGroup>> = { a: 'Assembly', t: 'Table' };
@@ -58,9 +58,9 @@ describe('efficiency: timesheet hours where there are timesheets, people × 7.5 
     // 15 days → weeks.
     const out = efficiencySeries(input, buckets);
     const assy = out.lines.find((l) => l.name === 'Assembly')!.points;
-    expect(assy[0]).toEqual({ stdHours: 15, timesheetHours: 15.2, estimatedHours: 0, efficiency: 99, basis: 'timesheet' });
+    expect(assy[0]).toEqual({ stdHours: 15, timesheetHours: 15.2, estimatedHours: 0, tempHours: 0, efficiency: 99, basis: 'timesheet' });
     // No timesheet: Ana and Bo confirmed that day → 2 × 7.5 h; the timesheet line of an uncovered week is ignored.
-    expect(assy[1]).toEqual({ stdHours: 12, timesheetHours: 0, estimatedHours: 15, efficiency: 80, basis: 'estimate' });
+    expect(assy[1]).toEqual({ stdHours: 12, timesheetHours: 0, estimatedHours: 15, tempHours: 0, efficiency: 80, basis: 'estimate' });
     // UPL: hours (Cy × 7.5) but no Std h in the export.
     expect(out.lines.find((l) => l.name === 'UPL')!.points[1]).toMatchObject({ stdHours: 0, estimatedHours: 7.5, efficiency: 0 });
     // The floor: PMD out; 3 people on the 10th.
