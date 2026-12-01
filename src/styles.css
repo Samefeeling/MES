@@ -1869,3 +1869,4 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .assembly-trend-card .kpi-chart-note{margin-top:4px}
 .assembly-people-table td.kpi-leave{color:#b45309;font-weight:600}
 .assembly-people-table .kpi-away th{font-weight:500;color:var(--mu)}
+.assembly-people-table td.kpi-plan-line{white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis;font-size:12px}

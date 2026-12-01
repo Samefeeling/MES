@@ -43,8 +43,23 @@ export interface PlanLaneInput {
 const covers = (w: { fromDay: string | null; toDayExclusive: string | null }, day: string): boolean =>
   (w.fromDay === null || day >= w.fromDay) && (w.toDayExclusive === null || day < w.toDayExclusive);
 
+/** Why the plan has somebody on their lane. */
+export type PlanSource = 'dragged' | 'order' | 'skills';
+
+export interface PlanPlacement {
+  /** Their lane in the period (a layout key), or null: General or no lane. */
+  lane: string | null;
+  /** What put them there; null with no lane. */
+  how: PlanSource | null;
+}
+
 /** Person id → the lane the plan has them on in the period, or null (not on shift). */
 export function planLanes(input: PlanLaneInput): Map<string, string | null> {
+  return new Map([...planPlacements(input)].map(([id, p]) => [id, p.lane]));
+}
+
+/** Person id → their lane on the plan in the period and what put them there. */
+export function planPlacements(input: PlanLaneInput): Map<string, PlanPlacement> {
   const { crew, days } = input;
   const containerOf = new Map<string, string>();
   for (const [line, jobs] of Object.entries(crew.containers)) for (const job of jobs) if (!containerOf.has(job)) containerOf.set(job, line);
@@ -66,36 +81,39 @@ export function planLanes(input: PlanLaneInput): Map<string, string | null> {
       byWorker.set(w.workerId, list);
     }
   }
-  const out = new Map<string, string | null>();
+  const out = new Map<string, PlanPlacement>();
   for (const p of input.people) {
     if (p.placed) {
-      out.set(p.id, input.laneOf(p.placed));
+      const lane = input.laneOf(p.placed);
+      out.set(p.id, { lane, how: lane ? 'dragged' : null });
       continue;
     }
     const initial = p.initial ? input.laneOf(p.initial) : null;
-    const tally = new Map<string, { n: number; last: string }>();
+    const tally = new Map<string, { n: number; last: string; byOrder: boolean }>();
     for (const day of days) {
       const hit = (byWorker.get(p.id) ?? []).find((w) => {
         if (!covers(w, day)) return false;
         const seen = crew.lastSeen[w.job];
         return !seen || day <= seen;
       });
-      const lane = (hit ? laneOfJob(hit.job) : null) ?? initial;
+      const onOrder = hit ? laneOfJob(hit.job) : null;
+      const lane = onOrder ?? initial;
       if (!lane) continue;
-      const t = tally.get(lane) ?? { n: 0, last: '' };
+      const t = tally.get(lane) ?? { n: 0, last: '', byOrder: false };
       t.n++;
       t.last = day;
+      t.byOrder ||= onOrder !== null;
       tally.set(lane, t);
     }
     let best: string | null = null;
-    let top = { n: 0, last: '' };
+    let top = { n: 0, last: '', byOrder: false };
     for (const [lane, t] of tally) {
       if (t.n > top.n || (t.n === top.n && t.last > top.last)) {
         best = lane;
         top = t;
       }
     }
-    out.set(p.id, best);
+    out.set(p.id, { lane: best, how: best ? (top.byOrder ? 'order' : 'skills') : null });
   }
   return out;
 }

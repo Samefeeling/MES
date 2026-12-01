@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planLanes } from '../src/core/assembly-crew';
+import { planLanes, planPlacements } from '../src/core/assembly-crew';
 import { crewFromPlan } from '../src/dal/sharepoint/assembly';
 
 const laneOf = (line: string): string | null => {
@@ -138,5 +138,26 @@ describe('crewFromPlan', () => {
     });
     expect(crew.containers).toEqual({ TABLE: ['J1'] });
     expect(crew.lastSeen).toEqual({ J1: '2026-12-01' });
+  });
+
+  it('says what put each person on their lane: a drag, an order, or the Skills placement', () => {
+    const plan = planPlacements({
+      people: [
+        { id: '1', placed: 'TABLE' },
+        { id: '2', placed: '', initial: 'TABLE' },
+        { id: '3', placed: '', initial: 'TABLE' },
+        { id: '4', placed: '' },
+      ],
+      crew: { crew: { J1: [{ workerId: '3', fromDay: null, toDayExclusive: null }] }, containers: { ASSY: ['J1'] }, lastSeen: {} },
+      days,
+      laneOf,
+      lineOfJob: () => null,
+    });
+    expect([...plan.values()]).toEqual([
+      { lane: 'TABLE', how: 'dragged' },
+      { lane: 'TABLE', how: 'skills' },
+      { lane: 'ASSY', how: 'order' },
+      { lane: null, how: null },
+    ]);
   });
 });
