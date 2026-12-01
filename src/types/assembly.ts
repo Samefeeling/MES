@@ -37,6 +37,14 @@ export interface AssemblyResult {
   reject: number;
   rework: number;
   completed: boolean;
+  /**
+   * What was left of the order after this day (`RemainingQty`), by Epicor's
+   * running total when the completion was confirmed. `null` when the row has
+   * none: the order's quantity was not known then (the board no longer held
+   * the order and ASSY_Planning had no quantity for it), or the list has no
+   * such column.
+   */
+  remainingQty?: number | null;
   due: string | null;
   completedAt: string | null;
   /** The part's description (`EpicorPartDescription`); '' on a row written before the board sent it. */

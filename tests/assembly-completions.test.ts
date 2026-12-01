@@ -53,7 +53,7 @@ describe('Epicor completions on KPIs · Assembly', () => {
       row({ id: '3', job: 'J2', due: null, completed: true, epicor: epicor({ people: ['Cy'] }) }),
       row({ id: '4', job: 'J3' }),
       row({ id: '5', job: 'J4', day: '2026-11-19', completed: true, epicor: epicor() }),
-      row({ id: '6', job: 'J5', day: '2026-11-18', epicor: epicor() }),
+      row({ id: '6', job: 'J5', day: '2026-11-18', remainingQty: 30, orderQty: 40, epicor: epicor() }),
     ]);
     expect(done.map((d) => [d.job, d.day, d.onTime])).toEqual([
       ['J1', '2026-11-21', false],
@@ -72,9 +72,31 @@ describe('Epicor completions on KPIs · Assembly', () => {
   });
 
   it('counts a part delivered after the Due Date as late before the order is finished', () => {
-    const [d] = completedOrderDays([row({ day: '2026-11-23', epicor: epicor() })]);
+    const [d] = completedOrderDays([row({ day: '2026-11-23', remainingQty: 30, orderQty: 40, epicor: epicor() })]);
     expect(d.onTime).toBe(false);
+    expect(d.left).toEqual({ qty: 30, of: 40 });
     expect(completionSummary([d])).toMatchObject({ datedOrders: 0 });
+  });
+
+  it('takes nothing left of the order (RemainingQty 0) as finished in full, JobCompleted or not', () => {
+    const [d] = completedOrderDays([row({ day: '2026-11-19', remainingQty: 0, epicor: epicor() })]);
+    expect(d).toMatchObject({ finished: true, onTime: true, assumedFull: false });
+  });
+
+  it('takes an order confirmed without its quantity as finished in full on its last completion', () => {
+    // No RemainingQty: the board did not know the order's quantity. Nothing
+    // says it was a part, so its last day finished it; the day before was a part.
+    const done = completedOrderDays([
+      row({ day: '2026-11-18', epicor: epicor() }),
+      row({ id: '2', day: '2026-11-19', epicor: epicor() }),
+      row({ id: '3', job: 'J2', day: '2026-11-17', epicor: epicor() }),
+    ]);
+    expect(done.map((d) => [d.job, d.day, d.finished, d.onTime, d.assumedFull])).toEqual([
+      ['J1', '2026-11-19', true, true, true],
+      ['J1', '2026-11-18', false, null, false],
+      ['J2', '2026-11-17', true, true, true],
+    ]);
+    expect(completionSummary(done)).toMatchObject({ datedOrders: 2, onTimeOrders: 2, lateOrders: [] });
   });
 
   it('shares an order’s standard hours among the people who finished it', () => {

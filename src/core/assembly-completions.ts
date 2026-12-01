@@ -31,8 +31,16 @@ export interface CompletedOrderDay {
   stdHours: number;
   due: string | null;
   onTime: boolean | null;
-  /** The day finished the order in full (JobCompleted). */
+  /**
+   * The day finished the order in full: JobCompleted, or nothing left of it
+   * (RemainingQty 0) — or, when the order's quantity was not known as it was
+   * confirmed, its last completion in the rows read (see `assumedFull`).
+   */
   finished: boolean;
+  /** Finished in full by assumption: no quantity said otherwise, and no later completion of it. */
+  assumedFull?: boolean;
+  /** A part of the order: what was left of it after the day, and its quantity, when known. */
+  left?: { qty: number; of: number | null } | null;
   people: string[];
   /** Temporary help on it, not on the roster, with their hours on it. */
   temps: Array<{ name: string; hours: number }>;
@@ -127,6 +135,13 @@ const names = (s: string): string[] => s.split(',').map((p) => p.trim()).filter(
  * its Complete, standard and Operators instead.
  */
 export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOrderDay[] {
+  // Each order's last completion in the rows read: where an order whose
+  // quantity nobody knew is taken to have been finished.
+  const lastDay = new Map<string, string>();
+  for (const row of rows) {
+    if (!row.epicor && !(row.complete > 0)) continue;
+    if ((lastDay.get(row.job) ?? '') < row.day) lastDay.set(row.job, row.day);
+  }
   return rows
     .flatMap((row): CompletedOrderDay[] => {
       const due = day10(row.due);
@@ -134,6 +149,15 @@ export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOr
       const qty = e ? e.qty : row.complete;
       if (!e && !(qty > 0)) return [];
       const perUnit = hoursPerUnit(row);
+      // In full: JobCompleted, or nothing left of it. A completion with a
+      // RemainingQty above 0 is a part of the order. One with no RemainingQty
+      // at all was confirmed without the order's quantity — nothing says it
+      // was a part, so its last completion is taken as the order finished in
+      // full; earlier ones are parts.
+      const remaining = row.remainingQty ?? null;
+      const known = remaining !== null && Number.isFinite(remaining);
+      const assumedFull = !row.completed && !known && lastDay.get(row.job) === row.day;
+      const finished = row.completed || (known && remaining! <= 0) || assumedFull;
       return [{
         job: row.job,
         day: row.day,
@@ -146,8 +170,10 @@ export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOr
         // Judged against the order's Due Date on the day it was finished in
         // full. A part of it delivered after the Due Date is already late; a
         // part delivered before it says nothing yet about the order.
-        onTime: !due ? null : row.completed ? row.day <= due : row.day > due ? false : null,
-        finished: row.completed,
+        onTime: !due ? null : finished ? row.day <= due : row.day > due ? false : null,
+        finished,
+        assumedFull,
+        left: finished ? null : known ? { qty: remaining!, of: row.orderQty && row.orderQty > 0 ? row.orderQty : null } : null,
         people: e?.people.length ? e.people : names(row.operators),
         temps: (row.temps ?? []).filter((t) => t.name && t.hours > 0),
         confirmedBy: e?.confirmedBy ?? '',

@@ -33,6 +33,7 @@ export const DEFAULT_ASSEMBLY_FIELDS = {
   "reject": "Reject",
   "rework": "Rework",
   "completed": "JobCompleted",
+  remainingQty: "RemainingQty",
   "due": "DueDate",
   "completedAt": "CompletedAt",
   // A confirmed Epicor completion — see `EpicorCompletion`. Optional: a list
@@ -120,7 +121,9 @@ export function createAssemblyDataLayer(env: Record<string, string | undefined>,
             // a day that took no labour at all.
             bookedHours: row[fields.bookedHours] == null ? null : number(fields.bookedHours),
             output: number(fields.output), complete: number(fields.complete), reject: number(fields.reject), rework: number(fields.rework),
-            completed: row[fields.completed] === true, due: row[fields.due] ? readCalendarDay(row[fields.due], zone) : null,
+            completed: row[fields.completed] === true,
+            remainingQty: absent.has('remainingQty') || row[fields.remainingQty] == null || row[fields.remainingQty] === '' ? null : Number(row[fields.remainingQty]),
+            due: row[fields.due] ? readCalendarDay(row[fields.due], zone) : null,
             completedAt: row[fields.completedAt] ? String(row[fields.completedAt]) : null,
             partDescription: absent.has('partDescription') ? '' : String(row[fields.partDescription] ?? '').trim(),
             temps: absent.has('tempWorkers') ? [] : parseTemps(row[fields.tempWorkers]),
