@@ -291,8 +291,11 @@ export function rosterFrom(
   marked: Readonly<Record<string, readonly string[]>> = {},
   placed: Readonly<Record<string, string>> = {},
 ): AssemblyRosterPerson[] {
-  const out: AssemblyRosterPerson[] = [];
-  const seen = new Set<string>();
+  // Completions name people, so a name is one person. Two list rows with the
+  // same name (an old row left behind, say) are one person: the row the board
+  // places — dragged to a lane, else with a line in its Skills — speaks for
+  // them, else the first; leave from either counts.
+  const byPerson = new Map<string, Array<{ row: Record<string, unknown>; pick: (names: string[]) => unknown; name: string; id: string }>>();
   for (const row of rows) {
     const byName = new Map<string, unknown>();
     for (const [k, v] of Object.entries(row)) if (!byName.has(norm(k))) byName.set(norm(k), v);
@@ -304,21 +307,31 @@ export function rosterFrom(
       return undefined;
     };
     const name = String(pick(NAME_COLUMNS) ?? '').trim();
-    if (!name || seen.has(name.toLowerCase())) continue;
-    seen.add(name.toLowerCase());
+    if (!name) continue;
     const id = String(row.Id ?? row.ID ?? row.id ?? name);
-    const booked = leaveDaysOf(pick(['PlannedAnnualLeave', 'AnnualLeave', 'PlannedLeave', 'LeaveDates']));
+    const list = byPerson.get(name.toLowerCase()) ?? [];
+    list.push({ row, pick, name, id });
+    byPerson.set(name.toLowerCase(), list);
+  }
+  const skillsOf = (r: { pick: (names: string[]) => unknown }): string[] => readSkills(r.pick(['Skills', 'Skill', 'SkillSet', 'Lines']));
+  const out: AssemblyRosterPerson[] = [];
+  for (const same of byPerson.values()) {
+    const r = same.find((x) => placed[x.id]) ?? same.find((x) => skillsOf(x).length > 0) ?? same[0];
+    const id = r.id;
+    const booked = same.flatMap((x) => [...leaveDaysOf(x.pick(['PlannedAnnualLeave', 'AnnualLeave', 'PlannedLeave', 'LeaveDates'])), ...(marked[x.id] ?? [])]);
+    const employeeId = (x: typeof r): string =>
+      String(x.pick(['EmployeeId', 'EmployeeID', 'EmployeeNo', 'EmployeeNumber', 'PayrollId']) ?? '').trim().replace(/\.0+$/, '');
     out.push({
       id,
-      name,
-      position: String(pick(['Position', 'Role', 'JobTitle']) ?? '').trim(),
-      leaveDays: [...new Set([...booked, ...(marked[id] ?? [])])].sort(),
-      employeeId: String(pick(['EmployeeId', 'EmployeeID', 'EmployeeNo', 'EmployeeNumber', 'PayrollId']) ?? '').trim().replace(/\.0+$/, ''),
+      name: r.name,
+      position: String(r.pick(['Position', 'Role', 'JobTitle']) ?? '').trim(),
+      leaveDays: [...new Set(booked)].sort(),
+      employeeId: employeeId(r) || same.map(employeeId).find(Boolean) || '',
       // Where their timesheet hours go when the board's plan does not place
       // them: where the supervisor put them, else the first line their Skills
-      // name, read the way the board reads that column. Planned staffing is
-      // read from the plan itself (core/assembly-crew), not from here.
-      line: placed[id] ?? readSkills(pick(['Skills', 'Skill', 'SkillSet', 'Lines']))[0] ?? '',
+      // name, read the way the board reads that column — the board's initial
+      // placement, which planned staffing also starts from (core/assembly-crew).
+      line: placed[id] ?? skillsOf(r)[0] ?? '',
       placed: placed[id] ?? '',
     });
   }

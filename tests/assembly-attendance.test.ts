@@ -374,6 +374,22 @@ describe('roster', () => {
     ]);
     expect(people.map((p) => p.line)).toEqual(['ASSY', 'ASSY', 'UPL_CUT_SEW', 'UPL_GLUING']);
   });
+  it('two list rows with one name are one person: the row the board places speaks for them', () => {
+    const people = rosterFrom(
+      [
+        { Id: 50, PreferName: 'Jacob', PlannedAnnualLeave: '2026-12-03' },
+        { Id: 12, PreferName: 'Jacob', Skills: 'Assembly', EmployeeId: '10870001' },
+        { Id: 60, PreferName: 'Billy' },
+        { Id: 13, PreferName: 'Billy', Skills: 'Table' },
+      ],
+      { '13': ['2026-12-04'] },
+      { '60': 'TABLE' },
+    );
+    expect(people.map((p) => [p.name, p.id, p.line, p.placed, p.employeeId, p.leaveDays])).toEqual([
+      ['Jacob', '12', 'ASSY', '', '10870001', ['2026-12-03']],
+      ['Billy', '60', 'TABLE', 'TABLE', '', ['2026-12-04']],
+    ]);
+  });
 });
 
 describe("the real export's forms", () => {

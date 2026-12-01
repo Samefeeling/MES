@@ -154,11 +154,12 @@ const onTimeOf = (sum: CompletionSummary): number | null =>
   sum.datedOrders ? Math.round((sum.onTimeOrders / sum.datedOrders) * 100) : null;
 
 /** A name that narrows the Completions table to that person when pressed. */
-function nameButton(name: string, active: string | null): string {
+function nameButton(name: string, active: string | null, note = ''): string {
   const on = active !== null && active.toLowerCase() === name.toLowerCase();
-  return `<button type="button" class="kpi-name${on ? ' a' : ''}" data-person="${escapeHtml(name)}" title="${
-    on ? 'Show every completion' : `Show ${escapeHtml(name)}'s completions`
-  }">${escapeHtml(name)}</button>`;
+  const tip = on ? 'Show every completion' : `Show ${name}'s completions`;
+  return `<button type="button" class="kpi-name${on ? ' a' : ''}" data-person="${escapeHtml(name)}" title="${escapeHtml(
+    note ? `${note}. ${tip}` : tip,
+  )}">${escapeHtml(name)}</button>`;
 }
 
 /** The names cell beside People: who is on the line, or on the order. */
@@ -177,17 +178,28 @@ function lineButton(S: PageState, line: string): string {
   }">${escapeHtml(line)}</button>`;
 }
 
+/** Somebody on the floor not named on any completion in the period. */
+export interface OffShiftPerson {
+  name: string;
+  /** The line the board's plan has them on (its name), or '' — General or no lane. */
+  line: string;
+}
+
 /**
- * The people the board's plan has on no line in the period — on no order,
- * on no lane, or on General: on leave or otherwise not on shift. Outside the
- * TOTAL, which is who was planned on a line.
+ * The people on the floor named on no completion in the period: planned on a
+ * line and not working it, or left in General / on no lane of the board — on
+ * leave or otherwise not on shift. Somebody named on a completion is never
+ * here. Outside the TOTAL; hovering a name says where the plan had them.
  */
-function offShiftRow(off: readonly string[], active: string | null): string {
+function offShiftRow(off: readonly OffShiftPerson[], active: string | null): string {
   if (!off.length) return '';
   const dash = '<td class="num">—</td>';
-  return `<tr class="kpi-idle kpi-offshift" title="In General, or on no lane, on the Assembly board in this period: on leave or not on shift. Not in the TOTAL."><th><span class="kpi-toggle-gap"></span><span class="kpi-mc-name">On leave</span></th><td class="kpi-material"></td>${dash.repeat(
+  const names = off
+    .map((p) => nameButton(p.name, active, p.line ? `Planned on ${p.line}, named on no completion` : 'In General or on no lane of the board'))
+    .join('');
+  return `<tr class="kpi-idle kpi-offshift" title="Named on no completion in this period — planned on a line and not working it, or in General / on no lane of the Assembly board: on leave or not on shift. Not in the TOTAL."><th><span class="kpi-toggle-gap"></span><span class="kpi-mc-name">On leave</span></th><td class="kpi-material"></td>${dash.repeat(
     3,
-  )}<td class="num">${off.length}</td>${namesCell(off, active)}${dash.repeat(4)}</tr>`;
+  )}<td class="num">${off.length}</td><td class="kpi-names">${names}</td>${dash.repeat(4)}</tr>`;
 }
 
 /**
@@ -272,8 +284,9 @@ function planLaneKeys(S: PageState): Map<string, string | null> {
  * Each line's planned people and the floor's, from the board's actual
  * arrangement (its saved plan) — not ASSY_Operator, which is only a
  * reference. Supervisors, managers and the lines not assessed are left out.
- * `off`: the people the plan has on no line (no order, no lane, or General) —
- * on leave or otherwise not on shift; not in the TOTAL. On shift in the
+ * `off`: the people named on no completion in the period, planned on a line
+ * or not (General, no lane) — on leave or otherwise not on shift; not in the
+ * TOTAL. On shift in the
  * period (for the tooltip) = named on a completion, or with hours on a
  * timesheet, or — on the weekdays no timesheet of theirs covers — not on
  * leave on at least one of them.
@@ -281,10 +294,10 @@ function planLaneKeys(S: PageState): Map<string, string | null> {
 function staffing(
   S: PageState,
   done: readonly CompletedOrderDay[],
-): { byLine: Map<string, Staffing>; total: Staffing; off: string[] } {
+): { byLine: Map<string, Staffing>; total: Staffing; off: OffShiftPerson[] } {
   const byLine = new Map<string, Staffing>();
   const total: Staffing = { planned: 0, onShift: 0 };
-  const off: string[] = [];
+  const off: OffShiftPerson[] = [];
   if (!S.crew) return { byLine, total, off };
   const lanes = planLaneKeys(S);
   const att = attendanceView(S);
@@ -295,16 +308,19 @@ function staffing(
     if (OFF_THE_FLOOR.test(r.position)) continue;
     const lane = lanes.get(r.id) ?? null;
     if (lane && NOT_ASSESSED_LINES.has(lane)) continue;
+    const worked = named.has(r.name.toLowerCase());
     if (!lane) {
-      off.push(r.name);
+      if (!worked) off.push({ name: r.name, line: '' });
       continue;
     }
     const c = r.employeeId ? clock.get(r.employeeId) : undefined;
     const leave = new Set([...r.leaveDays, ...(c?.leaveDays ?? [])]);
     const unsheeted = weekdays.filter((d) => !(r.employeeId && att?.weeks.has(mondayOf(d))));
     const on =
-      named.has(r.name.toLowerCase()) || (c ? c.direct + c.indirect > 0 : false) || unsheeted.some((d) => !leave.has(d));
-    const key = (S.layout.lineOf(lane)?.name ?? lane).toUpperCase();
+      worked || (c ? c.direct + c.indirect > 0 : false) || unsheeted.some((d) => !leave.has(d));
+    const lineName = S.layout.lineOf(lane)?.name ?? lane;
+    if (!worked) off.push({ name: r.name, line: lineName });
+    const key = lineName.toUpperCase();
     const held = byLine.get(key) ?? { planned: 0, onShift: 0 };
     held.planned++;
     total.planned++;
@@ -314,7 +330,7 @@ function staffing(
     }
     byLine.set(key, held);
   }
-  return { byLine, total, off: off.sort((a, b) => a.localeCompare(b)) };
+  return { byLine, total, off: off.sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
 /** Headline tiles: what the meeting opens with, before anyone drills in. */
@@ -967,7 +983,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         <div class="kpi-note">
           <div>Every figure comes from <code>ASSY_CompletedJobs</code>: one row per order finished on a day — what <code>CompletedJobs.csv</code> shows reported (every planner but PMD), once a supervisor has confirmed who finished it in the Assembly board's <b>✓ Completed</b> dialog. A big order finished over several days has a row for each day and is <b>one</b> order in every count.</div>
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
-          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people the board has in General or on no lane: not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
+          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people named on no completion in the period — planned on a line and not working it (hover a name for the line), or in General / on no lane of the board; somebody who finished an order is never there: not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
           <div><b>Used hours</b> = person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h, a person-day being one person named on at least one completion on one day. <b>Std h / person-day</b> = Std h ÷ person-days, and <b>Efficiency 🟢🟡🔴</b> is that over ${PRODUCTIVE_HOURS_PER_PERSON} h, the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
           <div><b>On time% 🟢🟡🔴</b> = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); in the Completions list a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the export's running total reached the order's quantity.</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted): <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>
