@@ -55,7 +55,9 @@ deliberately; being able to place the work in front of them is not.
 Left to right it reads as a question and its answer.
 
 **Show** — what the board is being asked to draw. Weekends, any folded line, any
-hidden column, **+ Line**, and **New support order**, which is the one control
+hidden column and **Show all** are folded behind one **Show ▾** button, which
+carries a count of the columns and lines hidden and opens them as a panel under
+it; pressing outside it, or Esc, folds it again. Then **+ Line**, and **New support order**, which is the one control
 on the row that adds to the board instead of narrowing it. It used to have the
 far corner, which is the position a board's most frequent action takes; this one
 is pressed once or twice a week. Below 1500px the whole Show group takes a line
@@ -520,6 +522,16 @@ survives a zoom. Right-click on a block that is not among the picked ones
 levels that block alone. A day or week with nothing planned on it is still a
 block — blank until pointed at, tinted once picked — because an empty day the
 crew works is room to level into.
+
+**↺ Reset plan**, beside Level the week, lets go of every order's planning and
+plans the board afresh from the export: where orders were moved (each goes back
+to its own line, or the pool), the days bars were dragged to, the crews allocated
+to orders (one the source already crews starts with that crew again), and weekend
+and double-booking approvals. It keeps how the floor is set up — the people on
+each lane, the lines and their names, upholstery by process, crew pools and
+rules, manual orders — and every shift record: leave, starts, bookings. It asks
+first, is a supervisor's, and like any planning is on that board until **Save**
+publishes it.
 
 **⇤ Level the week**, in the toolbar, is that pick made in one press: every
 line's block on the next five working days, today included — a rolling week,

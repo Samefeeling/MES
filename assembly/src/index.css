@@ -2939,6 +2939,43 @@ body.col-resizing {
 }
 
 /*
+ * Show, folded: Weekends, hidden columns, folded lines and Show all sit
+ * behind one button, with a count of what is hidden on it. Opens as a panel
+ * under the button, like a figure's.
+ */
+.show-fold { position: relative; display: inline-flex; }
+.board-tools .show-toggle {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.board-tools .show-toggle.narrowed { border-style: dashed; }
+.show-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+.show-menu.metric-panel {
+  left: 0;
+  right: auto;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/*
  * One press back to the whole board. Drawn only while something is being held
  * back, so an untouched board never carries it — which is what keeps it from
  * reading as a permanent part of the row.

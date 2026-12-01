@@ -386,6 +386,21 @@ interface PlanState {
    * is invent a history: an order that was never closed is left alone.
    */
   reopenOrder: (jobId: JobId) => void;
+  /**
+   * Reset plan: every order's planning let go, for the board to plan afresh —
+   * where orders were placed (each goes back to its own line, or the pool),
+   * the days bars were dragged to, the crews allocated (an order the source
+   * already crews starts with that crew again, as a new order would),
+   * weekend approvals and double-booking approvals.
+   *
+   * What it keeps: the people on each lane (`workerLines`), the lines and
+   * their names, how upholstery is run, the crew pools and rules, manual
+   * orders, and every shift record — leave, starts, bookings, last-seen.
+   * Those are how the floor is set up and what happened, not the plan.
+   *
+   * Planning like any other: on this board until Save publishes it.
+   */
+  resetPlan: () => void;
   /** Replace the assembly plan wholesale (e.g. loaded from persistence). */
   setAssemblyPlan: (plan: {
     /** Only read, never written: the older shape, migrated on the way in. */
@@ -1025,6 +1040,18 @@ export const usePlanStore = create<PlanState>((set, get) => ({
         orderCrewAssignments,
         orderDoubleBooked,
       };
+    });
+  },
+
+  resetPlan() {
+    set({
+      // Empty: the next reconcile files every order as new, on its own line.
+      containers: {},
+      orderStarts: {},
+      orderCrewAssignments: {},
+      orderOvertime: {},
+      orderDoubleBooked: {},
+      pooledByHand: [],
     });
   },
 

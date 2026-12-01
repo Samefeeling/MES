@@ -84,6 +84,24 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
      one row an inch apart, and two panels open at once is two panels on top of
      each other. */
   const [openPanel, setOpenPanel] = useState<string | null>(null);
+  /* The Show chips — Weekends, hidden columns, folded lines, Show all — are
+     folded behind one button, so the row is not a wall of "+" chips. */
+  const [showOpen, setShowOpen] = useState(false);
+  useEffect(() => {
+    if (!showOpen) return;
+    const down = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.show-fold')) setShowOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowOpen(false);
+    };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', down);
+      document.removeEventListener('keydown', key);
+    };
+  }, [showOpen]);
   // A press anywhere outside the figures, or Esc, puts the open panel away —
   // it is a glance at what a number is made of, not a place to stay.
   useEffect(() => {
@@ -164,11 +182,28 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
     foldedLines.length > 0 ||
     orderDay !== null ||
     dueSoon;
+  /** How many columns and lines are hidden: the count on the folded Show button. */
+  const heldBack = hidden.length + hiddenCols.length + foldedLines.length;
 
   return (
     <div className="board-tools">
       <div className="tool-group show-group">
-        <strong>Show</strong>
+        <div className="show-fold">
+        <button
+          type="button"
+          className={`show-toggle${narrowed ? ' narrowed' : ''}`}
+          aria-expanded={showOpen}
+          onClick={() => setShowOpen((o) => !o)}
+          title={
+            heldBack
+              ? `${heldBack} hidden from the board — press to see what, and to bring it back`
+              : 'Weekends, and anything hidden from the board'
+          }
+        >
+          Show{heldBack ? <span className="show-count">{heldBack}</span> : null} <span aria-hidden="true">{showOpen ? '▴' : '▾'}</span>
+        </button>
+        {showOpen && (
+        <div className="show-menu metric-panel" role="group" aria-label="Show">
         <button
           className="date-restore"
           onClick={toggleWeekends}
@@ -227,6 +262,9 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
             Show all
           </button>
         )}
+        </div>
+        )}
+        </div>
         <AddLine />
         <UpholsteryByProcess />
         <ReopenOrders board={board} />
@@ -245,6 +283,7 @@ export function BoardTools({ board }: { board: AssemblyGanttView | null }) {
         >
           ⇤ Level the week
         </Button>
+        <ResetPlanButton />
       </div>
 
       {/* The timeline's zoom: + widens every day up to 200 px, − narrows
@@ -558,6 +597,48 @@ function CrewPoolsEditor({ board }: { board: AssemblyGanttView }) {
       <CrewRulesEditor lines={lines.filter((line) => line.key !== 'FACTORY_GENERAL')} />
       <FactoryCalendar today={board.today} />
     </div>
+  );
+}
+
+/**
+ * Reset plan: every order's planning let go — where it was placed, the day
+ * its bar was dragged to, its crew, its weekend and double-booking approvals
+ * — and the board planned afresh from the export. The people on each lane,
+ * the lines, manual orders and every shift record stay (`resetPlan`).
+ *
+ * Planning like any other: on this board until Save publishes it, so it is
+ * asked once, and a supervisor's to do.
+ */
+function ResetPlanButton() {
+  const unlocked = useSupervisorStore((s) => s.unlocked);
+  const reset = () => {
+    const ok = window.confirm(
+      'Reset plan?\n\n' +
+        'Every order goes back to its own line and is planned afresh: where orders were moved, the days bars were dragged to, ' +
+        'the crews allocated to orders, and weekend and double-booking approvals are all cleared.\n\n' +
+        'Kept: the people on each lane, the lines and their names, manual orders, leave and everything booked.\n\n' +
+        'Nothing is published until you press Save.',
+    );
+    if (!ok) return;
+    const plan = usePlanStore.getState();
+    plan.resetPlan();
+    // File every order on its line now, rather than leave the board empty
+    // until the next refresh.
+    const data = useDataStore.getState().dataset;
+    if (data) plan.reconcile(data.workCenters, data.jobs, undefined, data.jobLinks);
+  };
+  return (
+    <Button
+      onClick={reset}
+      disabled={!unlocked}
+      title={
+        unlocked
+          ? 'Clear every order’s placement, dragged start, crew and approvals, and plan the board afresh — asks first; nothing is published until Save'
+          : 'Sign in as a supervisor to reset the plan'
+      }
+    >
+      ↺ Reset plan
+    </Button>
   );
 }
 
