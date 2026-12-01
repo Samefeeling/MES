@@ -57,6 +57,10 @@ export interface HistoryRow {
   jobNum?: string;
   /** The part's description, first line only. */
   description?: string;
+  /** Quantity reported on the entry (`LaborDtl_LaborQty`); 0 when the export has no such column. */
+  qty?: number;
+  /** The order's quantity (`JobHead_ProdQty`), when the export carries it. */
+  prodQty?: number | null;
 }
 
 const ALIASES = {
@@ -66,6 +70,8 @@ const ALIASES = {
   planner: ['Calculated_PlannerID', 'PlannerID', 'PersonID'],
   jobNum: ['LaborDtl_JobNum', 'JobNum'],
   description: ['JobAsmbl_Description', 'Description'],
+  qty: ['LaborDtl_LaborQty', 'LaborQty'],
+  prodQty: ['JobHead_ProdQty', 'ProdQty', 'JobAsmbl_RequiredQty', 'RequiredQty', 'OrderQty'],
 } as const;
 
 /** The first `n` words of a description — what the KPI table's Material column shows. */
@@ -94,6 +100,8 @@ export function parseHistoryTable(table: readonly (readonly string[])[]): { rows
     planner: col(ALIASES.planner),
     jobNum: col(ALIASES.jobNum),
     description: col(ALIASES.description),
+    qty: col(ALIASES.qty),
+    prodQty: col(ALIASES.prodQty),
   };
   if (at.hours === undefined || (at.createDate === undefined && at.createDateTime === undefined)) {
     return { rows: [], errors: ['CompletedJobs.csv has no LaborDtl_CreateDate or LaborDtl_LaborHrs column.'] };
@@ -117,6 +125,8 @@ export function parseHistoryTable(table: readonly (readonly string[])[]): { rows
       group: historyGroup(planner),
       jobNum: cell(row, at.jobNum),
       description: cell(row, at.description).split(/\r?\n/)[0].trim(),
+      qty: Number(cell(row, at.qty).replace(/,/g, '')) || 0,
+      prodQty: Number(cell(row, at.prodQty).replace(/,/g, '')) > 0 ? Number(cell(row, at.prodQty).replace(/,/g, '')) : null,
     });
   }
   return { rows, errors: unreadable ? [`CompletedJobs.csv: ${unreadable} rows with no readable day or hours were skipped.`] : [] };

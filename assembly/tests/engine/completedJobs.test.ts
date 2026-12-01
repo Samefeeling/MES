@@ -40,6 +40,17 @@ describe('CompletedJobs.csv', () => {
     expect(errors).toEqual(['CompletedJobs.csv row 3: no readable order, day or quantity.']);
   });
 
+  it("reads the order's quantity when the export carries it, and gives it to the day's completion", () => {
+    const csv = 'LaborDtl_JobNum,LaborDtl_LaborQty,LaborDtl_LaborHrs,Calculated_PlannerID,LaborDtl_CreateDate,JobHead_ProdQty\n' +
+      'J1,20,3,ASSY,2026-11-05,60\nJ1,40,6,ASSY,2026-11-05,60\nJ2,5,1,ASSY,2026-11-05,\n';
+    const { rows } = parseCompletedJobsCsv(csv);
+    expect(rows.map((r) => r.prodQty)).toEqual([60, 60, null]);
+    expect(completionsBetween(rows, '2026-11-05', '2026-11-05').map((c) => [c.jobNum, c.qty, c.prodQty])).toEqual([
+      ['J1', 60, 60],
+      ['J2', 5, null],
+    ]);
+  });
+
   it('names a missing column rather than reading nothing quietly', () => {
     expect(parseCompletedJobsCsv('JobNum,Qty\nJ1,4\n').errors[0]).toMatch(/LaborDtl_LaborQty/);
   });

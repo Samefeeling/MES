@@ -41,6 +41,10 @@ export interface CompletedOrderDay {
   assumedFull?: boolean;
   /** A part of the order: what was left of it after the day, and its quantity, when known. */
   left?: { qty: number; of: number | null } | null;
+  /** The order's quantity (Epicor's ProdQty), when known. */
+  orderQty?: number | null;
+  /** Quantity reported on the order up to and including this day, when known. */
+  doneToDate?: number | null;
   people: string[];
   /** Temporary help on it, not on the roster, with their hours on it. */
   temps: Array<{ name: string; hours: number }>;
@@ -134,7 +138,40 @@ const names = (s: string): string[] => s.split(',').map((p) => p.trim()).filter(
  * row carries them; a row somebody added by hand without them is read from
  * its Complete, standard and Operators instead.
  */
-export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOrderDay[] {
+/**
+ * What Epicor's export says of each order: its quantity (ProdQty, when the
+ * export carries it) and the quantity reported on it up to a day — every
+ * labour entry of the order the export holds, whatever day it falls on.
+ */
+export interface OrderLedger {
+  orderQty(job: string): number | null;
+  /** null when the export holds nothing of the order. */
+  doneThrough(job: string, day: string): number | null;
+}
+
+/** The ledger of `CompletedJobs.csv`'s entries. */
+export function orderLedger(rows: ReadonlyArray<{ jobNum?: string; day: string; qty?: number; prodQty?: number | null }>): OrderLedger {
+  const qty = new Map<string, number>();
+  const entries = new Map<string, Array<[string, number]>>();
+  for (const r of rows) {
+    if (!r.jobNum) continue;
+    if (r.prodQty && r.prodQty > (qty.get(r.jobNum) ?? 0)) qty.set(r.jobNum, r.prodQty);
+    const held = entries.get(r.jobNum);
+    const e: [string, number] = [r.day, r.qty ?? 0];
+    if (held) held.push(e);
+    else entries.set(r.jobNum, [e]);
+  }
+  return {
+    orderQty: (job) => qty.get(job) ?? null,
+    doneThrough: (job, day) => {
+      const held = entries.get(job);
+      if (!held) return null;
+      return held.reduce((sum, [d, q]) => (d <= day ? sum + q : sum), 0);
+    },
+  };
+}
+
+export function completedOrderDays(rows: readonly AssemblyResult[], ledger: OrderLedger | null = null): CompletedOrderDay[] {
   // Each order's last completion in the rows read: where an order whose
   // quantity nobody knew is taken to have been finished.
   const lastDay = new Map<string, string>();
@@ -156,8 +193,20 @@ export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOr
       // full; earlier ones are parts.
       const remaining = row.remainingQty ?? null;
       const known = remaining !== null && Number.isFinite(remaining);
-      const assumedFull = !row.completed && !known && lastDay.get(row.job) === row.day;
-      const finished = row.completed || (known && remaining! <= 0) || assumedFull;
+      // The order's quantity: the export's ProdQty, else the list's OrderQty
+      // when the row says what was left (OrderQty is then the order's own).
+      const orderQty = ledger?.orderQty(row.job) ?? (known && (row.orderQty ?? 0) > 0 ? row.orderQty! : null);
+      // Reported to date: the export's running total, else what the row's
+      // RemainingQty implies — the larger, should the export not reach back
+      // to the order's first entries.
+      const fromLedger = ledger?.doneThrough(row.job, row.day) ?? null;
+      const fromRow = known && orderQty !== null ? orderQty - remaining! : null;
+      const doneToDate = fromLedger === null && fromRow === null ? null : Math.max(fromLedger ?? 0, fromRow ?? 0);
+      // In full once the quantity reported reaches the order's; with neither
+      // known, its last completion (nothing says it was a part).
+      const byQty = orderQty !== null && doneToDate !== null;
+      const assumedFull = !row.completed && !byQty && !known && lastDay.get(row.job) === row.day;
+      const finished = row.completed || (byQty ? doneToDate! >= orderQty! : (known && remaining! <= 0) || assumedFull);
       return [{
         job: row.job,
         day: row.day,
@@ -173,7 +222,15 @@ export function completedOrderDays(rows: readonly AssemblyResult[]): CompletedOr
         onTime: !due ? null : finished ? row.day <= due : row.day > due ? false : null,
         finished,
         assumedFull,
-        left: finished ? null : known ? { qty: remaining!, of: row.orderQty && row.orderQty > 0 ? row.orderQty : null } : null,
+        left: finished
+          ? null
+          : byQty
+            ? { qty: Math.max(0, orderQty! - doneToDate!), of: orderQty }
+            : known
+              ? { qty: remaining!, of: row.orderQty && row.orderQty > 0 ? row.orderQty : null }
+              : null,
+        orderQty,
+        doneToDate,
         people: e?.people.length ? e.people : names(row.operators),
         temps: (row.temps ?? []).filter((t) => t.name && t.hours > 0),
         confirmedBy: e?.confirmedBy ?? '',

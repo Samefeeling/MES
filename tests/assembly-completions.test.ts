@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   completedOrderDays,
+  orderLedger,
   completionSummary,
   completionsByLine,
   completionsByPerson,
@@ -76,6 +77,31 @@ describe('Epicor completions on KPIs · Assembly', () => {
     expect(d.onTime).toBe(false);
     expect(d.left).toEqual({ qty: 30, of: 40 });
     expect(completionSummary([d])).toMatchObject({ datedOrders: 0 });
+  });
+
+  it("judges in full by the order's quantity and the quantity reported to date, from the export", () => {
+    // J1: 60 ordered; 20 on the 17th, 40 on the 19th. JobCompleted never set.
+    const ledger = orderLedger([
+      { jobNum: 'J1', day: '2026-11-17', qty: 20, prodQty: 60 },
+      { jobNum: 'J1', day: '2026-11-19', qty: 40, prodQty: 60 },
+      { jobNum: 'J2', day: '2026-11-18', qty: 5, prodQty: 10 },
+    ]);
+    const done = completedOrderDays(
+      [
+        row({ day: '2026-11-17', epicor: epicor({ qty: 20 }) }),
+        row({ id: '2', day: '2026-11-19', epicor: epicor({ qty: 40 }) }),
+        // J2: 5 of 10, its last completion — a part all the same, the quantities say so.
+        row({ id: '3', job: 'J2', day: '2026-11-18', epicor: epicor({ qty: 5 }) }),
+      ],
+      ledger,
+    );
+    expect(done.map((d) => [d.job, d.day, d.orderQty, d.doneToDate, d.finished, d.onTime])).toEqual([
+      ['J1', '2026-11-19', 60, 60, true, true],
+      ['J2', '2026-11-18', 10, 5, false, null],
+      ['J1', '2026-11-17', 60, 20, false, null],
+    ]);
+    expect(done[1].left).toEqual({ qty: 5, of: 10 });
+    expect(completionSummary(done)).toMatchObject({ datedOrders: 1, onTimeOrders: 1 });
   });
 
   it('takes nothing left of the order (RemainingQty 0) as finished in full, JobCompleted or not', () => {

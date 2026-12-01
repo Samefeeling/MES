@@ -25,12 +25,14 @@ import { addDay, chartBuckets, efficiencySeries, personEfficiency, type Bucket, 
 import { ASSEMBLY_THRESHOLDS, PRODUCTIVE_HOURS_PER_PERSON, colourClass } from '../core/assembly-metrics';
 import {
   completedOrderDays,
+  orderLedger,
   completionSummary,
   completionsByLine,
   completionsByPerson,
   mondayOf,
   filterCompletions,
   type CompletedOrderDay,
+  type OrderLedger,
   type CompletionSummary,
 } from '../core/assembly-completions';
 import { SERIES_COLORS, renderEfficiencyTrend, type TrendBarLayer, type TrendSeries } from './charts';
@@ -460,9 +462,18 @@ function statTiles(sum: CompletionSummary, eff: EffPoint): string {
  * not assessed — see `NOT_ASSESSED`.
  */
 function assessedDays(S: PageState): CompletedOrderDay[] {
-  return completedOrderDays(S.rows)
+  return completedOrderDays(S.rows, ledgerOf(S))
     .filter((d) => !notAssessed(S.layout, d.line))
     .map((d) => ({ ...d, line: S.layout.lineOf(d.line)?.name ?? d.line }));
+}
+
+/** The export's order quantities and running totals, built once per read of it. */
+const ledgers = new WeakMap<readonly HistoryRow[], OrderLedger>();
+function ledgerOf(S: PageState): OrderLedger | null {
+  if (!S.history) return null;
+  let held = ledgers.get(S.history);
+  if (!held) ledgers.set(S.history, (held = orderLedger(S.history)));
+  return held;
 }
 
 /** Supervisors and managers are on the roster but finish no orders themselves. */
@@ -956,7 +967,9 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
     <div class="kpi-table-wrap kpi-bookings">
       <table class="summary-table kpi-table">
         <thead><tr>
-          <th>Completed</th><th>Order</th><th>Part</th><th>Line</th><th>Qty</th><th>Std h</th>
+          <th>Completed</th><th>Order</th><th>Part</th><th>Line</th>
+          <th title="The order's quantity: Epicor's ProdQty from CompletedJobs.csv, else the OrderQty the board wrote when it knew the order's quantity; — when neither is known">Order qty</th>
+          <th title="Quantity finished on this completion (Epicor's labour entries of the day) — hover for the order's total to date">Qty</th><th>Std h</th>
           ${person ? `<th title="${escapeHtml(person)}'s share: Std h ÷ the people who finished it">Share</th>` : ''}
           <th>Due</th><th title="Made In Full, On Time — judged on the day the order was finished in full: Yes on or before its Due Date, Late after it. A part delivered after the Due Date is Late already; one before it is In progress.">MIFOT</th><th title="This day finished the order's whole quantity">Order done</th><th>Finished by</th><th>Confirmed by</th>
         </tr></thead>
@@ -964,7 +977,8 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
           .map(
             (d) => `<tr>
               <td>${au(d.day)}</td><td>${jobButton(d.job, filter.job)}</td><td>${escapeHtml(d.partNum)}</td><td>${escapeHtml(d.line)}</td>
-              <td class="num">${n(d.qty)}</td><td class="num">${h(d.stdHours)}</td>
+              <td class="num">${d.orderQty ? n(d.orderQty) : '—'}</td>
+              <td class="num"${d.doneToDate != null ? ` title="${escapeHtml(`${n(d.doneToDate)} done to date${d.orderQty ? ` of ${n(d.orderQty)}` : ''}`)}"` : ''}>${n(d.qty)}</td><td class="num">${h(d.stdHours)}</td>
               ${person ? `<td class="num">${share(d).toFixed(2)}</td>` : ''}
               <td>${d.due ? au(d.due) : '—'}</td>
               <td class="${d.onTime === null ? 'gray' : d.onTime ? 'green' : 'red'}"${mifotTitle(d)}>${
@@ -976,7 +990,7 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
           )
           .join('')}</tbody>${
           filterNote && shown.length
-            ? `<tfoot><tr class="kpi-total"><th colspan="4">TOTAL</th><td class="num">${n(
+            ? `<tfoot><tr class="kpi-total"><th colspan="5">TOTAL</th><td class="num">${n(
                 shown.reduce((a, d) => a + d.qty, 0),
               )}</td><td class="num">${h(shown.reduce((a, d) => a + d.stdHours, 0))}</td>${
                 person ? `<td class="num">${shown.reduce((a, d) => a + share(d), 0).toFixed(2)}</td>` : ''
@@ -988,18 +1002,23 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
 }
 
 const ASSUMED_FULL =
-  "Taken as finished in full: the order's quantity was not known when this was confirmed (the board no longer held the order), nothing says it was a part, and it is the order's last completion in this period";
+  "Taken as finished in full: the order's quantity is not known (CompletedJobs.csv has no ProdQty for it, and the board no longer held the order when this was confirmed), nothing says it was a part, and it is the order's last completion in this period";
 
 /** Why a Completions row's MIFOT reads as it does: a part (with what was left), or in full by assumption. */
 function mifotTitle(d: CompletedOrderDay): string {
   const left = d.left
-    ? `${d.left.qty.toLocaleString('en-AU')}${d.left.of ? ` of ${d.left.of.toLocaleString('en-AU')}` : ''} still to make after this day, by Epicor's running total when it was confirmed`
+    ? `${d.left.qty.toLocaleString('en-AU')}${d.left.of ? ` of ${d.left.of.toLocaleString('en-AU')}` : ''} still to make after this day${
+        d.doneToDate != null ? ` (${d.doneToDate.toLocaleString('en-AU')} reported to date)` : ''
+      }`
     : '';
   if (!d.finished && d.due) {
     const what = `A part of the order${left ? `: ${left}` : ''}`;
     return ` title="${escapeHtml(d.day > d.due ? `${what} — delivered after its Due Date, so Late already` : `${what} — judged when the order is finished`)}"`;
   }
-  return d.assumedFull && d.due ? ` title="${escapeHtml(ASSUMED_FULL)}"` : '';
+  if (d.assumedFull && d.due) return ` title="${escapeHtml(ASSUMED_FULL)}"`;
+  return d.finished && d.due && d.orderQty && d.doneToDate != null
+    ? ` title="${escapeHtml(`In full: ${d.doneToDate.toLocaleString('en-AU')} of ${d.orderQty.toLocaleString('en-AU')} reported by this day`)}"`
+    : '';
 }
 
 /** An order number that narrows the Completions table to it when pressed. */
@@ -1153,7 +1172,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
           <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. <b>On leave</b> lists the people named on no completion in the period — planned on a line and not working it (hover a name for the line), or in General / on no lane of the board; somebody who finished an order is never there: not on shift, and not in the TOTAL. Press a line's name to see it alone on the Efficiency chart, to narrow By person to the people planned on it or named on its completions, and the Completions list to its orders. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
           <div><b>Used hours</b> on a line and the TOTAL = direct hours from the timesheets on the days one covers, else person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate), a person-day being one person named on at least one completion on one day; temporary help's hours on top. On an order: person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h and its temps' hours. <b>Std h / person-day</b> = Std h per ${PRODUCTIVE_HOURS_PER_PERSON} h of Used hours, and <b>Efficiency 🟢🟡🔴</b> = Std h ÷ Used hours — ${PRODUCTIVE_HOURS_PER_PERSON} h being the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
-          <div><b>MIFOT 🟢🟡🔴</b> (Made In Full, On Time) = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); hover a MIFOT figure for the orders finished late. In the Completions list's MIFOT column, a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the order was finished in full: the export's running total reached the order's quantity (RemainingQty 0); or, when the order's quantity was not known as it was confirmed, its last completion in the period — nothing says it was a part (<b>Yes*</b>). Only a completion with something of the order left after it is a part (<b>In progress</b>; hover for how much was left).</div>
+          <div><b>MIFOT 🟢🟡🔴</b> (Made In Full, On Time) = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); hover a MIFOT figure for the orders finished late. In the Completions list's MIFOT column, a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the order was finished in full: the quantity reported on it to that day reached its <b>Order qty</b> (Epicor's ProdQty in CompletedJobs.csv, else the quantity the board knew when it was confirmed); or, when the order's quantity is not known at all, its last completion in the period — nothing says it was a part (<b>Yes*</b>). Only a completion with something of the order left after it is a part (<b>In progress</b>; hover for how much was left).</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted). <b>Plan</b> is the line the board's plan has them on (hover for why — dragged, an order, or their Skills; ↗ named on another line's completions too). <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>
           <div><b>Timesheets</b> are payroll's weekly exports in the <code>Attendance</code> folder beside Planning.csv (sheet <code>Export</code>), matched to people by <code>EmployeeId</code> on ASSY_Operator. <b>Direct h</b> = Total Duration of the lines at a Direct location (the 54-minute break already out of it), leave and Indirect excepted. By person's <b>Hours</b> are a person's direct hours on the days a timesheet of theirs covers, and ${PRODUCTIVE_HOURS_PER_PERSON} h for each other day they are named on a completion (marked *); their Efficiency is Std h ÷ Hours. <b>Efficiency</b> (the chart) covers From–To in days (up to 14 days), weeks (up to 26 weeks) or months: Std h of the confirmed completions ÷ hours, by line — the same figures as the main table's lines and TOTAL — on a day a timesheet covers, the direct hours attended (a person's hours go to their line on the board, else the first line of their Skills); on any other day, the people confirmed on that day's completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (hollow points).</div>
           <div><b>Last 24h</b> is the last working day before today (Friday to Sunday on a Monday); <b>Last Week</b> is Monday to Sunday of the week before this one.</div>
