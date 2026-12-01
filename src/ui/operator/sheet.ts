@@ -158,9 +158,17 @@ export function operatorOrderStartVisible(
   return start <= horizon.getTime();
 }
 
+/** A Planning.csv order a supervisor opened to every press, within its 48 hours. */
+export function openedToAnyPress(order: PlanningOrder, now: Date = new Date()): boolean {
+  if (!order.anyPressAt) return false;
+  const at = new Date(order.anyPressAt).getTime();
+  return Number.isFinite(at) && now.getTime() - at < MANUAL_ORDER_DROPDOWN_TTL_MS;
+}
+
 /** Active/future Job# dropdown rule. ERP rows must belong to the selected
- * press; supervisor-created manual rows (which intentionally have no
- * machine) remain available everywhere. */
+ * press — unless a supervisor opened the order to every press (the floor
+ * moved it before the plan caught up); supervisor-created manual rows
+ * (which intentionally have no machine) remain available everywhere. */
 export function operatorPlanningOrderVisible(
   order: PlanningOrder,
   machineCode: string,
@@ -168,6 +176,7 @@ export function operatorPlanningOrderVisible(
   showAll = false,
   now: Date = new Date(),
 ): boolean {
+  if (openedToAnyPress(order, now)) return true;
   return (
     planningOrderMatchesMachine(order, machineCode, true) &&
     manualOrderDropdownVisible(order, now) &&

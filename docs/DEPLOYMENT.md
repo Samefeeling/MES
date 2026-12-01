@@ -491,6 +491,21 @@ yet: Sign Off & Save moves it to PMD_Production. One that carries a machine
 status is kept 62 days after its shift (then swept by the next read), so the
 KPI page can show it as unsigned; one with no status is swept 8 h after.
 
+## PMD_ManualOrders (supervisor's ＋ on the Operator Sheet)
+
+Auto-created on the first add. Title = Job #, PartNumber, PartDescription,
+OrderQty. Two uses, from the ＋ beside the Job# box (supervisor mode):
+
+- **An order planned on another press.** The floor moves a job (550T → 850T)
+  before Planning.csv catches up, and each press's Job# list holds only its
+  own orders. The dialog lists every Planning.csv order on every press
+  (searchable); picking one writes a row naming its job, and that ERP order
+  is then selectable on every press for 48 h from the row's Created, with
+  Epicor's own part, quantity and rate (`mergeManualOrders`). The plan of
+  record is unchanged: the order is still planned on its first press.
+- **A job Planning.csv does not carry.** Typed in, it is an order of its own,
+  on every press, for 48 h or until Epicor's row takes over.
+
 ## PMD_ShiftPlan (the plan of record of each press-shift)
 
 Planning.csv is overwritten on every export, and Epicor moves an order under

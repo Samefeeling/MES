@@ -1338,7 +1338,19 @@ th.die-sort.a{color:#1d4ed8}
 /* Manual order entry (supervisor only): ＋ next to Job#, small form modal. */
 .m-add-order{width:30px;height:30px;margin-left:4px;border:2px dashed var(--bd);border-radius:8px;background:#fff;font-size:16px;font-weight:800;color:#0369a1;cursor:pointer;line-height:1;vertical-align:middle}
 .m-add-order:hover{border-color:#0369a1;background:#f0f9ff}
-.mdl:has(.add-ord-modal){max-width:min(560px,94vw)}
+.mdl:has(.add-ord-modal){max-width:min(820px,96vw)}
+.add-ord-modal .ao-head{margin:14px 0 2px;font-size:14px;font-weight:800;color:var(--theme-dark)}
+.add-ord-modal .ao-search{margin:6px 0}
+.add-ord-modal .ao-list{max-height:min(320px,42vh);overflow:auto;border:1px solid var(--bd);border-radius:8px;background:#fff}
+.add-ord-modal .ao-list.is-busy{opacity:.5;pointer-events:none}
+.add-ord-modal .ao-row{display:grid;grid-template-columns:minmax(96px,auto) 64px minmax(80px,120px) minmax(0,1fr) 60px 44px auto;gap:8px;align-items:center;width:100%;padding:8px 10px;border:0;border-bottom:1px solid var(--bd);background:none;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-height:40px}
+.add-ord-modal .ao-row:hover{background:#f0f9ff}
+.add-ord-modal .ao-row.is-here{background:#f8fafc}
+.add-ord-modal .ao-press{font-weight:700;color:#0369a1}
+.add-ord-modal .ao-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mu)}
+.add-ord-modal .ao-qty,.add-ord-modal .ao-start{text-align:right;font-variant-numeric:tabular-nums}
+.add-ord-modal .ao-tag{font-size:11px;font-weight:700;color:#166534;background:#dcfce7;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.add-ord-modal .ao-empty{padding:10px;color:var(--mu);font-size:13px}
 .add-ord-modal .dcl-row label{flex:1 1 200px}
 .add-ord-modal input{font-size:15px;padding:8px;border:2px solid var(--bd);border-radius:8px;width:100%;font-family:inherit}
 /* Defect-trend sparkline: one bar per bucket, height = reject qty,

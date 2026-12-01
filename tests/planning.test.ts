@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareOrdersByStart, generateDieChanges } from '../src/core/planning';
+import { compareOrdersByStart, generateDieChanges, mergeManualOrders } from '../src/core/planning';
 import { order } from './helpers';
 
 describe('compareOrdersByStart', () => {
@@ -58,5 +58,23 @@ describe('auto die-change generation (§5.3)', () => {
       }),
     ];
     expect(generateDieChanges(orders).filter((o) => o.isDieChange)).toHaveLength(0);
+  });
+});
+
+describe('mergeManualOrders', () => {
+  const erp = [order({ jobNumber: 'SFM1', machineCode: '550T', source: 'ERP' }), order({ jobNumber: 'SFM2', machineCode: '850T', source: 'ERP' })];
+  const manual = (jobNumber: string, createdAt: string) =>
+    order({ jobNumber, machineCode: '', source: 'Manual', manuallyAdded: true, createdAt });
+
+  it('adds a manual order Planning.csv does not hold', () => {
+    const out = mergeManualOrders(erp, [manual('NEW1', '2026-12-02T08:00:00Z')]);
+    expect(out.map((o) => o.jobNumber)).toEqual(['SFM1', 'SFM2', 'NEW1']);
+  });
+
+  it("opens an ERP order a manual row names to every press, from the newest row, keeping the ERP row's facts", () => {
+    const out = mergeManualOrders(erp, [manual('sfm1 ', '2026-12-01T08:00:00Z'), manual('SFM1', '2026-12-02T08:00:00Z')]);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ jobNumber: 'SFM1', machineCode: '550T', source: 'ERP', anyPressAt: '2026-12-02T08:00:00Z' });
+    expect(out[1].anyPressAt).toBeUndefined();
   });
 });

@@ -351,6 +351,13 @@ export interface PlanningOrder {
   released: boolean;
   isDieChange: boolean;
   manuallyAdded: boolean;
+  /**
+   * A Planning.csv order a supervisor has opened to every press — the floor
+   * moved it to another press before the plan caught up. When (ISO), from
+   * the PMD_ManualOrders row naming its job; it stays selectable everywhere
+   * for 48 hours from then, keeping Epicor's own facts (part, quantity, rate).
+   */
+  anyPressAt?: string;
   source: 'ERP' | 'Auto-DC' | 'Manual';
   /** Planning.csv "no of shift": the shifts the press is crewed for while
    *  this order runs — "MAN" is Morning (Day) / Afternoon / Night. A shift

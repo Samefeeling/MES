@@ -360,8 +360,13 @@ export class MemoryDataLayer implements PmdDataLayer {
     orderQty: number;
   }): Promise<PlanningOrder> {
     const norm = o.jobNumber.trim().toUpperCase();
-    if (this.planning.some((p) => p.jobNumber.trim().toUpperCase() === norm))
-      throw new Error(`Job ${o.jobNumber} is already in the order list`);
+    // A job the plan holds already: opened to every press (see mergeManualOrders).
+    const erp = this.planning.find((p) => p.jobNumber.trim().toUpperCase() === norm);
+    if (erp) {
+      if (erp.manuallyAdded) throw new Error(`Job ${o.jobNumber} is already in the order list`);
+      erp.anyPressAt = new Date().toISOString();
+      return MemoryDataLayer.clone(erp);
+    }
     const created: PlanningOrder = {
       id: 900_000 + this.planning.length,
       jobNumber: o.jobNumber.trim(),

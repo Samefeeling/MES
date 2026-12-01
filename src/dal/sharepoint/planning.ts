@@ -4,6 +4,7 @@ import { LISTS } from './schema';
 import type { PlanningFilter, PlanningOrder } from '../../types';
 import { str, getId, num, isoDate, sharePointDateTimeIso } from './values';
 import { parsePlanningCsv } from './csv';
+import { mergeManualOrders } from '../../core/planning';
 import { SharePointMaintenance } from './maintenance';
 
 export class SharePointPlanning extends SharePointMaintenance {
@@ -24,14 +25,14 @@ export class SharePointPlanning extends SharePointMaintenance {
 
   async listPlanning(_filter: PlanningFilter): Promise<PlanningOrder[]> {
     // ERP orders + supervisor-added manual orders, ERP winning on a job
-    // number collision (once Epicor picks the job up, its row takes over).
+    // number collision (once Epicor picks the job up, its row takes over) —
+    // and then that order is open to every press for 48 h (anyPressAt).
     const [erp, manual] = await Promise.all([
       this.listErpPlanning(),
       this.listManualOrders(),
     ]);
-    if (manual.length === 0) return erp;
-    const known = new Set(erp.map((o) => o.jobNumber.trim().toUpperCase()));
-    return [...erp, ...manual.filter((m) => !known.has(m.jobNumber.trim().toUpperCase()))];
+    // A manual row naming an ERP job opens that order to every press.
+    return mergeManualOrders(erp, manual);
   }
 
   protected async listErpPlanning(): Promise<PlanningOrder[]> {

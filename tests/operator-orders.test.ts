@@ -110,3 +110,19 @@ describe('Manual order 48-hour dropdown life', () => {
     ).toBe(false);
   });
 });
+
+describe('An order moved to another press before the plan caught up', () => {
+  const now = new Date('2026-12-02T10:00:00');
+  const anchor = new Date(2026, 11, 2, 12);
+  const moved = order({ jobNumber: 'SFM1', machineCode: '550T', plannedStart: '2027-01-20T07:00:00', source: 'ERP' });
+
+  it('shows on its own press only, until a supervisor opens it', () => {
+    expect(operatorPlanningOrderVisible(moved, '850T', anchor, false, now)).toBe(false);
+  });
+
+  it('shows on every press for 48 hours once opened, whatever its start date', () => {
+    const opened = { ...moved, anyPressAt: '2026-12-01T12:00:00' };
+    expect(operatorPlanningOrderVisible(opened, '850T', anchor, false, now)).toBe(true);
+    expect(operatorPlanningOrderVisible(opened, '850T', anchor, false, new Date('2026-12-03T12:00:01'))).toBe(false);
+  });
+});

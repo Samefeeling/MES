@@ -24,6 +24,28 @@ export function compareOrdersByStart(a: PlanningOrder, b: PlanningOrder): number
 }
 
 /**
+ * Planning.csv's orders and the supervisor's PMD_ManualOrders rows, as one
+ * list. A manual row for a job Planning.csv does not hold is an order of its
+ * own, on no press. A manual row for a job it does hold opens that order to
+ * every press (`anyPressAt`, the newest such row's time): the ERP row keeps
+ * its facts, and nothing is listed twice.
+ */
+export function mergeManualOrders(erp: readonly PlanningOrder[], manual: readonly PlanningOrder[]): PlanningOrder[] {
+  if (manual.length === 0) return [...erp];
+  const key = (o: PlanningOrder): string => o.jobNumber.trim().toUpperCase();
+  const opened = new Map<string, string>();
+  const known = new Set(erp.map(key));
+  for (const m of manual) {
+    if (!known.has(key(m)) || !m.createdAt) continue;
+    if ((opened.get(key(m)) ?? '') < m.createdAt) opened.set(key(m), m.createdAt);
+  }
+  return [
+    ...erp.map((o) => (opened.has(key(o)) ? { ...o, anyPressAt: opened.get(key(o)) } : o)),
+    ...manual.filter((m) => !known.has(key(m))),
+  ];
+}
+
+/**
  * Insert Auto-DC pseudo-orders between consecutive same-machine orders whose
  * PartNumber differs (§5.3). Input order is preserved by PlannedStart.
  */

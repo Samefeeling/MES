@@ -280,7 +280,7 @@ export function buildMeta(): string {
   // can pick it. Hidden for everyone else.
   const addOrderBtn =
     isSupervisor() && dalRef.createManualOrder
-      ? `<button type="button" class="m-add-order" data-add-order title="Add an order that's missing from the Epicor planning extract (supervisor only)">＋</button>`
+      ? `<button type="button" class="m-add-order" data-add-order title="Add an order to this press: one Planning.csv has on another press, or one it does not carry (supervisor only)">＋</button>`
       : '';
   return `<div class="op-meta">
     <label class="m-mc">Machine <select data-meta="machine">${machineOpts}</select></label>
