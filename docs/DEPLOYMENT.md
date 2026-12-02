@@ -510,10 +510,13 @@ without it the order is added without its rate and the console says so). Two use
   press. The dialog also reads Planning1.csv, the Assembly board's export of
   every open order, and lists its PMD rows (Line = PMD or a press) that
   Planning.csv lacks, tagged **Planning1 only**. Picking one writes a row
-  with Planning1.csv's job, part, description and ProdQty: an order of its
-  own, on every press, for 48 h or until Planning.csv's row takes over. It
-  has no rate (Planning1.csv's hours are labour hours, not the press's
-  JobOper_ProdStandard) until Planning.csv carries it.
+  with Planning1.csv's job, part, description, ProdQty and rate: an order of
+  its own, on every press, for 48 h or until Planning.csv's row takes over.
+  Planning1.csv's JobOper_ProdStandard is **hours per piece** (0.01538462 =
+  65/h; × RemainingQty = Calculated_RemaingLaborHrs), the app's own unit,
+  taken as it stands — unlike Planning.csv's column of the same name, which
+  is pieces per hour. Kept on the row as ProdStandard, it gives the order
+  its Shift Target, the CycleTime stamped at sign-off and its Efficiency.
 
 Nothing is typed by hand any more: the dialog only offers orders from an
 Epicor export, so no sheet names a job Epicor does not have (the free-typed
