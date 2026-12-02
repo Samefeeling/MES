@@ -78,3 +78,17 @@ describe('mergeManualOrders', () => {
     expect(out[1].anyPressAt).toBeUndefined();
   });
 });
+
+import { sameOrderNumber } from '../src/core/planning';
+
+describe('sameOrderNumber', () => {
+  it('the bare number names the prefixed order; different prefixes do not', () => {
+    expect(sameOrderNumber('508308', 'SFM508308')).toBe(true);
+    expect(sameOrderNumber(' sfm508308', 'SFM508308 ')).toBe(true);
+    expect(sameOrderNumber('SFM508308', '508308')).toBe(true);
+    expect(sameOrderNumber('SFM508308', 'SFQ508308')).toBe(false);
+    expect(sameOrderNumber('08308', 'SFM508308')).toBe(false);
+    expect(sameOrderNumber('508308', '1508308')).toBe(false);
+    expect(sameOrderNumber('', 'SFM508308')).toBe(false);
+  });
+});

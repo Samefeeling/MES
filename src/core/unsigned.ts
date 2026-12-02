@@ -12,6 +12,7 @@
  */
 
 import type { ProductionRecord } from '../types';
+import { sameOrderNumber } from './planning';
 
 export interface UnsignedTuple {
   machineCode: string;
@@ -48,6 +49,10 @@ export const UNSIGNED_STALE_HOURS = 8;
  *
  * `shiftEnd` and `now` are what that second test needs; without them it is
  * not applied.
+ *
+ * - and it is not the same order as one signed on that press in that shift
+ *   under its full number: "508308" typed for a signed "SFM508308" is the
+ *   same work signed, not work waiting (`sameOrderNumber`).
  */
 export interface UnsignedOptions {
   shiftEnd?: (shiftId: string) => Date | null;
@@ -60,12 +65,24 @@ export function unsignedTuples(
   opts: UnsignedOptions = {},
 ): UnsignedTuple[] {
   const signed = new Set<string>();
-  for (const r of records) if (r.locked) signed.add(tupleKey(r.machineCode, r.shiftId, r.jobNumber));
+  // Signed orders by press and shift, to recognise the same order typed
+  // without its prefix ("508308" beside a signed "SFM508308").
+  const signedJobs = new Map<string, string[]>();
+  for (const r of records) {
+    if (!r.locked) continue;
+    signed.add(tupleKey(r.machineCode, r.shiftId, r.jobNumber));
+    const ps = `${r.machineCode.trim().toUpperCase()}|${r.shiftId}`;
+    const jobs = signedJobs.get(ps) ?? [];
+    jobs.push(r.jobNumber);
+    signedJobs.set(ps, jobs);
+  }
+  const signedAsAnother = (r: ProductionRecord): boolean =>
+    (signedJobs.get(`${r.machineCode.trim().toUpperCase()}|${r.shiftId}`) ?? []).some((j) => sameOrderNumber(j, r.jobNumber));
   const found = new Map<string, UnsignedTuple & { named: boolean; status: boolean }>();
   for (const r of records) {
     if (r.locked || !r.jobNumber.trim() || !recordsWork(r) || !keep(r.shiftId)) continue;
     const key = tupleKey(r.machineCode, r.shiftId, r.jobNumber);
-    if (signed.has(key)) continue;
+    if (signed.has(key) || signedAsAnother(r)) continue;
     const held =
       found.get(key) ??
       { machineCode: r.machineCode.trim(), shiftId: r.shiftId, jobNumber: r.jobNumber.trim(), named: false, status: false };

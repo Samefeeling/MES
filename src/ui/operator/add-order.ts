@@ -4,7 +4,7 @@ import { dalRef, S, saveView } from './state';
 import { escapeHtml, openModal, closeModal } from '../modal';
 import { toast } from '../toast';
 import { reload } from './data';
-import { compareOrdersByStart } from '../../core/planning';
+import { compareOrdersByStart, sameOrderNumber } from '../../core/planning';
 import { normaliseMachineCode, planningOrderMatchesMachine } from '../../core/schedule';
 import { openedToAnyPress } from './sheet';
 import type { PlanningOrder } from '../../types';
@@ -148,6 +148,22 @@ export function openAddOrderModal(): void {
         // In Planning.csv after all: the order itself, with Epicor's facts.
         choose(known.jobNumber);
         return;
+      }
+      // The number without its prefix ("508308" for "SFM508308"): that order,
+      // not a second one beside it — a second order is a second sheet, signed
+      // apart, and left unsigned when the work is signed under the real one.
+      if (!known) {
+        const erp = S!.planning.filter((o) => o.source === 'ERP' && !o.isDieChange && sameOrderNumber(o.jobNumber, job));
+        const jobs = [...new Set(erp.map((o) => o.jobNumber))];
+        if (jobs.length === 1) {
+          toast(`${job} is ${jobs[0]} in Planning.csv — using that order`, 'ok');
+          choose(jobs[0]);
+          return;
+        }
+        if (jobs.length > 1) {
+          toast(`${job} matches ${jobs.join(', ')} — type the full job number`, 'warn');
+          return;
+        }
       }
       if (known) {
         toast(`${job} is already in the order list — pick it from the Job# dropdown`, 'warn');
