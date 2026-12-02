@@ -390,6 +390,33 @@ export class MemoryDataLayer implements PmdDataLayer {
     return MemoryDataLayer.clone(created);
   }
 
+  /** Demo Planning1.csv: the plan's ERP orders, plus two orders Epicor has not scheduled on a press yet. */
+  async listPlanning1PmdOrders(): Promise<PlanningOrder[]> {
+    const erp = this.planning.filter((p) => p.source === 'ERP' && !p.manuallyAdded && !p.isDieChange);
+    const base = erp[0];
+    const early = (job: string, days: number, part: string, desc: string, qty: number): PlanningOrder => ({
+      ...(base ?? ({} as PlanningOrder)),
+      id: 0,
+      jobNumber: job,
+      machineCode: '',
+      originalMachine: '',
+      partNumber: part,
+      partDescription: desc,
+      plannedStart: new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10),
+      plannedEnd: new Date(Date.now() + (days + 2) * 86_400_000).toISOString().slice(0, 10),
+      orderQty: qty,
+      jobRequired: qty,
+      qtyPerHr: 0,
+      duration: 0,
+      released: true,
+      isDieChange: false,
+      manuallyAdded: false,
+      source: 'ERP',
+    });
+    const extra = [early('SFM509124', 22, '400.410.70', 'Encore seat shell', 600), early('SFM509131', 23, '7911FR', 'Encore back', 450)];
+    return MemoryDataLayer.clone([...erp.map((o) => ({ ...o, machineCode: '', originalMachine: '' })), ...extra]);
+  }
+
   async listPlanning(filter: PlanningFilter): Promise<PlanningOrder[]> {
     let rows = this.planning;
     if (filter.machineCode) rows = rows.filter((p) => p.machineCode === filter.machineCode);

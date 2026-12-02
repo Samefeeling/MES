@@ -503,8 +503,22 @@ OrderQty. Two uses, from the ＋ beside the Job# box (supervisor mode):
   is then selectable on every press for 48 h from the row's Created, with
   Epicor's own part, quantity and rate (`mergeManualOrders`). The plan of
   record is unchanged: the order is still planned on its first press.
-- **A job Planning.csv does not carry.** Typed in, it is an order of its own,
-  on every press, for 48 h or until Epicor's row takes over.
+- **A PMD order Planning.csv does not carry yet.** The floor runs an order
+  ahead of its date (a 24/12 order made on 2/12), before Epicor puts it on a
+  press. The dialog also reads Planning1.csv, the Assembly board's export of
+  every open order, and lists its PMD rows (Line = PMD or a press) that
+  Planning.csv lacks, tagged **Planning1 only**. Picking one writes a row
+  with Planning1.csv's job, part, description and ProdQty: an order of its
+  own, on every press, for 48 h or until Planning.csv's row takes over. It
+  has no rate (Planning1.csv's hours are labour hours, not the press's
+  JobOper_ProdStandard) until Planning.csv carries it.
+
+Nothing is typed by hand any more: the dialog only offers orders from an
+Epicor export, so no sheet names a job Epicor does not have (the free-typed
+"Not in Planning.csv" form let "508308" stand beside SFM508308). Planning1.csv
+is found by the board's own setting, `VITE_ASSEMBLY_PLANNING_CSV_PATH`, else
+`/Shared Documents/Planning1.csv` on the site; it is read when the dialog
+opens and kept 5 minutes.
 
 ## PMD_ShiftPlan (the plan of record of each press-shift)
 

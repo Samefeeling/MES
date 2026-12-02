@@ -134,6 +134,12 @@ export interface PmdDataLayer {
    *  same job number wins once Epicor catches up. The Operator dropdown
    *  ages the manual row out after 48 hours; the stored row is retained.
    *  Optional. */
+  /** The PMD orders in Planning1.csv (the Assembly board's export of every
+   *  open order): what the supervisor's Add order list offers beyond
+   *  Planning.csv — an order the floor runs before Epicor schedules it on a
+   *  press. Optional. */
+  listPlanning1PmdOrders?(): Promise<PlanningOrder[]>;
+
   createManualOrder?(o: {
     jobNumber: string;
     partNumber: string;

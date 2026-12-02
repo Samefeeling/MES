@@ -108,6 +108,8 @@ export function createDataLayer(env: Record<string, string | undefined> = {}): P
       return new SharePointDataLayer({
         siteUrl: env.VITE_SITE_URL ?? '',
         planningCsvPath: env.VITE_PLANNING_CSV_PATH,
+        // The Assembly board's Planning1.csv, by the board's own setting.
+        planning1CsvPath: env.VITE_ASSEMBLY_PLANNING_CSV_PATH || '/Shared Documents/Planning1.csv',
         // Mango work-order report mirror (Die Management tab). Accepts the
         // env var under any of its field names, else auto-resolves
         // MangoWorkOrders.csv beside the Planning CSV. See

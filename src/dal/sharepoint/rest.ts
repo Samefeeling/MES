@@ -30,6 +30,9 @@ export class SharePointRest {
 
   protected readonly planningCsvPath?: string;
 
+  /** Planning1.csv, the Assembly board's export of every open order (PMD rows included). */
+  protected readonly planning1CsvPath?: string;
+
   protected readonly mangoCsvPath?: string;
 
   protected readonly machinePmCsvPath?: string;
@@ -51,6 +54,7 @@ export class SharePointRest {
     const o = typeof opts === 'string' ? { siteUrl: opts } : opts;
     this.siteUrl = o.siteUrl.replace(/\/$/, '');
     this.planningCsvPath = o.planningCsvPath;
+    this.planning1CsvPath = o.planning1CsvPath;
     this.mangoCsvPath = o.mangoCsvPath;
     this.machinePmCsvPath = o.machinePmCsvPath;
     this.canWriteHook = o.canWrite ?? ((): boolean => true);

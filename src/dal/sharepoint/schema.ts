@@ -409,6 +409,13 @@ export interface SharePointOptions {
    */
   planningCsvPath?: string;
   /**
+   * Path to Planning1.csv — the Assembly board's Epicor export, every open
+   * order with its Line (PMD or ASSY). Its PMD rows feed the supervisor's
+   * Add order list. Site-relative ("/Shared Documents/Planning1.csv") or
+   * server-relative ("/sites/…/Planning1.csv"), as the board takes it.
+   */
+  planning1CsvPath?: string;
+  /**
    * Server-relative path to the Mango plant-equipment work-order report
    * (CSV). When set, the Die Management tab's work-order list mirrors
    * this file INSTEAD of the PMD_DieMaintenance list — Mango is the

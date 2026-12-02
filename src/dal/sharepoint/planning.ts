@@ -3,7 +3,7 @@
 import { LISTS } from './schema';
 import type { PlanningFilter, PlanningOrder } from '../../types';
 import { str, getId, num, isoDate, sharePointDateTimeIso } from './values';
-import { parsePlanningCsv } from './csv';
+import { parsePlanning1PmdCsv, parsePlanningCsv } from './csv';
 import { mergeManualOrders } from '../../core/planning';
 import { SharePointMaintenance } from './maintenance';
 
@@ -74,6 +74,39 @@ export class SharePointPlanning extends SharePointMaintenance {
         source: 'ERP',
       };
     });
+  }
+
+  /** Planning1.csv's PMD orders, read at most every 5 minutes. */
+  protected planning1Read: { at: number; value: Promise<PlanningOrder[]> } | null = null;
+
+  async listPlanning1PmdOrders(): Promise<PlanningOrder[]> {
+    if (!this.planning1CsvPath) return [];
+    const fresh = this.planning1Read && Date.now() - this.planning1Read.at < SharePointPlanning.PART_NUM_CACHE_TTL_MS;
+    if (!fresh) {
+      const value = this.fetchSiteFile(this.planning1FilePath(), 'Planning1 CSV').then(parsePlanning1PmdCsv);
+      this.planning1Read = { at: Date.now(), value };
+      value.catch(() => {
+        if (this.planning1Read?.value === value) this.planning1Read = null;
+      });
+    }
+    return this.planning1Read!.value;
+  }
+
+  /**
+   * Planning1.csv's path as a server-relative one. The board gives it
+   * site-relative ("/Shared Documents/Planning1.csv"); a path that already
+   * names a site, or a full URL, stands as it is.
+   */
+  protected planning1FilePath(): string {
+    const p = (this.planning1CsvPath ?? '').trim();
+    if (/^https?:\/\//i.test(p) || /^\/?(sites|teams)\//i.test(p)) return p;
+    let root = '';
+    try {
+      root = new URL(this.siteUrl).pathname.replace(/\/$/, '');
+    } catch {
+      /* no site URL: the path as given */
+    }
+    return `${root}/${p.replace(/^\//, '')}`;
   }
 
   protected async loadPlanningCsv(rawPath: string): Promise<PlanningOrder[]> {

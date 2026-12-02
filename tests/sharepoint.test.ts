@@ -8,6 +8,7 @@ import {
   isStaleLiveHeader,
   odataString,
   parsePlanningCsv,
+  parsePlanning1PmdCsv,
   sanitizeBodyStrings,
   sharePointDateTimeIso,
   SharePointDataLayer,
@@ -3643,5 +3644,39 @@ describe('SharePoint reads the KPI and Maint pages share', () => {
     // Settled reads are not kept: a later read asks again.
     await dal.listOperators();
     expect(urls.filter((u) => u.startsWith("GET") && u.includes("getbytitle('PMD_Operator')/items"))).toHaveLength(3);
+  });
+});
+
+describe('parsePlanning1PmdCsv', () => {
+  it('keeps the PMD rows (PMD or a press in the Line column), with ProdQty and start', () => {
+    const csv =
+      '\uFEFFJobHead_JobNum,JobHead_PartNum,JobHead_PartDescription,PersonID,JobHead_ProdQty,Calculated_RemainingQty,JobHead_StartDate,JobHead_StartHour,JobHead_ReqDueDate,Calculated_RemaingLaborHrs\n' +
+      'SFM509124,400.410.70,"Encore, seat",PMD,600,450,2026-12-24T00:00:00,6.5,2026-12-26T00:00:00,12\n' +
+      '018140-1-1,CSSL0143,Cosmic Stool,ASSY,30,30,2026-12-03T00:00:00,,2026-12-05T00:00:00,4\n' +
+      'SFM509131,7911FR,Encore back,850T,450,,2026-12-23T00:00:00,,,\n' +
+      'SFM509124,400.410.70,dup,PMD,1,1,,,,\n';
+    const out = parsePlanning1PmdCsv(csv);
+    expect(out.map((o) => o.jobNumber)).toEqual(['SFM509124', 'SFM509131']);
+    expect(out[0]).toMatchObject({
+      partNumber: '400.410.70',
+      partDescription: 'Encore, seat',
+      machineCode: '',
+      orderQty: 600,
+      jobRequired: 450,
+      qtyPerHr: 0,
+      source: 'ERP',
+      plannedStart: '2026-12-24T06:30:00',
+      plannedEnd: '2026-12-26T00:00:00',
+    });
+    expect(out[1]).toMatchObject({ machineCode: '850T', orderQty: 450 });
+  });
+
+  it('finds the line column by its values when the header is not one it knows', () => {
+    const csv = 'JobNum,PartNum,Dept Code,ProdQty\nSFM1,P1,PMD,5\nJ2,P2,ASSY,3\nSFM3,P3,HS,7\n';
+    expect(parsePlanning1PmdCsv(csv).map((o) => o.jobNumber)).toEqual(['SFM1', 'SFM3']);
+  });
+
+  it('says so when there is no line column at all', () => {
+    expect(() => parsePlanning1PmdCsv('JobNum,PartNum\nSFM1,P1\n')).toThrow(/Line/);
   });
 });

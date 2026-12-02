@@ -326,3 +326,106 @@ function localDateTimeIso(d: Date): string {
     d.getMinutes(),
   )}:${p(d.getSeconds())}`;
 }
+
+// ---------------------------------------------------------------------
+// Planning1.csv — the Assembly board's Epicor export, every open order of
+// the plant, PMD and assembly alike, one per row with a Line column (PMD,
+// or a press name, for moulding). Planning.csv carries only the press plan
+// Epicor has scheduled; an order the floor runs early (a 24/12 order made
+// on 2/12) is in Planning1.csv and not yet in Planning.csv. The supervisor's
+// Add order list reads its PMD rows so every PMD order can be picked.
+
+/** Header as the board's reader matches it: case, separators and the Epicor table prefix dropped. */
+const headerKey = (h: string): string =>
+  h
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .replace(/^(JobHead|JobOper|JobAsmbl|JobProd|Calculated|Part)[_.]/i, '')
+    .replace(/[\s_.-]+/g, '')
+    .toLowerCase();
+
+/** The line column's names, as the Assembly board accepts them. */
+const LINE_HEADERS = ['line', 'personid', 'department', 'dept', 'resourcegrpid', 'resourcegroup', 'prodteamid', 'workcenter', 'area', 'plant'];
+
+/** A Line value that says moulding: "PMD", or a press. */
+export function isPmdLine(value: string): boolean {
+  const v = value.trim().toUpperCase().replace(/\s+/g, '');
+  return v === 'PMD' || /^\d{2,4}T$/.test(v) || /^BATT\d*$/.test(v) || v === 'HS' || v.includes('HSTAMP') || v.includes('HOTSTAMP');
+}
+
+/**
+ * The PMD orders in Planning1.csv as PlanningOrder rows (source 'ERP',
+ * machineCode the press when the Line names one, else ''). Order Qty is
+ * ProdQty (else RemainingQty). No rate: Planning1.csv's hours are labour
+ * hours, not the press's JobOper_ProdStandard, so qtyPerHr stays 0 — the
+ * order takes Planning.csv's rate once it is there.
+ */
+export function parsePlanning1PmdCsv(text: string): PlanningOrder[] {
+  const rows = parseCsv(text);
+  if (rows.length < 2) return [];
+  const header = rows[0].map(headerKey);
+  const at = (...names: string[]): number => {
+    for (const n of names) {
+      const i = header.indexOf(n);
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const iJob = at('jobnum', 'job');
+  if (iJob < 0) throw new Error(`Planning1.csv: no JobNum column (header: ${rows[0].join(' | ')})`);
+  const iPart = at('partnum', 'part');
+  const iDesc = at('partdescription', 'description', 'partdesc');
+  const iProd = at('prodqty', 'qty', 'orderqty');
+  const iRem = at('remainingqty', 'qtyremaining');
+  const iStart = at('startdate', 'schedstartdate');
+  const iHour = at('starthour', 'schedstarthour');
+  const iDue = at('reqduedate', 'duedate');
+  let iLine = at(...LINE_HEADERS);
+  if (iLine < 0) {
+    // No header the board knows: the column whose values are (almost) all lines.
+    const body = rows.slice(1, 201);
+    for (let c = 0; c < rows[0].length && iLine < 0; c++) {
+      const vals = body.map((r) => (r[c] ?? '').trim()).filter(Boolean);
+      const lineLike = vals.filter((v) => isPmdLine(v) || /^(ASSY|UPL|TABLE|STOOL|CS|UPH)/i.test(v)).length;
+      if (vals.length && lineLike / vals.length >= 0.8) iLine = c;
+    }
+  }
+  if (iLine < 0) throw new Error(`Planning1.csv: no Line (PMD / ASSY) column (header: ${rows[0].join(' | ')})`);
+  const out: PlanningOrder[] = [];
+  const seen = new Set<string>();
+  for (const row of rows.slice(1)) {
+    const job = (row[iJob] ?? '').trim();
+    const line = (row[iLine] ?? '').trim();
+    if (!job || !isPmdLine(line)) continue;
+    const key = job.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const num = (i: number): number => (i >= 0 ? parseFloat((row[i] ?? '').replace(/[, ]/g, '')) || 0 : 0);
+    let start = iStart >= 0 ? csvDateToIso(row[iStart] ?? '') : '';
+    if (start && iHour >= 0) {
+      const h = parseFloat((row[iHour] ?? '').trim());
+      if (Number.isFinite(h) && h > 0 && h < 24) start = applyDecimalHoursToIso(start, h);
+    }
+    const press = line.toUpperCase() === 'PMD' ? '' : line;
+    const remaining = num(iRem);
+    out.push({
+      id: 0,
+      jobNumber: job,
+      machineCode: press,
+      originalMachine: press,
+      partNumber: iPart >= 0 ? (row[iPart] ?? '').trim() : '',
+      partDescription: iDesc >= 0 ? (row[iDesc] ?? '').trim() : '',
+      plannedStart: start,
+      plannedEnd: iDue >= 0 ? csvDateToIso(row[iDue] ?? '') : '',
+      orderQty: num(iProd) || remaining,
+      jobRequired: remaining,
+      qtyPerHr: 0,
+      duration: 0,
+      released: true,
+      isDieChange: false,
+      manuallyAdded: false,
+      source: 'ERP',
+    });
+  }
+  return out;
+}

@@ -1351,6 +1351,8 @@ th.die-sort.a{color:#1d4ed8}
 .add-ord-modal .ao-qty,.add-ord-modal .ao-start{text-align:right;font-variant-numeric:tabular-nums}
 .add-ord-modal .ao-tag{font-size:11px;font-weight:700;color:#166534;background:#dcfce7;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .add-ord-modal .ao-empty{padding:10px;color:var(--mu);font-size:13px}
+.add-ord-modal .ao-warn{color:#b45309}
+.add-ord-modal .ao-tag-p1{color:#1e40af;background:#dbeafe}
 .add-ord-modal .dcl-row label{flex:1 1 200px}
 .add-ord-modal input{font-size:15px;padding:8px;border:2px solid var(--bd);border-radius:8px;width:100%;font-family:inherit}
 /* Defect-trend sparkline: one bar per bucket, height = reject qty,
