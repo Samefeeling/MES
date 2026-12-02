@@ -845,5 +845,26 @@ A `↻` after the build id means the page was given an old cached copy at
 start and replaced it. The console also logs
 `[pmd] a cache served build … ; the live build is … — loading it`.
 
-The first deploy of this check cannot fix a copy already cached without it.
-After one Ctrl+F5 on each device, later refreshes fix themselves.
+**A service worker's copy.** SharePoint registers its own service worker on
+the site. A service worker answers normal loads from Cache Storage, survives
+a restart, and is skipped by Ctrl+F5, which never updates what it keeps. An
+old `index.js` kept there comes back on every normal open, even after
+Ctrl+F5 showed the new build, and a copy older than the start-up check cannot
+correct itself. So each start (5 s after the page is up), and before each
+automatic reload, the bundle deletes its own files (`SiteAssets/pmd/**.js`,
+`.css`, `.json`) from every Cache Storage cache of the origin, never
+SharePoint's. Each deletion is logged:
+`[pmd] removed a stored copy of … from Cache Storage "…"`.
+
+After this deploy, one Ctrl+F5 per device loads a build that removes the old
+stored copy. From then on, normal opens get the live build. If no
+"removed a stored copy" line ever appears and an old build still comes back,
+the old copy is held somewhere else. Collect, on a normal open showing the
+old build:
+
+```js
+copy(JSON.stringify({ sw: navigator.serviceWorker?.controller?.scriptURL ?? null,
+  scripts: [...document.scripts].map(s => s.src).filter(s => /index\.js/.test(s)),
+  loads: performance.getEntriesByType('resource').filter(e => /assets\/index\./.test(e.name))
+    .map(e => ({ url: e.name, bytes: e.transferSize, viaServiceWorker: e.workerStart > 0 })) }, null, 1))
+```

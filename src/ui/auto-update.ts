@@ -229,10 +229,61 @@ async function refreshAssetCaches(): Promise<void> {
     return; // no module URL (classic script host) — nothing we can refresh
   }
   if (!js || !/^https?:/i.test(js)) return;
+  await purgeStoredCopies();
   await Promise.allSettled([
     fetch(js, { cache: 'reload' }),
     fetch(siblingCssUrl(js), { cache: 'reload' }),
   ]);
+}
+
+/**
+ * Whether a stored request URL is one of this app's own files (its JS, CSS,
+ * version.json, the Assembly board's files), given the folder this bundle
+ * was loaded from (`…/SiteAssets/pmd/assets/`). Pure so it can be unit-tested.
+ */
+export function isAppAssetUrl(url: string, assetDir: string): boolean {
+  const root = assetDir.replace(/assets\/?$/i, '').split(/[?#]/)[0].toLowerCase();
+  const u = url.split(/[?#]/)[0].toLowerCase();
+  return !!root && u.startsWith(root) && /\.(js|css|json)$/.test(u);
+}
+
+/**
+ * Delete this app's files from the origin's Cache Storage.
+ *
+ * Cache Storage is where a service worker keeps the responses it answers
+ * with — SharePoint registers its own on the site. A service worker sits in
+ * front of every normal load and survives a restart; Ctrl+F5 goes round it
+ * but never updates what it keeps. An old copy of index.js kept there would
+ * come back on every normal open, the start-up check included, since that
+ * old copy predates it. Deleting our own entries — never SharePoint's —
+ * leaves the service worker nothing old of ours to answer with. Logs what it
+ * found: that line is also the evidence of where the old copy came from.
+ */
+export async function purgeStoredCopies(): Promise<number> {
+  if (typeof caches === 'undefined') return 0;
+  let dir = '';
+  try {
+    dir = import.meta.url.replace(/[^/]*$/, '');
+  } catch {
+    return 0;
+  }
+  if (!/^https?:/i.test(dir)) return 0;
+  let removed = 0;
+  try {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        if (!isAppAssetUrl(req.url, dir)) continue;
+        if (await cache.delete(req)) {
+          removed++;
+          console.warn(`[pmd] removed a stored copy of ${req.url} from Cache Storage "${name}"`);
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[pmd] Cache Storage could not be read:', e);
+  }
+  return removed;
 }
 
 /** Apply a detected update, but only at a moment that won't interrupt data
@@ -368,4 +419,7 @@ export function startAutoUpdate(): void {
   window.addEventListener('focusout', () => maybeReload());
   void check();
   startHourlyRefresh();
+  // Once per start, after the page is up: no old copy of ours left where a
+  // service worker could answer the next normal open with it.
+  setTimeout(() => void purgeStoredCopies(), 5000);
 }

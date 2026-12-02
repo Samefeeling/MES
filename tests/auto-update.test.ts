@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshAssetUrl, siblingCssUrl, shouldAutoReload, startDecision } from '../src/ui/auto-update';
+import { freshAssetUrl, isAppAssetUrl, siblingCssUrl, shouldAutoReload, startDecision } from '../src/ui/auto-update';
 
 describe('siblingCssUrl', () => {
   it('maps the index.js URL to its index.css sibling', () => {
@@ -58,5 +58,17 @@ describe('start-up check: an old cached bundle swaps in the live build', () => {
       'https://x/SiteAssets/pmd/assets/index.js?v=b2&r=n1',
     );
     expect(freshAssetUrl('https://x/assets/index.css', 'b2', 'n1')).toBe('https://x/assets/index.css?v=b2&r=n1');
+  });
+});
+
+describe('stored copies of the app', () => {
+  const dir = 'https://t.sharepoint.com/sites/Ops/SiteAssets/pmd/assets/';
+  it('names our own files only', () => {
+    expect(isAppAssetUrl('https://t.sharepoint.com/sites/Ops/SiteAssets/pmd/assets/index.js?v=1', dir)).toBe(true);
+    expect(isAppAssetUrl('https://t.sharepoint.com/sites/Ops/SiteAssets/pmd/assembly/assets/assembly.css', dir)).toBe(true);
+    expect(isAppAssetUrl('https://t.sharepoint.com/sites/Ops/SiteAssets/pmd/assets/version.json?cb=5', dir)).toBe(true);
+    expect(isAppAssetUrl('https://t.sharepoint.com/sites/Ops/SiteAssets/pmd/resero-logo.svg', dir)).toBe(false);
+    expect(isAppAssetUrl('https://t.sharepoint.com/_layouts/15/sp.js', dir)).toBe(false);
+    expect(isAppAssetUrl('https://res.public.onecdn.static.microsoft/files/x/spappbarwebpack.js', dir)).toBe(false);
   });
 });
