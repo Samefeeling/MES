@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { siblingCssUrl, shouldAutoReload } from '../src/ui/auto-update';
+import { freshAssetUrl, siblingCssUrl, shouldAutoReload, startDecision } from '../src/ui/auto-update';
 
 describe('siblingCssUrl', () => {
   it('maps the index.js URL to its index.css sibling', () => {
@@ -37,5 +37,26 @@ describe('shouldAutoReload (once-per-build loop breaker)', () => {
   it('never reloads when there is no pending build', () => {
     expect(shouldAutoReload(null, '')).toBe(false);
     expect(shouldAutoReload(null, 'build-B')).toBe(false);
+  });
+});
+
+describe('start-up check: an old cached bundle swaps in the live build', () => {
+  it('starts when current, when nothing is known, or in dev', () => {
+    expect(startDecision('b2', 'b2', undefined)).toBe('start');
+    expect(startDecision('b1', null, undefined)).toBe('start');
+    expect(startDecision('dev', 'b2', undefined)).toBe('start');
+  });
+  it('replaces a stale bundle once, never in a loop', () => {
+    expect(startDecision('b1', 'b2', undefined)).toBe('heal');
+    // The copy loaded for b2 starts even if a cache still gave it b1.
+    expect(startDecision('b1', 'b2', { to: 'b2', from: 'b1' })).toBe('start');
+    // A newer deploy since the last swap is a new attempt.
+    expect(startDecision('b2', 'b3', { to: 'b2', from: 'b1' })).toBe('heal');
+  });
+  it('loads from a URL no cache can hold', () => {
+    expect(freshAssetUrl('https://x/SiteAssets/pmd/assets/index.js?v=123', 'b2', 'n1')).toBe(
+      'https://x/SiteAssets/pmd/assets/index.js?v=b2&r=n1',
+    );
+    expect(freshAssetUrl('https://x/assets/index.css', 'b2', 'n1')).toBe('https://x/assets/index.css?v=b2&r=n1');
   });
 });

@@ -821,3 +821,29 @@ after a new deployment. Deploy the complete output of npm run build, including
 the MES assets and assembly/assets. The host index.js must be updated too; an
 old host still requests the unversioned URLs. A page already open keeps its
 iframe and pending edits until the page is reloaded.
+
+### Old features after an automatic refresh
+
+The bundle has a fixed URL (`assets/index.js`). A cache between the page and
+SharePoint (the browser's memory or disk cache, a service worker, a proxy)
+can hand a normal reload an old copy of it. The hourly refresh and the
+update-on-deploy reload are both normal reloads, so they could bring back
+an old build. Ctrl+F5 skips those caches, which is why it brought the new
+features back.
+
+The bundle now checks itself at start-up, before anything is drawn:
+
+1. It reads `assets/version.json` with `cache: 'no-store'` (4 s limit).
+2. If the live build differs from the build it carries, it loads the live
+   build from `index.js?v=<build>&r=<now>` (and `index.css` the same way)
+   and does not start itself.
+3. The fresh copy finds itself current and starts.
+
+One attempt per page load: a copy loaded this way always starts. To confirm
+on a device, sign in as supervisor and hover the build badge (bottom right).
+A `↻` after the build id means the page was given an old cached copy at
+start and replaced it. The console also logs
+`[pmd] a cache served build … ; the live build is … — loading it`.
+
+The first deploy of this check cannot fix a copy already cached without it.
+After one Ctrl+F5 on each device, later refreshes fix themselves.

@@ -19,11 +19,21 @@ import {
   tryEnterSupervisor,
 } from './ui/supervisor-auth';
 import { toast } from './ui/toast';
-import { currentBuildId, startAutoUpdate } from './ui/auto-update';
+import { currentBuildId, replacedStaleBuild, replaceIfStale, startAutoUpdate } from './ui/auto-update';
 import { isTupleConfirmed } from './core/confirm';
 import { isIpadDevice } from './core/device';
 import { syncNewPartDies } from './ui/die-sync';
 import { startShiftPlanKeeper } from './ui/shift-plan-keeper';
+
+// Start-up waits for one check: is this the live build, or an old copy a
+// cache handed the page? An old copy loads the live build and does not start
+// (replaceIfStale, ui/auto-update.ts). Everything below is the app's start,
+// kept at its old indentation inside start().
+void replaceIfStale().then((replaced) => {
+  if (!replaced) start();
+});
+
+function start(): void {
 
 const assemblyDal = createAssemblyDataLayer(import.meta.env as Record<string, string>);
 
@@ -127,32 +137,35 @@ function updateMirrorBadge(): void {
   }
   el.style.display = isSupervisor() ? '' : 'none';
   if (!isSupervisor()) return;
-  const build = currentBuildId().slice(-5);
+  const stale = replacedStaleBuild();
+  // ↻: this page started on an old cached copy and swapped in the live build.
+  const build = currentBuildId().slice(-5) + (stale ? ' ↻' : '');
+  const note = stale ? ` · a cache served old build ${stale} at start; replaced with this one` : '';
   const h = dal.mirrorHealth ? dal.mirrorHealth() : null;
   const hhmm = (ms: number): string =>
     new Date(ms).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false });
   if (!h) {
     el.textContent = `${build}`;
     el.className = 'mb-idle';
-    el.title = `Build ${currentBuildId()}`;
+    el.title = `Build ${currentBuildId()}${note}`;
     return;
   }
   if (!h.writable) {
     el.textContent = `${build} 👁`;
     el.className = 'mb-idle';
-    el.title = `Build ${currentBuildId()} · view-only device (no supervisor signed in) — never mirrors`;
+    el.title = `Build ${currentBuildId()}${note} · view-only device (no supervisor signed in) — never mirrors`;
   } else if (h.failAt != null && (h.okAt == null || h.failAt > h.okAt)) {
     el.textContent = `${build} ⚠ ${hhmm(h.failAt)}`;
     el.className = 'mb-bad';
-    el.title = `Build ${currentBuildId()} · live-mirror push FAILED at ${hhmm(h.failAt)}: ${h.error}`;
+    el.title = `Build ${currentBuildId()}${note} · live-mirror push FAILED at ${hhmm(h.failAt)}: ${h.error}`;
   } else if (h.okAt != null) {
     el.textContent = `${build} ⇅ ${hhmm(h.okAt)}`;
     el.className = 'mb-ok';
-    el.title = `Build ${currentBuildId()} · live mirror last pushed ${hhmm(h.okAt)}`;
+    el.title = `Build ${currentBuildId()}${note} · live mirror last pushed ${hhmm(h.okAt)}`;
   } else {
     el.textContent = `${build} ⇅ —`;
     el.className = 'mb-idle';
-    el.title = `Build ${currentBuildId()} · no mirror push yet this session`;
+    el.title = `Build ${currentBuildId()}${note} · no mirror push yet this session`;
   }
 }
 updateMirrorBadge();
@@ -423,3 +436,4 @@ startShiftPlanKeeper(dal, () => isIpadDevice() || isSupervisor());
 // Poll for new deploys and self-update the iPad clients without a manual
 // cache clear (which was wiping the SharePoint auth session).
 startAutoUpdate();
+} // start()

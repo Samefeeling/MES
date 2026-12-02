@@ -104,4 +104,4 @@ for (const [path, folder] of FILES) {
     '--overwrite',
   ]);
 }
-console.log('[deploy] done. Hard-refresh the page (Ctrl+F5) if the cache is sticky.');
+console.log('[deploy] done. Open pages pick the new build up within 3 minutes; a page started from an old cached copy swaps in the live build by itself.');

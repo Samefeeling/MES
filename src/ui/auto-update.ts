@@ -50,6 +50,120 @@ function versionUrl(cacheBust: number): string {
   return `${dir}version.json?cb=${cacheBust}`;
 }
 
+// ---- the start-up check -------------------------------------------------
+//
+// The bundle's URL is fixed (assets/index.js), so whatever sits between the
+// page and SharePoint — the browser's memory or disk cache, a service worker,
+// a proxy — can hand a reload an OLD copy of it. Ctrl+F5 skips those caches,
+// which is why it "brings the features back", and nothing the page does
+// before a reload is sure to reach every one of them.
+//
+// So the bundle checks itself as it starts, before anything is drawn: it
+// reads version.json past every cache, and if the live build is not the one
+// it carries, it loads the live build from a URL no cache has ever seen
+// (index.js?v=<build>&r=<now>) and does not start. The fresh copy runs the
+// same check, finds itself current, and starts. Cache behaviour no longer
+// matters.
+
+/** How long start-up waits for version.json before starting anyway. */
+const START_CHECK_MS = 4000;
+
+interface HealMark {
+  /** The build the fresh copy was loaded for. */
+  to: string;
+  /** The stale build a cache served first. */
+  from: string;
+}
+type HealWindow = Window & { __pmdHeal?: HealMark };
+
+/**
+ * The URL to load `build` from instead of the cached `url`: the same file
+ * with a query no cache can hold. Pure so it can be unit-tested.
+ */
+export function freshAssetUrl(url: string, build: string, nonce: string): string {
+  const m = /^([^?#]*)/.exec(url);
+  return `${m ? m[1] : url}?v=${encodeURIComponent(build)}&r=${encodeURIComponent(nonce)}`;
+}
+
+/**
+ * What start-up should do, given this bundle's build, the live build and a
+ * heal already under way in this window. Pure so it can be unit-tested.
+ * - 'start': this bundle is current (or nothing better is known) — run it.
+ * - 'heal':  a cache served an old bundle — load the live one instead.
+ * A copy loaded by a heal always starts, even if it is still not the live
+ * build (a cache that ignores the query): one attempt, never a loop.
+ */
+export function startDecision(own: string, live: string | null, healing: HealMark | undefined): 'start' | 'heal' {
+  if (own === 'dev' || !live || live === own) return 'start';
+  return healing?.to === live ? 'start' : 'heal';
+}
+
+async function liveBuild(): Promise<string | null> {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => ctl?.abort(), START_CHECK_MS);
+  try {
+    const res = await fetch(versionUrl(Date.now()), { cache: 'no-store', signal: ctl?.signal });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { build?: string };
+    return typeof data.build === 'string' && data.build ? data.build : null;
+  } catch {
+    return null; // offline, slow, or not deployed: start what we have
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Run at start-up, before the app draws anything. Resolves true when this
+ * bundle is stale and the live build has been loaded in its place — the
+ * caller must then not start. Never rejects.
+ */
+export async function replaceIfStale(): Promise<boolean> {
+  if (BUILD_ID === 'dev') return false;
+  const live = await liveBuild();
+  const w = window as HealWindow;
+  if (startDecision(BUILD_ID, live, w.__pmdHeal) === 'start') {
+    if (live && live !== BUILD_ID) {
+      console.warn(`[pmd] still build ${BUILD_ID} after loading ${live} fresh — a cache ignores the query; starting anyway`);
+    }
+    return false;
+  }
+  let js = '';
+  try {
+    js = import.meta.url;
+  } catch {
+    return false;
+  }
+  if (!/^https?:/i.test(js)) return false;
+  const nonce = Date.now().toString(36);
+  w.__pmdHeal = { to: live!, from: BUILD_ID };
+  console.warn(`[pmd] a cache served build ${BUILD_ID}; the live build is ${live} — loading it`);
+  // The stylesheet the host linked is as stale as the script: point it at
+  // the live build's copy too.
+  const cssHref = freshAssetUrl(siblingCssUrl(js), live!, nonce);
+  const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).filter((l) =>
+    /\/assets\/index\.css(\?|#|$)/.test(l.href),
+  );
+  if (links.length) for (const l of links) l.href = cssHref;
+  else {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = cssHref;
+    document.head.appendChild(link);
+  }
+  const script = document.createElement('script');
+  script.type = 'module';
+  script.src = freshAssetUrl(js, live!, nonce);
+  document.body.appendChild(script);
+  return true;
+}
+
+/** When this copy was loaded because a cache served an old one: the old build's id. */
+export function replacedStaleBuild(): string | null {
+  const mark = (window as HealWindow).__pmdHeal;
+  return mark && mark.to === BUILD_ID ? mark.from : null;
+}
+
 let pendingBuild: string | null = null;
 let started = false;
 let applying = false;
