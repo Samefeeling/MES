@@ -21,6 +21,7 @@ import {
   INSERT_CHANGE_STD_HRS,
   setupJudgement,
   setupStandardHours,
+  HOT_STAMP_DEFAULT_MINUTES_PER_PIECE,
 } from '../core/standards';
 import {
   attainmentOfTuples,
@@ -223,6 +224,9 @@ interface ShiftAgg {
   unratedRunHrs: number;
   stdHours: number;
   ratedJobs: number;
+  /** The part of `stdHours` at the hot-stamp default (2 min a piece): runs
+   *  whose plan gave no standard. Said in the Efficiency tooltip. */
+  defaultStdHours?: number;
   /** Comparison numerator: Good capped at each order's plan (Last 24h), or
    *  the credited pieces each signed shift saved (wider periods). In the
    *  equal-weight fallback (no SchedulePlan yet) it is a sum of shift %s. */
@@ -729,6 +733,7 @@ function sumAggs(list: ReadonlyArray<ShiftAgg>) {
       a.unratedRunHrs += r.unratedRunHrs;
       a.stdHours += r.stdHours;
       a.ratedJobs += r.ratedJobs;
+      a.defaultStdHours = (a.defaultStdHours ?? 0) + (r.defaultStdHours ?? 0);
       a.comparisonCovered += r.comparisonCovered;
       a.comparisonTotal += r.comparisonTotal;
       a.unscheduledOutput += r.unscheduledOutput;
@@ -756,6 +761,7 @@ function sumAggs(list: ReadonlyArray<ShiftAgg>) {
       shifts: 0,
       unratedRunHrs: 0, stdHours: 0,
       ratedJobs: 0,
+      defaultStdHours: 0,
       attainedOutput: null as number | null,
       expOutput: null as number | null,
       attainedHrs: null as number | null,
@@ -1053,6 +1059,7 @@ function toAgg(k: Kpi): ShiftAgg {
     unratedRunHrs: k.unratedRunHrs,
     stdHours: k.stdHours,
     ratedJobs: k.ratedJobs,
+    defaultStdHours: k.defaultStdHours,
     // Callers attach comparison targets and changeover standards for the
     // same record slice; bare aggregates carry production measures only.
     attainedOutput: null,
@@ -2437,11 +2444,22 @@ function rejectJudgement(reject: number, shifts: number): { cls: 'green' | 'red'
 }
 
 /** Efficiency cell tooltip: what the figure is made of, or why there is none. */
-function efficiencyTitle(a: { unratedRunHrs: number; ratedJobs: number; stdHours: number; runHrs: number }): string {
+function efficiencyTitle(a: {
+  unratedRunHrs: number;
+  ratedJobs: number;
+  stdHours: number;
+  runHrs: number;
+  defaultStdHours?: number;
+}): string {
+  const dflt = a.defaultStdHours ?? 0;
+  const atDefault =
+    dflt > 0.05
+      ? `\n${dflt.toFixed(1)} of them at the Hstamp default of ${HOT_STAMP_DEFAULT_MINUTES_PER_PIECE} min a piece (no JobOper_ProdStandard)`
+      : '';
   return a.unratedRunHrs > 0
     ? `${a.unratedRunHrs.toFixed(1)} run hours have no production standard; Efficiency unavailable`
     : a.ratedJobs > 0
-      ? `${a.stdHours.toFixed(1)} standard hours of output in ${a.runHrs.toFixed(1)} run hours`
+      ? `${a.stdHours.toFixed(1)} standard hours of output in ${a.runHrs.toFixed(1)} run hours${atDefault}`
       : 'No job in this slice carries a production standard';
 }
 
@@ -4005,7 +4023,7 @@ function render(): void {
         <div><b>Yield%</b> = Good ÷ (Good + Reject).</div>
         <div><b>Reject 🟢🔴</b> = judged per shift: 🟢 up to ${REJECT_PER_SHIFT_MAX} rejects a shift, 🔴 above. Rows covering several shifts (machine, order, TOTAL) scale the allowance by the shifts they roll up, so a machine isn't red for three green shifts.</div>
         <div><b>Startup h</b> = hours in S blocks (warm-up). Counted separately from the D / C / I changeover columns.</div>
-        <div><b>Efficiency*</b> = Σ (Good × hours per piece) ÷ Σ R hours. The saved CycleTime is preferred; the matching machine/job planning standard is a fallback. A running job with no finite standard makes the result unavailable (“—”), rather than lowering it. Percentages are calculated from unrounded totals, not averaged. Co-running job rows retain their own output and run time.</div>
+        <div><b>Efficiency*</b> = Σ (Good × hours per piece) ÷ Σ R hours. The saved CycleTime is preferred; the matching machine/job planning standard is a fallback. A running job with no finite standard makes the result unavailable (“—”), rather than lowering it. Exception: an Hstamp run with no standard is counted at 2 min a piece (the plant's default); the Efficiency tooltip says how many standard hours came from it. Percentages are calculated from unrounded totals, not averaged. Co-running job rows retain their own output and run time.</div>
         <div><b>Factory eff.</b> = (PMD's standard hours + Assembly's) ÷ (PMD's run hours + Assembly's hours), over the same days — PMD's figures as Efficiency* above; Assembly's as the TOTAL of KPIs · Assembly (Std h of the confirmed completions ÷ people's direct hours from the timesheets, else people × 7.5 h; * when partly that estimate). A ratio of sums, so each side weighs by its hours. PMD's hours are press run hours and Assembly's people hours — different kinds of hour; read it as earned hours over hours used. "—" while PMD's Efficiency* is "—".</div>
         ${comparisonHelp}
         <div><b>Die / Colour / Insert h 🟢🟡🔴</b> = hours in D / C / I blocks vs standard = changeovers × (die 4 h · colour 0.5 h · insert 0.5 h); 🟢 ≤ std, 🟡 ≤ std + 0.5 h, 🔴 above. <b>One changeover per order</b> — a die change the sheet logged in two pieces earns one 4 h allowance, not two.</div>

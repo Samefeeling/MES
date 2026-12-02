@@ -2,6 +2,7 @@
 // the other extracts share.
 import type { PlanningOrder } from '../../types';
 import { parseShiftPattern } from '../../core/shifts';
+import { defaultPlanHoursPerPiece } from '../../core/standards';
 
 function excelDate(v: unknown): Date | null {
   if (v == null || v === '') return null;
@@ -193,7 +194,10 @@ export function parsePlanningCsv(text: string): PlanningOrder[] {
         parseFloat(row[iRem] ?? '0') ||
         0,
       jobRequired: parseFloat(row[iRem] ?? '0') || 0,
-      qtyPerHr: piecesPerHour > 0 ? 1 / piecesPerHour : 0,
+      // A hot-stamp row with no standard is worth 2 minutes a piece
+      // (core/standards): its Shift Target, its sign-off stamp and its
+      // Efficiency all read the same figure.
+      qtyPerHr: piecesPerHour > 0 ? 1 / piecesPerHour : defaultPlanHoursPerPiece(row[iMachine]),
       duration: dur,
       released: true,
       isDieChange: false,

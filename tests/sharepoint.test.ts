@@ -166,6 +166,20 @@ describe('PMD_BreakDownLog.BDCause slot details', () => {
 });
 
 describe('parsePlanningCsv', () => {
+  it('gives a hot-stamp row with no standard 2 minutes a piece; moulding rows stay unrated', () => {
+    const csv =
+      'Machine,JobHead_StartDate,JobOper_ProdStandard,JobHead_ReqDueDate,JobHead_JobNum,JobHead_PartNum,JobHead_PartDescription,Calculated_RemainingQty,JobHead_ProdQty\n' +
+      'HS,,,,J1,P1,Chair,100,100\n' +
+      'HS,,0,,J2,P2,Chair,100,100\n' +
+      'HS,,60,,J3,P3,Chair,100,100\n' +
+      '550T,,,,J4,P4,Seat,100,100\n';
+    const [blank, zero, rated, moulding] = parsePlanningCsv(csv);
+    expect(blank.qtyPerHr).toBeCloseTo(2 / 60);
+    expect(zero.qtyPerHr).toBeCloseTo(2 / 60);
+    expect(rated.qtyPerHr).toBeCloseTo(1 / 60);
+    expect(moulding.qtyPerHr).toBe(0);
+  });
+
   it('parses headers + rows with the expected Epicor column names', () => {
     const csv =
       'Machine,JobHead_StartDate,JobOper_ProdStandard,JobHead_ReqDueDate,JobHead_JobNum,JobHead_PartNum,JobHead_PartDescription,Calculated_RemainingQty,JobHead_ProdQty\n' +

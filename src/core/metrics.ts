@@ -2,6 +2,7 @@ import type { ProductionRecord } from '../types';
 import { collectChangeoverEvents, type ChangeoverKind } from './changeover';
 import { SLOT_MINUTES } from './shifts';
 import { STATUS_MAP } from './status';
+import { defaultRecordHoursPerPiece } from './standards';
 
 const SLOT_HOURS = SLOT_MINUTES / 60; // 0.5h per slot
 
@@ -25,6 +26,9 @@ export interface Kpi {
   ratedJobs: number;
   /** Run hours missing a finite production standard. Suppresses incomplete Efficiency. */
   unratedRunHrs: number;
+  /** The part of `stdHours` earned at the hot-stamp default (2 min a piece,
+   *  `core/standards`) because neither the record nor the plan gave a standard. */
+  defaultStdHours: number;
   output: number; // good qty
   scrap: number; // total reject pieces
   scrapPct: number; // %
@@ -159,6 +163,7 @@ export function aggregate(
   let stdHours = 0;
   let ratedJobs = 0;
   let unratedRunHrs = 0;
+  let defaultStdHours = 0;
   for (const grp of groups.values()) {
     const canonical = grp.find((r) => r.slotIndex === 0) ?? grp[0];
     const g = canonical
@@ -190,7 +195,15 @@ export function aggregate(
       ? canonical.cycleTime!
       : known?.cycleTime ?? ctByJob?.get(machineKey + '|' + jobKey)
         ?? ctByJob?.get(jobKey) ?? ctByJob?.get(canonical.jobNumber) ?? 0;
-    if (Number.isFinite(ct) && ct > 0) {
+    // No standard anywhere: the hot-stamp press's default (2 min a piece),
+    // so a blank JobOper_ProdStandard does not blank Efficiency. Moulding
+    // presses have no default and stay unrated.
+    const fallback = Number.isFinite(ct) && ct > 0 ? 0 : defaultRecordHoursPerPiece(canonical.machineCode);
+    if (fallback > 0) {
+      stdHours += good * fallback;
+      defaultStdHours += good * fallback;
+      ratedJobs++;
+    } else if (Number.isFinite(ct) && ct > 0) {
       stdHours += good * ct;
       ratedJobs++;
     } else {
@@ -214,6 +227,7 @@ export function aggregate(
     stdHours,
     ratedJobs,
     unratedRunHrs,
+    defaultStdHours,
     output,
     scrap,
     scrapPct: gross > 0 ? +((scrap / gross) * 100).toFixed(1) : 0,

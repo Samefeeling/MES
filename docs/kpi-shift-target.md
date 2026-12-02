@@ -374,6 +374,24 @@ The hours columns still show all recorded runtime. Co-running jobs retain their
 own output and runtime. Machine identity is part of every quantity tuple, so
 the same job on two presses is never collapsed into one set of counters.
 
+**Hot-stamp default standard.** Planning.csv often carries no
+JobOper_ProdStandard for hot-stamp orders. The plant's rule: a hot-stamp
+order with no standard is worth **2 minutes a piece** (`core/standards.ts`,
+`HOT_STAMP_DEFAULT_MINUTES_PER_PIECE`). It is applied in two places:
+
+- Planning.csv rows on Machine "HS" (or HStamp / Hot Stamp) with a blank or
+  zero standard get 2/60 h per piece when parsed. Shift Target, the CycleTime
+  stamped at sign-off and Efficiency then all use the same figure.
+- Production records on the HSTAMP press with no stamped CycleTime and no
+  planning standard (for example a finished order no longer in Planning.csv)
+  are rated at 2 min a piece. Past shifts are therefore corrected without
+  rewriting any SharePoint row.
+
+A real standard always wins over the default. The Efficiency tooltip shows
+how many standard hours came from the default. Moulding presses get no
+default: their cycles are seconds and vary by part and cavities, so a
+moulding run with no standard still makes Efficiency "—".
+
 Legacy VSPLAN sign-off snapshots retain their existing write behaviour for
 compatibility (an older formula). The KPI page does not read VSPLAN; it reads
 ScheduleAttain / SchedulePlan. No historical SharePoint rows are rewritten.

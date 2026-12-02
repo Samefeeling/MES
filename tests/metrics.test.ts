@@ -76,6 +76,29 @@ describe('KPI aggregation (§4.1)', () => {
     expect(k.efficiency).toBeNull();
   });
 
+  it('rates an Hstamp run with no standard at 2 minutes a piece', () => {
+    // 60 pieces × 2 min = 2 standard hours, run in 2 slots = 1 h.
+    const hs = [
+      rec({ machineCode: 'HSTAMP', jobNumber: 'H1', slotIndex: 0, statusCode: 'R', countStart: 0, countEnd: 60 }),
+      rec({ machineCode: 'HSTAMP', jobNumber: 'H1', slotIndex: 1, statusCode: 'R' }),
+    ];
+    const k = aggregate(hs);
+    expect(k.unratedRunHrs).toBe(0);
+    expect(k.stdHours).toBeCloseTo(2);
+    expect(k.defaultStdHours).toBeCloseTo(2);
+    expect(k.efficiency).toBe(200);
+    // A real standard wins over the default.
+    const rated = aggregate(hs, new Map([['H1', 1 / 120]]));
+    expect(rated.stdHours).toBeCloseTo(0.5);
+    expect(rated.defaultStdHours).toBe(0);
+    // A moulding press — and a register's bare "HS" — gets no default.
+    for (const machineCode of ['550T', 'HS']) {
+      const m = aggregate(hs.map((r) => ({ ...r, machineCode })));
+      expect(m.efficiency).toBeNull();
+      expect(m.unratedRunHrs).toBe(1);
+    }
+  });
+
   it('downtime = (B+M) × 0.5h; setup = (D+C+I) × 0.5h', () => {
     const recs = [
       rec({ jobNumber: 'J', slotIndex: 0, statusCode: 'B' }),
