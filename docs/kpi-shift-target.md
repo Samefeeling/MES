@@ -192,13 +192,7 @@ Lines outside the comparison:
   signed — provided somebody chose an Operator or a Supervisor on it (a
   sheet nobody put a name to drops off), and, from 8 h after its shift
   ended, provided it records a Machine Status (counters alone then drop off,
-  as the sweep of PMD_LiveStatus takes such rows off the list too), and
-  provided it is not the same order as one signed on that press in that
-  shift: "508308" typed for a signed "SFM508308" is that order signed
-  (`sameOrderNumber`, core/planning — the numbers may differ only by a
-  letter prefix one of them lacks). The supervisor's Add order form now
-  takes such a bare number as the Planning.csv order it names instead of
-  creating a second manual order. The press row, the shift row and TOTAL are tagged **UNSIGNED**
+  as the sweep of PMD_LiveStatus takes such rows off the list too). The press row, the shift row and TOTAL are tagged **UNSIGNED**
   (**2 UNSIGNED** for two), and the tag's tooltip names the shift and order
   of each. (It used to be left out of both sides, which let a shift nobody
   signed take its plan out of the comparison; then it was tagged only when

@@ -9,21 +9,6 @@ import type { PlanningOrder } from '../types';
 const DC_MIN_HOURS = 0.5; // §5.3 — DC orders have a fixed minimum 0.5h duration
 
 /**
- * Whether two job numbers name the same order: equal, or one is the bare
- * number of the other — "508308" typed for Epicor's "SFM508308". Only a
- * letter prefix is allowed to differ, and only when one side has none, so
- * "SFM508308" and "SFQ508308" stay two orders.
- */
-export function sameOrderNumber(a: string, b: string): boolean {
-  const x = a.trim().toUpperCase();
-  const y = b.trim().toUpperCase();
-  if (!x || !y) return false;
-  if (x === y) return true;
-  const bare = (n: string, full: string): boolean => /^\d+$/.test(n) && full.length > n.length && full.endsWith(n) && /^[A-Z]+$/.test(full.slice(0, -n.length));
-  return bare(x, y) || bare(y, x);
-}
-
-/**
  * Chronological order for the operator Job# dropdown: earliest planned start
  * (JobHead_StartDate + StartHour, already merged into plannedStart by the
  * planning-CSV parser) first. Orders with no / unparseable start sort last,
