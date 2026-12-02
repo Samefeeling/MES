@@ -358,6 +358,7 @@ export class MemoryDataLayer implements PmdDataLayer {
     partNumber: string;
     partDescription: string;
     orderQty: number;
+    qtyPerHr?: number;
   }): Promise<PlanningOrder> {
     const norm = o.jobNumber.trim().toUpperCase();
     // A job the plan holds already: opened to every press (see mergeManualOrders).
@@ -378,7 +379,7 @@ export class MemoryDataLayer implements PmdDataLayer {
       plannedEnd: '',
       orderQty: o.orderQty,
       jobRequired: o.orderQty,
-      qtyPerHr: 0,
+      qtyPerHr: o.qtyPerHr && o.qtyPerHr > 0 ? o.qtyPerHr : 0,
       duration: 0,
       released: true,
       isDieChange: false,
@@ -413,7 +414,10 @@ export class MemoryDataLayer implements PmdDataLayer {
       manuallyAdded: false,
       source: 'ERP',
     });
-    const extra = [early('SFM509124', 22, '400.410.70', 'Encore seat shell', 600), early('SFM509131', 23, '7911FR', 'Encore back', 450)];
+    const extra = [
+      { ...early('SFM509124', 22, '400.410.70', 'Encore seat shell', 600), qtyPerHr: 1 / 65 },
+      { ...early('SFM509131', 23, '7911FR', 'Encore back', 450), qtyPerHr: 1 / 40 },
+    ];
     return MemoryDataLayer.clone([...erp.map((o) => ({ ...o, machineCode: '', originalMachine: '' })), ...extra]);
   }
 

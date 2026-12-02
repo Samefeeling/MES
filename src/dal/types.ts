@@ -145,6 +145,9 @@ export interface PmdDataLayer {
     partNumber: string;
     partDescription: string;
     orderQty: number;
+    /** Hours per piece (the app's qtyPerHr), when the export gave one —
+     *  Planning1.csv's JobOper_ProdStandard. Kept on the row (ProdStandard). */
+    qtyPerHr?: number;
   }): Promise<PlanningOrder>;
 
   /** Reject quantity per defect code over a date range, for the KPI

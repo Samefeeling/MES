@@ -356,9 +356,14 @@ export function isPmdLine(value: string): boolean {
 /**
  * The PMD orders in Planning1.csv as PlanningOrder rows (source 'ERP',
  * machineCode the press when the Line names one, else ''). Order Qty is
- * ProdQty (else RemainingQty). No rate: Planning1.csv's hours are labour
- * hours, not the press's JobOper_ProdStandard, so qtyPerHr stays 0 — the
- * order takes Planning.csv's rate once it is there.
+ * ProdQty (else RemainingQty).
+ *
+ * The rate: Planning1.csv's JobOper_ProdStandard is HOURS PER PIECE — the
+ * app's own unit, taken as it stands (0.01538462 h = 65 pieces an hour;
+ * × RemainingQty 14 = Calculated_RemaingLaborHrs 0.22). Planning.csv's
+ * column of the same name is pieces per hour and is inverted on its way in;
+ * this one is not. With no standard, RemainingLaborHrs ÷ RemainingQty, then
+ * the hot-stamp default (core/standards).
  */
 export function parsePlanning1PmdCsv(text: string): PlanningOrder[] {
   const rows = parseCsv(text);
@@ -380,6 +385,8 @@ export function parsePlanning1PmdCsv(text: string): PlanningOrder[] {
   const iStart = at('startdate', 'schedstartdate');
   const iHour = at('starthour', 'schedstarthour');
   const iDue = at('reqduedate', 'duedate');
+  const iStd = at('prodstandard');
+  const iLabor = at('remainglaborhrs', 'remaininglaborhrs', 'remaininglabourhrs', 'remlaborhrs');
   let iLine = at(...LINE_HEADERS);
   if (iLine < 0) {
     // No header the board knows: the column whose values are (almost) all lines.
@@ -408,6 +415,10 @@ export function parsePlanning1PmdCsv(text: string): PlanningOrder[] {
     }
     const press = line.toUpperCase() === 'PMD' ? '' : line;
     const remaining = num(iRem);
+    const std = num(iStd);
+    const labor = num(iLabor);
+    const hoursPerPiece =
+      std > 0 ? std : labor > 0 && remaining > 0 ? labor / remaining : defaultPlanHoursPerPiece(line);
     out.push({
       id: 0,
       jobNumber: job,
@@ -419,7 +430,7 @@ export function parsePlanning1PmdCsv(text: string): PlanningOrder[] {
       plannedEnd: iDue >= 0 ? csvDateToIso(row[iDue] ?? '') : '',
       orderQty: num(iProd) || remaining,
       jobRequired: remaining,
-      qtyPerHr: 0,
+      qtyPerHr: hoursPerPiece,
       duration: 0,
       released: true,
       isDieChange: false,

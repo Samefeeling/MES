@@ -3663,12 +3663,25 @@ describe('parsePlanning1PmdCsv', () => {
       machineCode: '',
       orderQty: 600,
       jobRequired: 450,
-      qtyPerHr: 0,
       source: 'ERP',
       plannedStart: '2026-12-24T06:30:00',
       plannedEnd: '2026-12-26T00:00:00',
     });
     expect(out[1]).toMatchObject({ machineCode: '850T', orderQty: 450 });
+    // No ProdStandard: RemainingLaborHrs ÷ RemainingQty; neither: no rate.
+    expect(out[0].qtyPerHr).toBeCloseTo(12 / 450);
+    expect(out[1].qtyPerHr).toBe(0);
+  });
+
+  it('takes JobOper_ProdStandard as hours per piece, as it stands (the export sample)', () => {
+    const csv =
+      'JobHead_JobNum\tJobHead_PartNum\tJobHead_PartDescription\tJobHead_PersonID\tJobHead_ProdQty\tJobHead_JobReleased\tCalculated_RemainingQty\tJobHead_StartDate\tJobHead_ReqDueDate\tCalculated_RemaingLaborHrs\tJobOper_ProdStandard\tJobHead_StartHour\n'.replace(/\t/g, ',') +
+      'SUNF0000000308,0356J,OPTIMA BACK INNER JAZZ,PMD,14,FALSE,14,2027-01-11T00:00:00,2027-01-12T00:00:00,0.22,0.01538462,23.78\n';
+    const [o] = parsePlanning1PmdCsv(csv);
+    expect(o).toMatchObject({ jobNumber: 'SUNF0000000308', partNumber: '0356J', orderQty: 14, jobRequired: 14, machineCode: '' });
+    expect(o.qtyPerHr).toBeCloseTo(0.01538462);
+    expect(Math.round(1 / o.qtyPerHr)).toBe(65);
+    expect(o.plannedStart).toBe('2027-01-11T23:46:48');
   });
 
   it('finds the line column by its values when the header is not one it knows', () => {

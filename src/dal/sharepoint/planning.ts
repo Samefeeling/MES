@@ -126,6 +126,7 @@ export class SharePointPlanning extends SharePointMaintenance {
     partDescription: string;
     orderQty: number;
     createdAt: string;
+    qtyPerHr?: number;
   }): PlanningOrder {
     return {
       id: o.id,
@@ -138,7 +139,7 @@ export class SharePointPlanning extends SharePointMaintenance {
       plannedEnd: '',
       orderQty: o.orderQty,
       jobRequired: o.orderQty,
-      qtyPerHr: 0,
+      qtyPerHr: o.qtyPerHr && o.qtyPerHr > 0 ? o.qtyPerHr : 0,
       duration: 0,
       released: true,
       isDieChange: false,
@@ -163,6 +164,8 @@ export class SharePointPlanning extends SharePointMaintenance {
             partDescription: str(r['PartDescription']).trim(),
             orderQty: num(r['OrderQty']) || 0,
             createdAt: sharePointDateTimeIso(r['Created']),
+            // Hours per piece, from Planning1.csv; absent on older rows.
+            qtyPerHr: num(r['ProdStandard']) || 0,
           }),
         )
         .filter((o) => o.jobNumber);
@@ -195,13 +198,44 @@ export class SharePointPlanning extends SharePointMaintenance {
         FieldTypeKind: 2, // single-line text
       });
     }
-    await this.post(fieldsUrl, {
-      __metadata: { type: 'SP.Field' },
-      Title: 'OrderQty',
-      FieldTypeKind: 9, // number
-    });
+    for (const title of ['OrderQty', 'ProdStandard']) {
+      await this.post(fieldsUrl, {
+        __metadata: { type: 'SP.Field' },
+        Title: title,
+        FieldTypeKind: 9, // number
+      });
+    }
+    this.manualStdColumn = true;
     console.info('[pmd] PMD_ManualOrders list created (auto-provisioned)');
     this.manualOrdersEnsured = true;
+  }
+
+  /** Whether PMD_ManualOrders has its ProdStandard column: null until asked. */
+  protected manualStdColumn: boolean | null = null;
+
+  /**
+   * Make sure PMD_ManualOrders has ProdStandard (hours per piece). Lists
+   * made before it existed lack it; it is added on the first order that has
+   * a rate. Adding a column needs Manage Lists: without it the order is
+   * still added, without its rate, and the console says so.
+   */
+  protected async ensureManualStdColumn(): Promise<boolean> {
+    if (this.manualStdColumn !== null) return this.manualStdColumn;
+    const fieldsUrl = `${this.listUrl(LISTS.manualOrders)}/fields`;
+    try {
+      await this.getJson(`${fieldsUrl}/getbyinternalnameortitle('ProdStandard')`);
+      this.manualStdColumn = true;
+    } catch {
+      try {
+        await this.post(fieldsUrl, { __metadata: { type: 'SP.Field' }, Title: 'ProdStandard', FieldTypeKind: 9 });
+        this.manualStdColumn = true;
+        console.info('[pmd] PMD_ManualOrders: ProdStandard column added');
+      } catch (e) {
+        this.manualStdColumn = false;
+        console.warn('[pmd] PMD_ManualOrders has no ProdStandard column and it could not be added — orders are kept without their rate:', e);
+      }
+    }
+    return this.manualStdColumn;
   }
 
   async createManualOrder(o: {
@@ -209,20 +243,24 @@ export class SharePointPlanning extends SharePointMaintenance {
     partNumber: string;
     partDescription: string;
     orderQty: number;
+    qtyPerHr?: number;
   }): Promise<PlanningOrder> {
     await this.ensureManualOrdersList();
+    const rate = o.qtyPerHr && o.qtyPerHr > 0 && (await this.ensureManualStdColumn()) ? o.qtyPerHr : 0;
     const res = await this.post(`${this.listUrl(LISTS.manualOrders)}/items`, {
       __metadata: { type: await this.itemType(LISTS.manualOrders) },
       Title: o.jobNumber,
       PartNumber: o.partNumber,
       PartDescription: o.partDescription,
       OrderQty: o.orderQty,
+      ...(rate > 0 ? { ProdStandard: rate } : {}),
     });
     const j = (await res.json()) as { d?: { ID?: number; Id?: number; Created?: string } };
     return SharePointPlanning.manualPlanningOrder({
       id: j.d?.ID ?? j.d?.Id ?? 0,
       createdAt: sharePointDateTimeIso(j.d?.Created) || new Date().toISOString(),
       ...o,
+      qtyPerHr: rate,
     });
   }
 

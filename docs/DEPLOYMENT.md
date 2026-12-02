@@ -494,7 +494,9 @@ KPI page can show it as unsigned; one with no status is swept 8 h after.
 ## PMD_ManualOrders (supervisor's ＋ on the Operator Sheet)
 
 Auto-created on the first add. Title = Job #, PartNumber, PartDescription,
-OrderQty. Two uses, from the ＋ beside the Job# box (supervisor mode):
+OrderQty, ProdStandard (hours per piece; a list made before it gets the
+column on the first order that has a rate — that needs Manage Lists, and
+without it the order is added without its rate and the console says so). Two uses, from the ＋ beside the Job# box (supervisor mode):
 
 - **An order planned on another press.** The floor moves a job (550T → 850T)
   before Planning.csv catches up, and each press's Job# list holds only its

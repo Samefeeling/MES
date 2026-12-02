@@ -22,7 +22,8 @@ import type { PlanningOrder } from '../../types';
 //    PMD rows include orders Epicor has not put on a press yet: an order
 //    due 24/12 the floor runs on 2/12 is there and not in Planning.csv.
 //    Picking one writes a PMD_ManualOrders row with Planning1.csv's job,
-//    part, description and quantity: selectable on every press for 48
+//    part, description, quantity and rate (JobOper_ProdStandard, hours per
+//    piece — ProdStandard on the row): selectable on every press for 48
 //    hours, until Planning.csv carries it and its ERP row takes over.
 //
 // Nothing is typed by hand: an order is picked from an Epicor export, so a
@@ -111,6 +112,7 @@ function listRows(query: string): string {
         <span class="ao-part">${escapeHtml(o.partNumber)}</span>
         <span class="ao-desc">${escapeHtml(o.partDescription)}</span>
         <span class="ao-qty">${o.orderQty ? o.orderQty.toLocaleString('en-AU') : '—'}</span>
+        <span class="ao-rate" title="Standard rate, pieces an hour">${o.qtyPerHr > 0 ? `${Math.round(1 / o.qtyPerHr)}/h` : '—'}</span>
         <span class="ao-start">${dayOf(o.plannedStart)}</span>
         ${tag}
       </button>`;
@@ -131,6 +133,8 @@ async function pick({ order, planning1Only }: Offer): Promise<void> {
       partNumber: order.partNumber,
       partDescription: order.partDescription,
       orderQty: order.orderQty,
+      // Planning1.csv's JobOper_ProdStandard, hours per piece.
+      qtyPerHr: order.qtyPerHr,
     });
     S!.planning.push(created);
     toast(`${order.jobNumber} (from Planning1.csv) is selectable on every press for 48 hours`, 'ok');
@@ -154,7 +158,7 @@ export function openAddOrderModal(): void {
   if (!isSupervisor() || !dalRef.createManualOrder) return;
   const mc = openModal(`<div class="bd-modal add-ord-modal">
     <h2 class="bd-title">➕ Add order to ${escapeHtml(S!.mc)}</h2>
-    <p class="bd-sub">Every PMD order Epicor has: Planning.csv's press plan, and Planning1.csv's PMD orders not on a press yet (an order run ahead of its date). Pick one, and it is selectable on every press for 48 hours, with Epicor's part and quantity.</p>
+    <p class="bd-sub">Every PMD order Epicor has: Planning.csv's press plan, and Planning1.csv's PMD orders not on a press yet (an order run ahead of its date). Pick one, and it is selectable on every press for 48 hours, with Epicor's part, quantity and rate.</p>
     <input type="search" class="ao-search" data-ao-search placeholder="Search job, part, description or press" autocomplete="off">
     <div class="ao-list" data-ao-list></div>
     <div class="bd-actions">
