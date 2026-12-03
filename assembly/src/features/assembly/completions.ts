@@ -384,6 +384,35 @@ export function loadCompletions(board: AssemblyGanttView, now = new Date(), stam
   return loading;
 }
 
+/**
+ * A refresh's items, keeping what this screen knows that the refresh's read
+ * may not:
+ * - names somebody chose are not thrown away; names nobody touched are
+ *   offered afresh (the roster, the line groups and the leave may all have
+ *   come in since);
+ * - a confirmation this screen is writing, or wrote after the refresh read
+ *   the list, is not undone. Taking the refresh's older read put the order
+ *   back as unconfirmed with no row, and the next Confirm created a second
+ *   row for it (SFM508263, 3/12: two rows three seconds apart).
+ */
+export function mergeRefresh(next: readonly CompletionItem[], heldItems: readonly CompletionItem[], local: boolean): CompletionItem[] {
+  const held = new Map(heldItems.map((i) => [i.completion.key, i]));
+  return next.map((item) => {
+    const was = held.get(item.completion.key);
+    if (!was) return item;
+    if (was.saving) return { ...was, order: item.order, doneToDate: item.doneToDate };
+    // The read found no row, and this screen wrote one: the read came first.
+    // A row the read did find is the list's word, this screen's included.
+    if (was.row && was.confirmed && item.row === null) {
+      return { ...item, row: was.row, confirmed: was.confirmed, confirmedBy: was.confirmedBy, people: was.people, temps: was.temps, edited: was.edited };
+    }
+    if (local && was.confirmed) {
+      return { ...item, people: was.people, temps: was.temps, confirmed: true, confirmedBy: was.confirmedBy, edited: was.edited };
+    }
+    return item.confirmed || !was.edited ? item : { ...item, people: was.people, temps: was.temps, edited: true };
+  });
+}
+
 async function load(board: AssemblyGanttView, now: Date, stamp: number | null): Promise<void> {
   const set = useCompletionStore.setState;
   const window = confirmWindow(now);
@@ -392,20 +421,8 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
   const planningList = planningListName();
   const list = completedListName();
   const demo = useDataStore.getState().source.name === 'mock' && !hasCompletedJobsSource(csv, sp);
-  const keep = (next: CompletionItem[]): CompletionItem[] => {
-    // Names somebody has chosen are not thrown away by a refresh. Names
-    // nobody touched are offered afresh: the roster, the line groups and the
-    // leave may all have come in since.
-    const held = new Map(useCompletionStore.getState().items.map((i) => [i.completion.key, i]));
-    return next.map((item) => {
-      const was = held.get(item.completion.key);
-      if (!was) return item;
-      if (useCompletionStore.getState().local && was.confirmed) {
-        return { ...item, people: was.people, temps: was.temps, confirmed: true, confirmedBy: was.confirmedBy, edited: was.edited };
-      }
-      return item.confirmed || !was.edited ? item : { ...item, people: was.people, temps: was.temps, edited: true };
-    });
-  };
+  const keep = (next: CompletionItem[]): CompletionItem[] =>
+    mergeRefresh(next, useCompletionStore.getState().items, useCompletionStore.getState().local);
   /** The line headings' groups, keeping any the supervisor has changed. */
   const groupsFor = (items: CompletionItem[]): Record<string, LineGroupCrew> => {
     const fresh = lineGroupsFor(board, usePlanStore.getState().workerLines, items);

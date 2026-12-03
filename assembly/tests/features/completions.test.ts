@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { AssemblyGanttView } from '@/engine/assembly/board';
 import type { Completion } from '@/engine/assembly/completedJobs';
 import type { StoredDay } from '@/engine/assembly/completionRecord';
-import { boardCrewFor, demoCompletions, groupByLine, itemFor, lineCrewFor, lineForPlanner, lineGroupsFor, type WorkerLines } from '@/features/assembly/completions';
+import { boardCrewFor, demoCompletions, groupByLine, itemFor, lineCrewFor, lineForPlanner, lineGroupsFor, mergeRefresh, type WorkerLines } from '@/features/assembly/completions';
+import type { CompletionItem } from '@/store/completionStore';
 import { useCompletionStore } from '@/store/completionStore';
 
 const workers = [
@@ -183,5 +184,31 @@ describe('the line group as the first offer', () => {
     ]);
     // The supervisor's own arrangement of the lines wins.
     expect(groupByLine(board, items, ['TABLE']).map((g) => g.line)).toEqual(['Table', 'Assembly', 'ODD']);
+  });
+});
+
+describe('a refresh does not undo a confirmation this screen made', () => {
+  const item = (over: Partial<CompletionItem> = {}): CompletionItem => ({
+    completion: done(), row: null, line: 'Assembly', order: { line: 'Assembly', dueDate: null, orderQty: null }, doneToDate: 10,
+    people: [{ id: '11', name: 'Ana' }], temps: [], offeredFrom: 'line', onLeave: [], edited: false,
+    confirmed: false, confirmedBy: '', saving: false, error: null, ...over,
+  });
+  const written = stored({ id: '235', recordKey: 'J1|2026-11-17', confirmedAt: '2026-12-03T20:28:05Z', confirmedBy: 'Quoc Vo' });
+
+  it('keeps the row it wrote when the refresh read the list before the write', () => {
+    // SFM508263: the refresh came back with no row; the order showed unconfirmed and was confirmed again.
+    const [kept] = mergeRefresh([item()], [item({ row: written, confirmed: true, confirmedBy: 'Quoc Vo' })], false);
+    expect(kept).toMatchObject({ row: { id: '235' }, confirmed: true, confirmedBy: 'Quoc Vo' });
+  });
+
+  it('keeps a confirmation still being written', () => {
+    const [kept] = mergeRefresh([item({ doneToDate: 12 })], [item({ saving: true })], false);
+    expect(kept).toMatchObject({ saving: true, doneToDate: 12 });
+  });
+
+  it('takes the list’s row when the refresh found one', () => {
+    const fresh = item({ row: stored({ id: '240', confirmedAt: 'x' }), confirmed: true, confirmedBy: 'Sam' });
+    const [kept] = mergeRefresh([fresh], [item({ row: written, confirmed: true })], false);
+    expect(kept).toMatchObject({ row: { id: '240' }, confirmedBy: 'Sam' });
   });
 });

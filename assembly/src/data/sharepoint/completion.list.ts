@@ -109,9 +109,15 @@ export async function storedDaysFor(
 }
 
 /**
- * Write one confirmation: over the row already holding it, or a new row. A
- * row that appears between the read and the write (a second screen
- * confirming the same order) is written over, not doubled.
+ * Write one confirmation: over the row already holding it, or a new row.
+ *
+ * One row per order per day (RecordKey `Job|YYYY-MM-DD`). The row this
+ * screen knows of may be out of date — read before another screen, or this
+ * one, wrote it — so before creating, the list is asked again for the
+ * order's rows, and a row already holding the day is written over. A create
+ * the list refuses (RecordKey set to enforce unique values) is answered the
+ * same way. Two rows remain possible only for two creates within the same
+ * instant, and only on a list without that unique RecordKey.
  */
 export async function writeCompletion(
   cfg: SharePointConfig,
@@ -126,7 +132,18 @@ export async function writeCompletion(
     const res = await updateListItem(cfg, list, target.id, fields);
     return res.ok ? ok(storedFromRow(target.id, fields)) : err(`${completion.jobNum}: ${res.error.message}`);
   };
-  if (row) return update(row);
+  if (row) {
+    const res = await update(row);
+    if (res.ok) return res;
+    // The row this screen held may be gone (a duplicate deleted by hand):
+    // write into the one the list holds now, if it is another.
+    const now = await storedDaysFor(cfg, list, [completion.jobNum]);
+    const current = now.ok ? recordFor(now.value.get(completion.jobNum) ?? [], completion) : null;
+    return current && current.id !== row.id ? update(current) : res;
+  }
+  const now = await storedDaysFor(cfg, list, [completion.jobNum]);
+  const existing = now.ok ? recordFor(now.value.get(completion.jobNum) ?? [], completion) : null;
+  if (existing) return update(existing);
   const created = await createListItem(cfg, list, fields);
   if (created.ok) return ok(storedFromRow(created.value, fields));
   const again = await storedDaysFor(cfg, list, [completion.jobNum]);

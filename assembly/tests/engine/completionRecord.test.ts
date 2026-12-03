@@ -136,16 +136,40 @@ describe('writing a confirmation', () => {
   });
 
   it('opens a row for a new completion, and writes over one that appeared meanwhile', async () => {
+    vi.mocked(lists.fetchRowsWhere).mockResolvedValue({ ok: true, value: [] });
     vi.mocked(lists.createListItem).mockResolvedValueOnce({ ok: true, value: '21' });
     const opened = await writeCompletion(cfg, 'L', done, null, {});
     expect(opened.ok && opened.value.id).toBe('21');
 
+    // Not there when asked, there by the time of the create (RecordKey unique).
     vi.mocked(lists.createListItem).mockResolvedValueOnce({ ok: false, error: { status: 400, message: 'duplicate key' } });
-    vi.mocked(lists.fetchRowsWhere).mockResolvedValueOnce({ ok: true, value: [{ id: '30', fields: { Title: done.jobNum, Date: '2026-11-16T13:00:00Z', RecordKey: done.key } }] });
+    vi.mocked(lists.fetchRowsWhere)
+      .mockResolvedValueOnce({ ok: true, value: [] })
+      .mockResolvedValueOnce({ ok: true, value: [{ id: '30', fields: { Title: done.jobNum, Date: '2026-11-16T13:00:00Z', RecordKey: done.key } }] });
     vi.mocked(lists.updateListItem).mockResolvedValue({ ok: true, value: undefined } as never);
     const joined = await writeCompletion(cfg, 'L', done, null, { x: 1 });
     expect(joined.ok && joined.value.id).toBe('30');
     expect(lists.updateListItem).toHaveBeenCalledWith(cfg, 'L', '30', { x: 1 });
+  });
+
+  it('asks the list before creating: a row this screen did not know of is written over, not doubled', async () => {
+    // SFM508263, 3/12: the screen's copy said no row; another write had made one.
+    vi.mocked(lists.fetchRowsWhere).mockResolvedValue({ ok: true, value: [{ id: '235', fields: { Title: done.jobNum, Date: '2026-11-17', RecordKey: done.key } }] });
+    vi.mocked(lists.updateListItem).mockResolvedValue({ ok: true, value: undefined } as never);
+    const res = await writeCompletion(cfg, 'L', done, null, { x: 2 });
+    expect(res.ok && res.value.id).toBe('235');
+    expect(lists.createListItem).not.toHaveBeenCalled();
+    expect(lists.updateListItem).toHaveBeenCalledWith(cfg, 'L', '235', { x: 2 });
+  });
+
+  it('writes into the list’s current row when the one it held is gone (a duplicate deleted by hand)', async () => {
+    vi.mocked(lists.updateListItem)
+      .mockResolvedValueOnce({ ok: false, error: { status: 404, message: 'Item does not exist' } } as never)
+      .mockResolvedValueOnce({ ok: true, value: undefined } as never);
+    vi.mocked(lists.fetchRowsWhere).mockResolvedValue({ ok: true, value: [{ id: '235', fields: { Title: done.jobNum, Date: '2026-11-17', RecordKey: done.key } }] });
+    const res = await writeCompletion(cfg, 'L', done, row({ id: '236' }), { x: 3 });
+    expect(res.ok && res.value.id).toBe('235');
+    expect(lists.createListItem).not.toHaveBeenCalled();
   });
 
   it('reads each order’s rows by its number, or the whole list where it cannot ask', async () => {
