@@ -70,6 +70,22 @@ describe('efficiency: timesheet hours where there are timesheets, people × 7.5 
     ]);
   });
 
+  it('a person on two lines in a day: their 7.5 h is divided by the orders on each, so the lines add up to the floor', () => {
+    const day = '2026-11-10';
+    const shared = {
+      ...input,
+      rows: null,
+      done: [done(day, 'Assembly', ['Yen'], 3), done(day, 'Table', ['Yen', 'Bo'], 18), done(day, 'Table', ['Yen', 'Bo'], 4)],
+    };
+    const [bucket] = chartBuckets(day, day).buckets;
+    const out = efficiencySeries(shared, [bucket]);
+    const est = (name: string) => out.lines.find((l) => l.name === name)!.points[0].estimatedHours;
+    // Yen: one order on Assembly, two on Table → 2.5 h and 5 h, whatever their Std h; Bo 7.5 h on Table.
+    expect(est('Assembly')).toBe(2.5);
+    expect(est('Table')).toBe(12.5);
+    expect(out.floor[0].estimatedHours).toBe(15);
+  });
+
   it('a bucket across both kinds of day says it is mixed', () => {
     const month = chartBuckets('2026-05-01', '2026-11-30').buckets.find((b) => b.key === '2026-11-01')!;
     const p = efficiencySeries(input, [month]).floor[0];

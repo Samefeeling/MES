@@ -19,6 +19,7 @@ import { hasNames, unconfirmedCount, useCompletionStore, type CompletionItem, ty
 import { Button } from '@/ui';
 import { usePlanStore } from '@/store/planStore';
 import { confirmCompletion, groupByLine, loadCompletions } from './completions';
+import { loadRecentTemps, saveRecentTemp, tempChoices } from './recentTemps';
 
 const windowText = (w: { from: string; to: string } | null): string =>
   !w ? '' : w.from === w.to ? shortDay(w.from) : `${shortDay(w.from)} – ${shortDay(w.to)}`;
@@ -265,6 +266,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
   const [name, setName] = useState('');
   const [hours, setHours] = useState('7.5');
   const [hoursTyped, setHoursTyped] = useState(false);
+  const [recent, setRecent] = useState(loadRecentTemps);
   const key = item.completion.key;
   const h = Number(hours);
   const valid = name.trim() !== '' && Number.isFinite(h) && h > 0 && h <= 24;
@@ -281,21 +283,36 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
       .filter((t) => t.name.trim().toLowerCase() === who.trim().toLowerCase())
       .reduce((a, t) => a + t.hours, 0);
   const used = name.trim() ? usedElsewhere(name) : 0;
+  const leftFor = (who: string): number => Math.max(0.25, Math.round((7.5 - (who.trim() ? usedElsewhere(who) : 0)) * 4) / 4);
   const onName = (value: string) => {
     setName(value);
     if (hoursTyped) return;
-    const left = 7.5 - (value.trim() ? usedElsewhere(value) : 0);
-    setHours(String(Math.max(0.25, Math.round(left * 4) / 4)));
+    setHours(String(leftFor(value)));
   };
-  const add = () => {
-    if (!valid) return;
-    const others = item.temps.filter((t) => t.name.toLowerCase() !== name.trim().toLowerCase());
-    setTemps(key, [...others, { name: name.trim(), hours: Math.round(h * 100) / 100 }]);
+  const put = (who: string, hrs: number) => {
+    const clean = who.trim();
+    const others = item.temps.filter((t) => t.name.toLowerCase() !== clean.toLowerCase());
+    setTemps(key, [...others, { name: clean, hours: Math.round(hrs * 100) / 100 }]);
+    setRecent(saveRecentTemp(clean));
     setName('');
     setHours('7.5');
     setHoursTyped(false);
     setAdding(false);
   };
+  const add = () => {
+    if (valid) put(name, h);
+  };
+  /*
+   * Temps added before — on this dialog's orders of the same day first, then
+   * its other days', then the ones this browser remembers — offered as one press each: the name, and what is
+   * left of their 7.5 h day. Typing narrows them to the names starting so.
+   */
+  const typed = name.trim().toLowerCase();
+  const tempsOn = (same: boolean) =>
+    items.filter((i) => (i.completion.day === item.completion.day) === same).flatMap((i) => i.temps.map((t) => t.name));
+  const choices = tempChoices([tempsOn(true), tempsOn(false), recent], item.temps.map((t) => t.name))
+    .filter((c) => !typed || c.toLowerCase().startsWith(typed))
+    .slice(0, 8);
   if (locked && item.temps.length === 0) return null;
   return (
     <div className="completed-temps">
@@ -358,6 +375,21 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
             <button type="button" className="completed-temp-cancel" aria-label="Cancel" onClick={() => setAdding(false)}>
               ×
             </button>
+            {choices.length > 0 && (
+              <span className="completed-temp-recent" aria-label="Temps added before">
+                {choices.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className="completed-temp-pick"
+                    title={`Add ${c} with ${leftFor(c)} h on this order`}
+                    onClick={() => put(c, leftFor(c))}
+                  >
+                    {c} · {leftFor(c)} h
+                  </button>
+                ))}
+              </span>
+            )}
             {used > 0 && (
               <span className="completed-temp-used">
                 {name.trim()} has {Math.round(used * 100) / 100} h on other orders this day — a day is counted once, at most 7.5 h unless one entry says more.
@@ -368,7 +400,11 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
           <button
             type="button"
             className="completed-temp-add"
-            onClick={() => setAdding(true)}
+            onClick={() => {
+              // Another order's picker may have remembered a name since this one was drawn.
+              setRecent(loadRecentTemps());
+              setAdding(true);
+            }}
             title="Somebody not on the roster helped on this order — agency, or lent from another department. Their hours count on KPIs · Assembly."
           >
             + Temp

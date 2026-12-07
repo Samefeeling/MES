@@ -43,6 +43,12 @@ describe('Epicor completions on KPIs · Assembly', () => {
       ['Assembly', 2, 2],
     ]);
     expect(lines[1].orders.map((o) => o.job)).toEqual(['J1', 'J2']);
+    // Ana's 17th is shared by her two orders that day, so the orders add up
+    // to the line: J1 Ana ½ + Bo 1, J2 Ana ½.
+    expect(lines[1].orders.map((o) => [o.job, o.summary.personDays, o.summary.hours])).toEqual([
+      ['J1', 1.5, 11.25],
+      ['J2', 0.5, 3.75],
+    ]);
   });
 
   it('judges On time per order: the day it was finished in full against its Due Date', () => {

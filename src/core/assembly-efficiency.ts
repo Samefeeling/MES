@@ -159,6 +159,12 @@ export function efficiencySeries(
   const direct = new Map<string, number>();
   const temps = new Map<string, number>();
   const people = new Map<string, Set<string>>();
+  // A person named on more than one line in a day: their 7.5 h is divided
+  // between the lines by how many of that day's orders they finished on each
+  // — not by Std h, which would make the hours follow the output and every
+  // such line read the person's own efficiency whatever it did. So the lines
+  // add up to the floor's TOTAL, which counts the person once.
+  const shares = new Map<string, Map<string, number>>();
   const add = (m: Map<string, number>, key: string, v: number): void => {
     m.set(key, (m.get(key) ?? 0) + v);
   };
@@ -185,12 +191,21 @@ export function efficiencySeries(
       add(temps, `${d.day}|*`, tempHours);
     }
     for (const name of d.people) {
-      for (const key of [...(g ? [`${d.day}|${g}`] : []), `${d.day}|*`]) {
-        const held = people.get(key) ?? new Set<string>();
-        held.add(name.toLowerCase());
-        people.set(key, held);
-      }
+      const held = people.get(`${d.day}|*`) ?? new Set<string>();
+      held.add(name.toLowerCase());
+      people.set(`${d.day}|*`, held);
+      const who = `${d.day}|${name.toLowerCase()}`;
+      const byLine = shares.get(who) ?? new Map<string, number>();
+      byLine.set(g ?? '', (byLine.get(g ?? '') ?? 0) + 1);
+      shares.set(who, byLine);
     }
+  }
+  // People × 7.5 h per `day|line`, each person's day divided between their lines.
+  const estimates = new Map<string, number>();
+  for (const [who, byLine] of shares) {
+    const day = who.slice(0, who.indexOf('|'));
+    const orders = [...byLine.values()].reduce((t, k) => t + k, 0);
+    for (const [g, k] of byLine) if (g) add(estimates, `${day}|${g}`, (PRODUCTIVE_HOURS_PER_PERSON * k) / orders);
   }
   for (const e of input.attendance) {
     if (e.kind !== 'direct' || !inRange(e.day)) continue;
@@ -214,7 +229,7 @@ export function efficiencySeries(
         sheet += direct.get(key) ?? 0;
         coveredDays++;
       } else {
-        estimate += (people.get(key)?.size ?? 0) * PRODUCTIVE_HOURS_PER_PERSON;
+        estimate += g === '*' ? (people.get(key)?.size ?? 0) * PRODUCTIVE_HOURS_PER_PERSON : estimates.get(key) ?? 0;
         otherDays++;
       }
     }

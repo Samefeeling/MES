@@ -1743,6 +1743,10 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .assembly-kpi .kpi-bookings .kpi-table{table-layout:auto;min-width:0;width:100%}
 .assembly-kpi .kpi-bookings td,.assembly-kpi .kpi-bookings th{font-size:12px;white-space:nowrap}
 .assembly-kpi .kpi-bookings .kpi-work{white-space:normal;min-width:180px}
+.assembly-kpi .kpi-bookings thead th.kpi-c-sort{cursor:pointer;user-select:none}
+.assembly-kpi .kpi-bookings thead th.kpi-c-sort:hover{filter:brightness(1.12)}
+.kpi-c-sort-ind{margin-left:4px;font-size:9px;opacity:.55}
+.kpi-c-sort.is-sorted .kpi-c-sort-ind{opacity:1}
 
 /* ---- Maint → Machine / Team ------------------------------------------ */
 .mt-chip,.tm-owner,.tm-level{font-family:inherit;cursor:pointer}

@@ -4608,3 +4608,23 @@ button {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* Temps added before: one press adds them with what is left of their day. */
+.completed-temp-recent {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.completed-temp-pick {
+  border: 1px dashed #d97706;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 11px;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.completed-temp-pick:hover {
+  background: #fef3c7;
+}

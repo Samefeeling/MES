@@ -60,7 +60,7 @@ export interface CompletionSummary {
   people: number;
   /** Their names, as first written, in alphabetical order. */
   names: string[];
-  /** Distinct person × day pairs. */
+  /** Distinct person × day pairs — on a line or an order (completionsByLine), each person counting for their share of a day spent on several orders. */
   personDays: number;
   /** Temporary help: their names (distinct, alphabetical), and the hours they put in. */
   tempNames: string[];
@@ -299,7 +299,10 @@ export function filterCompletions(
   );
 }
 
-export function completionSummary(done: readonly CompletedOrderDay[]): CompletionSummary {
+export function completionSummary(
+  done: readonly CompletedOrderDay[],
+  ordersThatDay?: (person: string, day: string) => number,
+): CompletionSummary {
   const last = new Map<string, CompletedOrderDay>();
   for (const d of done) {
     const held = last.get(d.job);
@@ -315,7 +318,12 @@ export function completionSummary(done: readonly CompletedOrderDay[]): Completio
     if (!held || d.day < held.day) finishedOn.set(d.job, d);
   }
   const judged = [...finishedOn.values()].filter((d) => d.due !== null);
-  const personDays = new Set(done.flatMap((d) => d.people.map((p) => `${p.toLowerCase()}|${d.day}`))).size;
+  // With `ordersThatDay`, somebody on several orders in a day counts on each
+  // for their share of it (one order in three: a third of a person-day), so
+  // the orders of a line add up to the line.
+  const personDays = ordersThatDay
+    ? done.reduce((t, d) => t + d.people.reduce((u, p) => u + 1 / Math.max(1, ordersThatDay(p, d.day)), 0), 0)
+    : new Set(done.flatMap((d) => d.people.map((p) => `${p.toLowerCase()}|${d.day}`))).size;
   const stdHours = round(done.reduce((s, d) => s + d.stdHours, 0));
   // Only the hours somebody is named against count, a temp included.
   const namedHours = done.reduce((s, d) => s + (d.people.length || d.temps.length ? d.stdHours : 0), 0);
@@ -390,6 +398,11 @@ export function completionsByLine(
   }
   const rank = new Map(lineOrder.map((name, i) => [lineLabel(name).toUpperCase(), i]));
   const place = (line: string): number => rank.get(line.toUpperCase()) ?? lineOrder.length;
+  // How many of the day's orders each person is named on: their 7.5 h day is
+  // shared among them, on an order as on a line.
+  const count = new Map<string, number>();
+  for (const d of done) for (const p of d.people) count.set(`${p.toLowerCase()}|${d.day}`, (count.get(`${p.toLowerCase()}|${d.day}`) ?? 0) + 1);
+  const ordersThatDay = (person: string, day: string): number => count.get(`${person.toLowerCase()}|${day}`) ?? 1;
   return [...byLine.entries()]
     .sort(([a], [b]) => place(a) - place(b) || a.localeCompare(b))
     .map(([line, days]) => {
@@ -397,7 +410,7 @@ export function completionsByLine(
       for (const d of days) byJob.set(d.job, [...(byJob.get(d.job) ?? []), d]);
       return {
         line,
-        summary: completionSummary(days),
+        summary: completionSummary(days, ordersThatDay),
         orders: [...byJob.entries()]
           .map(([job, jobDays]) => ({
             job,
@@ -407,7 +420,7 @@ export function completionsByLine(
             lastDay: jobDays.reduce((a, d) => (d.day > a ? d.day : a), ''),
             due: jobDays.find((d) => d.due)?.due ?? null,
             finished: jobDays.some((d) => d.finished),
-            summary: completionSummary(jobDays),
+            summary: completionSummary(jobDays, ordersThatDay),
           }))
           .sort((a, b) => a.job.localeCompare(b.job)),
       };

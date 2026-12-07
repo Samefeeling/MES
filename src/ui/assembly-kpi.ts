@@ -109,6 +109,80 @@ export function periodRange(key: PeriodKey, now: Date): { from: string; to: stri
  */
 let chosen: { period: PeriodKey; from: string; to: string } | null = null;
 let chosenPerson: string | null = null;
+let chosenSort: CompletionSort | null = null;
+
+/** A column of the Completions list that sorts it. */
+export type CompletionSortKey =
+  | 'day' | 'job' | 'part' | 'description' | 'line' | 'orderQty' | 'qty' | 'std' | 'share'
+  | 'due' | 'mifot' | 'done' | 'finishedBy' | 'confirmedBy';
+export interface CompletionSort {
+  key: CompletionSortKey;
+  dir: 1 | -1;
+}
+
+/** Which way a column sorts when first pressed: names A → Z, figures most first, newest day first, earliest Due first, Late first. */
+const FIRST_DIR: Record<CompletionSortKey, 1 | -1> = {
+  day: -1, job: 1, part: 1, description: 1, line: 1, orderQty: -1, qty: -1, std: -1, share: -1,
+  due: 1, mifot: 1, done: -1, finishedBy: 1, confirmedBy: 1,
+};
+
+/** The sort after a column head is pressed: the same column turns round; another starts its own way. */
+export function nextCompletionSort(current: CompletionSort | null, key: CompletionSortKey): CompletionSort {
+  if (current?.key === key) return { key, dir: current.dir === 1 ? -1 : 1 };
+  return { key, dir: FIRST_DIR[key] };
+}
+
+/**
+ * The Completions list in the order picked: by the column, either way round,
+ * then by day and order. A row with nothing in the column (—) stays last
+ * either way. No sort picked: as read.
+ */
+export function sortCompletions(
+  rows: readonly CompletedOrderDay[],
+  sort: CompletionSort | null,
+  describe: (d: CompletedOrderDay) => string = (d) => d.description,
+): CompletedOrderDay[] {
+  if (!sort) return [...rows];
+  const value = (d: CompletedOrderDay): string | number | null => {
+    switch (sort.key) {
+      case 'day': return d.day;
+      case 'job': return d.job;
+      case 'part': return d.partNum || null;
+      case 'description': return describe(d) || null;
+      case 'line': return d.line || null;
+      case 'orderQty': return d.orderQty || null;
+      case 'qty': return d.qty;
+      case 'std': return d.stdHours;
+      case 'share': return d.people.length ? d.stdHours / d.people.length : null;
+      case 'due': return d.due || null;
+      case 'mifot': return d.onTime === null ? (d.due && !d.finished ? 1 : null) : d.onTime ? 2 : 0;
+      case 'done': return d.finished ? (d.assumedFull ? 1 : 2) : null;
+      case 'finishedBy': return d.people.join(', ') || null;
+      case 'confirmedBy': return d.confirmedBy || null;
+    }
+  };
+  const keyed = rows.map((d) => ({ d, v: value(d) }));
+  keyed.sort((a, b) => {
+    if (a.v === null || b.v === null) {
+      if (a.v !== null) return -1;
+      if (b.v !== null) return 1;
+    } else {
+      const c = typeof a.v === 'string' ? a.v.localeCompare(String(b.v), 'en', { numeric: true, sensitivity: 'base' }) : a.v - (b.v as number);
+      if (c) return c * sort.dir;
+    }
+    return b.d.day.localeCompare(a.d.day) || a.d.job.localeCompare(b.d.job);
+  });
+  return keyed.map((k) => k.d);
+}
+
+/** A Completions column head that sorts the list by it. */
+function sortHead(S: PageState, key: CompletionSortKey, label: string, title = ''): string {
+  const on = S.sort?.key === key;
+  const aria = on ? (S.sort!.dir === 1 ? 'ascending' : 'descending') : 'none';
+  return `<th class="kpi-c-sort${on ? ' is-sorted' : ''}" data-c-sort="${key}" tabindex="0" aria-sort="${aria}" title="${escapeHtml(
+    `${title ? `${title}. ` : ''}Press to sort by ${label}${on ? '; again to turn it round' : ''}`,
+  )}">${label}<span class="kpi-c-sort-ind" aria-hidden="true">${on ? (S.sort!.dir === 1 ? '▲' : '▼') : '↕'}</span></th>`;
+}
 let chosenLine: string | null = null;
 
 interface PageState {
@@ -127,6 +201,8 @@ interface PageState {
   /** The line picked in the main table (a layout key): puts that line alone on the chart, beside the Total. */
   line: string | null;
   job: string | null;
+  /** The Completions list's sort; null: as read. */
+  sort: CompletionSort | null;
   loading: boolean;
   error: string;
   roster: AssemblyRosterPerson[];
@@ -248,6 +324,43 @@ function metricCells(
 }
 
 /**
+ * The person-days behind hours of people × 7.5 h, as a figure a person reads
+ * ("13", "2.5", "0.33"). The hours come rounded to 0.1 h, and a share of a day
+ * is a simple fraction (a half, a third, a quarter …), so it is snapped back
+ * to one where that fits — 3.8 h is half a day, not 0.51.
+ */
+function personDaysOf(hours: number): number {
+  const days = hours / PRODUCTIVE_HOURS_PER_PERSON;
+  const snapped = Math.round(days * 24) / 24;
+  return Math.round((Math.abs(snapped * PRODUCTIVE_HOURS_PER_PERSON - hours) < 0.051 ? snapped : days) * 100) / 100;
+}
+
+/**
+ * What Used hours (and the Worked h tile) add up, line by line, ending in the
+ * total shown — e.g. "13 person-days × 7.5 h = 97.5 h (no timesheet yet)
+ * + 15.0 h temporary help = 112.5 h".
+ */
+export function hoursTitle(
+  p: { timesheetHours: number; estimatedHours: number; tempHours: number },
+  shared = 'somebody also on another line that day counts here for their share of the day, by orders',
+): string {
+  const parts = [
+    p.timesheetHours ? `${h(p.timesheetHours)} h from the timesheets` : '',
+    p.estimatedHours
+      ? `${personDaysOf(p.estimatedHours)} person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h = ${h(p.estimatedHours)} h (days with no timesheet yet${
+          Number.isInteger(personDaysOf(p.estimatedHours))
+            ? ''
+            : `; ${shared}`
+        })`
+      : '',
+    p.tempHours ? `${h(p.tempHours)} h temporary help` : '',
+  ].filter(Boolean);
+  if (!parts.length) return 'No hours';
+  const total = p.timesheetHours + p.estimatedHours + p.tempHours;
+  return parts.length > 1 ? `${parts.join('\n+ ')}\n= ${h(total)} h` : parts[0];
+}
+
+/**
  * Used hours, Std h / person-day and Efficiency. A line and the TOTAL take
  * them from `eff` — the Efficiency chart's own figure for the whole range, so
  * the two always agree: timesheet hours on days a timesheet covers, people ×
@@ -257,23 +370,21 @@ function metricCells(
 function usedCells(sum: CompletionSummary, eff: EffPoint | null, t: typeof ASSEMBLY_THRESHOLDS): string {
   if (!eff) {
     return (
-      `<td class="num${sum.hours ? ' kpi-est' : ''}" title="${h(sum.personDays * PRODUCTIVE_HOURS_PER_PERSON)} h people × ${PRODUCTIVE_HOURS_PER_PERSON} h${
-        sum.tempHours ? ` + ${h(sum.tempHours)} h temporary help` : ''
-      }">${sum.hours ? `${h(sum.hours)}*` : '—'}</td>` +
+      `<td class="num${sum.hours ? ' kpi-est' : ''}" title="${escapeHtml(
+        hoursTitle(
+          { timesheetHours: 0, estimatedHours: sum.personDays * PRODUCTIVE_HOURS_PER_PERSON, tempHours: sum.tempHours },
+          'somebody on several orders that day counts on each for their share of the day',
+        ),
+      )}">${sum.hours ? `${h(sum.hours)}*` : '—'}</td>` +
       cell(sum.perPersonDay === null ? '—' : sum.perPersonDay.toFixed(2)) +
       cell(pct(sum.efficiency), colourClass(sum.efficiency, t.effGreen, t.effAmber))
     );
   }
   const hours = pointHours(eff);
-  const parts = [
-    eff.timesheetHours ? `${h(eff.timesheetHours)} h from the timesheets` : '',
-    eff.estimatedHours ? `${h(eff.estimatedHours)} h people × ${PRODUCTIVE_HOURS_PER_PERSON} h (days no timesheet covers yet)` : '',
-    eff.tempHours ? `${h(eff.tempHours)} h temporary help` : '',
-  ].filter(Boolean);
   const estimated = eff.estimatedHours > 0;
   const perDay = hours > 0 ? sum.stdHours / (hours / PRODUCTIVE_HOURS_PER_PERSON) : null;
   return (
-    `<td class="num${estimated ? ' kpi-est' : ''}" title="${escapeHtml(parts.join(' + ') || 'No hours')}">${hours ? `${h(hours)}${estimated ? '*' : ''}` : '—'}</td>` +
+    `<td class="num${estimated ? ' kpi-est' : ''}" title="${escapeHtml(hoursTitle(eff))}">${hours ? `${h(hours)}${estimated ? '*' : ''}` : '—'}</td>` +
     cell(perDay === null ? '—' : perDay.toFixed(2)) +
     cell(pct(eff.efficiency), colourClass(eff.efficiency, t.effGreen, t.effAmber))
   );
@@ -428,13 +539,7 @@ function statTiles(sum: CompletionSummary, eff: EffPoint): string {
       'Worked h',
       hours ? `${h(hours)}${eff.estimatedHours > 0 ? '*' : ''}` : '—',
       '',
-      [
-        eff.timesheetHours ? `${h(eff.timesheetHours)} h from the timesheets` : '',
-        eff.estimatedHours ? `${h(eff.estimatedHours)} h people × ${PRODUCTIVE_HOURS_PER_PERSON} h (days no timesheet covers yet)` : '',
-        eff.tempHours ? `${h(eff.tempHours)} h temporary help` : '',
-      ]
-        .filter(Boolean)
-        .join(' + ') || 'No hours',
+      hoursTitle(eff),
     )}
     ${tile('People', n(sum.people))}
     ${tile('Std h / person-day', perDay === null ? '—' : perDay.toFixed(2))}
@@ -757,7 +862,15 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
   // A line picked in the main table narrows the Completions list too.
   const pickedLine = S.line ? lineGroup(S, S.line) : null;
   const pickedName = S.line ? S.layout.lineOf(S.line)?.name ?? S.line : '';
-  const shown = filterCompletions(done, filter).filter((d) => !pickedLine || lineGroup(S, d.line) === pickedLine);
+  // An order's description: its own row's, else the export's for that order —
+  // what the main table's Description shows on the order.
+  const csvDescription = new Map((S.history ?? []).filter((r) => r.jobNum && r.description).map((r) => [r.jobNum!, r.description!]));
+  const describe = (d: CompletedOrderDay): string => d.description || csvDescription.get(d.job) || '';
+  const shown = sortCompletions(
+    filterCompletions(done, filter).filter((d) => !pickedLine || lineGroup(S, d.line) === pickedLine),
+    S.sort,
+    describe,
+  );
   const person = filter.person;
   // A person's share of each completion: its Std h split equally among the
   // people who finished it — the figure their row in By person adds up.
@@ -953,16 +1066,28 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
     <div class="kpi-table-wrap kpi-bookings">
       <table class="summary-table kpi-table">
         <thead><tr>
-          <th>Completed</th><th>Order</th><th>Part</th><th>Line</th>
-          <th title="The order's quantity: Planning1.csv's ProdQty, kept in ASSY_Planning's OrderQty and written onto the completion when it was confirmed; — when the board did not know it then">Order qty</th>
-          <th title="Quantity finished on this completion (Epicor's labour entries of the day) — hover for the order's total to date">Qty</th><th>Std h</th>
-          ${person ? `<th title="${escapeHtml(person)}'s share: Std h ÷ the people who finished it">Share</th>` : ''}
-          <th>Due</th><th title="Made In Full, On Time — judged on the day the order was finished in full: Yes on or before its Due Date, Late after it. A part delivered after the Due Date is Late already; one before it is In progress.">MIFOT</th><th title="This day finished the order's whole quantity">Order done</th><th>Finished by</th><th>Confirmed by</th>
+          ${sortHead(S, 'day', 'Completed')}${sortHead(S, 'job', 'Order')}${sortHead(S, 'part', 'Part')}
+          ${sortHead(S, 'description', 'Description', "The part's description, its first six words (hover for all of it) — as the main table shows it on the order")}
+          ${sortHead(S, 'line', 'Line')}
+          ${sortHead(S, 'orderQty', 'Order qty', "The order's quantity: Planning1.csv's ProdQty, kept in ASSY_Planning's OrderQty and written onto the completion when it was confirmed; — when the board did not know it then")}
+          ${sortHead(S, 'qty', 'Qty', "Quantity finished on this completion (Epicor's labour entries of the day) — hover for the order's total to date")}${sortHead(S, 'std', 'Std h')}
+          ${person ? sortHead(S, 'share', 'Share', `${person}'s share: Std h ÷ the people who finished it`) : ''}
+          ${sortHead(S, 'due', 'Due')}${sortHead(
+            S,
+            'mifot',
+            'MIFOT',
+            'Made In Full, On Time — judged on the day the order was finished in full: Yes on or before its Due Date, Late after it. A part delivered after the Due Date is Late already; one before it is In progress',
+          )}${sortHead(S, 'done', 'Order done', "This day finished the order's whole quantity")}${sortHead(S, 'finishedBy', 'Finished by')}${sortHead(
+            S,
+            'confirmedBy',
+            'Confirmed by',
+          )}
         </tr></thead>
         <tbody>${shown
           .map(
             (d) => `<tr>
-              <td>${au(d.day)}</td><td>${jobButton(d.job, filter.job)}</td><td>${escapeHtml(d.partNum)}</td><td>${escapeHtml(d.line)}</td>
+              <td>${au(d.day)}</td><td>${jobButton(d.job, filter.job)}</td><td>${escapeHtml(d.partNum)}</td>
+              <td class="kpi-material"${describe(d) ? ` title="${escapeHtml(describe(d))}"` : ''}>${escapeHtml(firstWords(describe(d))) || '—'}</td><td>${escapeHtml(d.line)}</td>
               <td class="num">${d.orderQty ? n(d.orderQty) : '—'}</td>
               <td class="num"${d.doneToDate != null ? ` title="${escapeHtml(`${n(d.doneToDate)} done to date${d.orderQty ? ` of ${n(d.orderQty)}` : ''}`)}"` : ''}>${n(d.qty)}</td><td class="num">${h(d.stdHours)}</td>
               ${person ? `<td class="num">${share(d).toFixed(2)}</td>` : ''}
@@ -976,7 +1101,7 @@ function detailTables(done: readonly CompletedOrderDay[], S: PageState): string 
           )
           .join('')}</tbody>${
           filterNote && shown.length
-            ? `<tfoot><tr class="kpi-total"><th colspan="5">TOTAL</th><td class="num">${n(
+            ? `<tfoot><tr class="kpi-total"><th colspan="6">TOTAL</th><td class="num">${n(
                 shown.reduce((a, d) => a + d.qty, 0),
               )}</td><td class="num">${h(shown.reduce((a, d) => a + d.stdHours, 0))}</td>${
                 person ? `<td class="num">${shown.reduce((a, d) => a + share(d), 0).toFixed(2)}</td>` : ''
@@ -1043,7 +1168,7 @@ export function assemblyFloorTotals(dal: AssemblyDataLayer, from: string, to: st
       dal.history ? dal.history().catch(() => null) : Promise.resolve(null),
     ]);
     const S: PageState = {
-      period: 'custom', from, to, rows, expanded: new Set(), person: null, line: null, job: null,
+      period: 'custom', from, to, rows, expanded: new Set(), person: null, line: null, job: null, sort: null,
       loading: false, error: '',
       roster: roster?.people ?? [], rosterWarning: null,
       layout: lineLayout(roster?.layout ?? undefined), crew: roster?.crew ?? null,
@@ -1071,6 +1196,7 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
     person: chosenPerson,
     line: chosenLine,
     job: null,
+    sort: chosenSort,
     loading: true,
     error: '',
     roster: [],
@@ -1174,12 +1300,12 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
             </colgroup>
             <thead><tr>
               <th class="kpi-machine-head">Line</th>
-              <th title="The part's description, its first six words (hover for all of it) — on each order under a line">Material</th>
+              <th title="The part's description, its first six words (hover for all of it) — on each order under a line; the same as the Completions list's Description">Description</th>
               <th title="Distinct orders with a completion in the period">Orders</th>
               <th title="Quantity Epicor shows finished">Qty</th>
               <th title="Standard hours of that quantity, as Epicor values it">Std h</th>
               <th title="A line and the TOTAL: people named on its completions / people the Assembly board's plan has on it (dragged to its lane, or allocated to its orders). An order: people named as having finished it.">People</th>
-              <th title="A line and the TOTAL: direct hours from the timesheets on the days one covers (they arrive a week late), else the people named on its completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate); temporary help's hours on top. An order: people × ${PRODUCTIVE_HOURS_PER_PERSON} h and its temps' hours. The Efficiency chart's hours.">Used hours</th>
+              <th title="A line and the TOTAL: direct hours from the timesheets on the days one covers (they arrive a week late), else the people named on its completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate) — somebody named on two lines in a day has their day divided between them by the number of orders they finished on each, so the lines add up to the TOTAL; temporary help's hours on top (a temp's day counted once). Hover a figure for what it adds up. An order: people × ${PRODUCTIVE_HOURS_PER_PERSON} h, each for their share of the day when on several orders, and its temps' hours. The Efficiency chart's hours.">Used hours</th>
               <th title="Std h per ${PRODUCTIVE_HOURS_PER_PERSON} h of Used hours">Std h / person-day</th>
               <th title="Std h ÷ Used hours — on a line and the TOTAL, the Efficiency chart's figure for the whole of From–To">Efficiency</th>
               <th title="Made In Full, On Time: orders finished in full on or before their Due Date ÷ orders finished in full with a Due Date. Hover a figure for the late orders.">MIFOT</th>
@@ -1200,8 +1326,8 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
           <div><b>Late orders</b> = the orders finished in full in the period after their Due Date (hover for which); <b>Worked h</b> = the TOTAL's Used hours — timesheet direct hours, else people × ${PRODUCTIVE_HOURS_PER_PERSON} h (*), and temporary help's.</div>
           <div>Every figure comes from <code>ASSY_CompletedJobs</code>: one row per order finished on a day — what <code>CompletedJobs.csv</code> shows reported (every planner but PMD), once a supervisor has confirmed who finished it in the Assembly board's <b>✓ Completed</b> dialog. A big order finished over several days has a row for each day and is <b>one</b> order in every count.</div>
           <div><b>Qty</b> and <b>Std h</b> are Epicor's (<code>LaborDtl_LaborQty</code>, <code>LaborDtl_LaborHrs</code> — standard hours, not clocked time).</div>
-          <div><b>Material</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. Press a line's name to see it alone on the Efficiency chart, to narrow By person to the people planned on it or named on its completions, and the Completions list to its orders. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
-          <div><b>Used hours</b> on a line and the TOTAL = direct hours from the timesheets on the days one covers, else person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate), a person-day being one person named on at least one completion on one day; temporary help's hours on top. On an order: person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h and its temps' hours. <b>Std h / person-day</b> = Std h per ${PRODUCTIVE_HOURS_PER_PERSON} h of Used hours, and <b>Efficiency 🟢🟡🔴</b> = Std h ÷ Used hours — ${PRODUCTIVE_HOURS_PER_PERSON} h being the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
+          <div><b>Description</b> is the part's description, its first six words (hover for all of it), on each order under a line. <b>People</b> on a line and the TOTAL is <b>worked / planned</b>: worked = the people named on its completions in the period (the TOTAL counts each person once); planned = the people the Assembly board's plan has on that line — exactly as the board's lanes show them — the lane the supervisor dragged them to, else the line of the order they are allocated to that day (the line it was placed on, else the line its completions name), else the lane the board first put them on (the first line their <code>ASSY_Operator</code> Skills name), over the days of From–To — supervisors and managers excepted, leave included. Red: fewer worked than planned; hover for how many of the planned were on leave. A line with people planned and nothing confirmed still has a row. Press a line's name to see it alone on the Efficiency chart, to narrow By person to the people planned on it or named on its completions, and the Completions list to its orders. On an order, People is who finished it. Drag a column header's right edge to resize it; double-click the edge to reset.</div>
+          <div><b>Used hours</b> on a line and the TOTAL = direct hours from the timesheets on the days one covers, else person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h (* = partly that estimate), a person-day being one person named on at least one completion on one day — on a line, somebody named on two lines that day counts there for their share of the day, by the number of orders they finished on each, so the lines add up to the TOTAL; temporary help's hours on top, a temp's day counted once however many orders they are on. Hover a Used hours figure for what it adds up. On an order: person-days × ${PRODUCTIVE_HOURS_PER_PERSON} h and its temps' hours, somebody on several orders that day counting on each for their share of it, so the orders add up to their line. <b>Std h / person-day</b> = Std h per ${PRODUCTIVE_HOURS_PER_PERSON} h of Used hours, and <b>Efficiency 🟢🟡🔴</b> = Std h ÷ Used hours — ${PRODUCTIVE_HOURS_PER_PERSON} h being the 07:00–15:30 shift less morning tea and lunch — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.effGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.effAmber}%. Per person, an order's Std h is shared equally among the people who finished it. It counts finished work only, so a day spent on an order finished on a later day earns nothing here.</div>
           <div><b>MIFOT 🟢🟡🔴</b> (Made In Full, On Time) = orders finished in full in the period on or before their <b>Due Date</b> ÷ orders finished in full with a Due Date. An order is judged once, on the day it was finished in full (<b>Order done</b>); hover a MIFOT figure for the orders finished late. In the Completions list's MIFOT column, a part of an order delivered after its Due Date is already <b>Late</b>, and one before it is <b>In progress</b> — 🟢 ≥ ${ASSEMBLY_THRESHOLDS.onTimeGreen}% · 🟡 ≥ ${ASSEMBLY_THRESHOLDS.onTimeAmber}%. <b>Order done</b> marks the day the order was finished in full: the quantity reported on it to that day reached its <b>Order qty</b> (Planning1.csv's ProdQty, kept in ASSY_Planning's OrderQty and written onto the completion when it was confirmed); the quantity reported is CompletedJobs.csv's LaborQty; or, when the order's quantity is not known at all, its last completion in the period — nothing says it was a part (<b>Yes*</b>). Only a completion with something of the order left after it is a part (<b>In progress</b>; hover for how much was left).</div>
           <div><b>By person</b> lists everyone on <code>ASSY_Operator</code> (supervisors and managers excepted). <b>Plan</b> is the line the board's plan has them on (hover for why — dragged, an order, or their Skills; ↗ named on another line's completions too). <b>Leave</b> is the days they are on leave in the period — booked annual leave (<code>PlannedAnnualLeave</code>), days marked off on the board, and the leave lines of payroll's timesheets. Somebody named on no confirmed completion is <b>On leave</b> when they have leave and no direct hour in the period, else <b>No completion</b> (with their direct hours when the timesheets have them; indirect-only time is No completion too).</div>
           <div><b>Timesheets</b> are payroll's weekly exports in the <code>Attendance</code> folder beside Planning.csv (sheet <code>Export</code>), matched to people by <code>EmployeeId</code> on ASSY_Operator. <b>Direct h</b> = Total Duration of the lines at a Direct location (the 54-minute break already out of it), leave and Indirect excepted. By person's <b>Hours</b> are a person's direct hours on the days a timesheet of theirs covers, and ${PRODUCTIVE_HOURS_PER_PERSON} h for each other day they are named on a completion (marked *); their Efficiency is Std h ÷ Hours. <b>Efficiency</b> (the chart) covers From–To in days (up to 14 days), weeks (up to 26 weeks) or months: Std h of the confirmed completions ÷ hours, by line — the same figures as the main table's lines and TOTAL — on a day a timesheet covers, the direct hours attended (a person's hours go to their line on the board, else the first line of their Skills); on any other day, the people confirmed on that day's completions × ${PRODUCTIVE_HOURS_PER_PERSON} h (hollow points).</div>
@@ -1253,6 +1379,21 @@ export async function renderAssemblyKpi(dal: AssemblyDataLayer): Promise<void> {
         render();
       }),
     );
+    // A Completions column head sorts the list by it; pressed again, the other way.
+    app.querySelectorAll<HTMLElement>('[data-c-sort]').forEach((th) => {
+      const sortBy = (): void => {
+        S.sort = chosenSort = nextCompletionSort(S.sort, th.dataset.cSort as CompletionSortKey);
+        render();
+        app.querySelector<HTMLElement>(`[data-c-sort="${th.dataset.cSort}"]`)?.focus({ preventScroll: true });
+      };
+      th.addEventListener('click', sortBy);
+      th.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          sortBy();
+        }
+      });
+    });
     app.querySelector<HTMLButtonElement>('[data-person-clear]')?.addEventListener('click', () => {
       S.person = null;
       chosenPerson = null;
