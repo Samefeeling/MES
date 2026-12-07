@@ -32,6 +32,8 @@ export class FakeSharePoint {
   private fileTimes = new Map<string, string>();
   private fileWrites = 0;
   private absent = new Set<string>();
+  /** Columns given a type by a test (`columnType`): `list|name` → type and default. */
+  private typed = new Map<string, { type: string; defaultValue: string | null }>();
   private nextId = 1;
   /** Every request made, in order. */
   readonly calls: WireCall[] = [];
@@ -58,6 +60,17 @@ export class FakeSharePoint {
    */
   withoutColumn(title: string, name: string): this {
     this.absent.add(`${title}|${name}`);
+    return this;
+  }
+
+  /**
+   * A column of a set type — e.g. a Choice column — listed by `/fields` with
+   * that type and default, and refusing a true/false or a number unless it is
+   * Boolean / Number, as SharePoint refuses it ("Cannot convert a primitive
+   * value to the expected type 'Edm.String'").
+   */
+  columnType(title: string, name: string, type: string, defaultValue: string | null = null): this {
+    this.typed.set(`${title}|${name}`, { type, defaultValue });
     return this;
   }
 
@@ -132,14 +145,34 @@ export class FakeSharePoint {
       return json({ d: { Title: title, ListItemEntityTypeFullName: `SP.Data.${title.replace(/[^A-Za-z0-9]/g, '_')}ListItem` } });
     }
     if (path === '/fields' && method === 'GET') {
-      const names = new Set(rows.flatMap((row) => Object.keys(row)));
+      const declared = [...this.typed.keys()].filter((k) => k.startsWith(`${title}|`)).map((k) => k.slice(title.length + 1));
+      const names = new Set([...rows.flatMap((row) => Object.keys(row)), ...declared]);
       // Typed the way SharePoint types them: a column holding true/false is
       // Yes/No (Boolean), one holding numbers is Number, the rest Text.
       const typeOf = (name: string): string => {
+        const set = this.typed.get(`${title}|${name}`);
+        if (set) return set.type;
         const v = rows.map((row) => row[name]).find((x) => x !== null && x !== undefined);
         return typeof v === 'boolean' ? 'Boolean' : typeof v === 'number' ? 'Number' : 'Text';
       };
-      return json({ d: { results: [...names].map((name) => ({ InternalName: name, StaticName: name, Title: name, TypeAsString: typeOf(name) })) } });
+      return json({
+        d: {
+          results: [...names].map((name) => ({
+            InternalName: name,
+            StaticName: name,
+            Title: name,
+            TypeAsString: typeOf(name),
+            ...(this.typed.has(`${title}|${name}`) ? { DefaultValue: this.typed.get(`${title}|${name}`)!.defaultValue } : {}),
+          })),
+        },
+      });
+    }
+    if ((path === '/items' && method === 'POST') || (/^\/items\(\d+\)$/.test(path) && method === 'MERGE')) {
+      const wrong = Object.entries(body ?? {}).find(([name, v]) => {
+        const set = this.typed.get(`${title}|${name}`);
+        return set && ((typeof v === 'boolean' && set.type !== 'Boolean') || (typeof v === 'number' && !/^(Number|Currency)$/.test(set.type)));
+      });
+      if (wrong) return spError(400, "An unexpected 'PrimitiveValue' node was found. Cannot convert a primitive value to the expected type 'Edm.String'.");
     }
     if (path === '/items' && method === 'GET') {
       const params = new URLSearchParams(query.replace(/\+/g, '%2B'));

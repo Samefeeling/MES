@@ -133,6 +133,12 @@ export class SharePointProduction extends SharePointPlanning {
   protected scheduleAttainFraction: Promise<boolean> | null = null;
   /** Once per session: which PMD_Production column the Reopened flag lives in. */
   protected reopenedColumn: Promise<void> | null = null;
+  /**
+   * The Reopened column is a Choice or text column holding "Yes"/"No" — not
+   * a Yes/No (Boolean) column — so the flag is written and read as those
+   * words. Set by resolveReopenedColumn.
+   */
+  protected reopenedAsText = false;
 
   protected rehydrateEditCache(): void {
     if (typeof localStorage === 'undefined') return;
@@ -944,7 +950,9 @@ export class SharePointProduction extends SharePointPlanning {
       // by mistake, a string like "Yes" must NOT read as reopened — that would
       // unlock the row everywhere and hide it from the KPIs (locked-only view)
       // with no way to clear it (boolean writes 400 on a text column).
-      reopened: F.reopened ? r[F.reopened] === true : false,
+      // A Choice/text Reopened column (reopenedAsText) holds the words this
+      // app writes there — "Yes" reopened, "No" signed — so it can be cleared.
+      reopened: !F.reopened ? false : this.reopenedAsText ? /^\s*(yes|true)\s*$/i.test(str(r[F.reopened])) : r[F.reopened] === true,
       jobLeft: F.jobLeft && r[F.jobLeft] != null ? num(r[F.jobLeft]) : -1,
       shiftTarget: F.shiftTarget && r[F.shiftTarget] != null ? num(r[F.shiftTarget]) : -1,
       vsPlan: F.vsPlan && r[F.vsPlan] != null ? num(r[F.vsPlan]) : -1,
@@ -1038,8 +1046,10 @@ export class SharePointProduction extends SharePointPlanning {
    *
    * So the list is asked once: the Yes/No column called Reopened (display
    * name, or internal name Reopened, Reopened0, …) is the one read and
-   * written. Columns called Reopened but none of them Yes/No: the flag is
-   * not written at all, and nothing is said about it. No column called
+   * written. None of them Yes/No but one a Choice or text column (a Choice
+   * of "Yes" / "No" looks the same on screen, and refuses true/false): the
+   * flag is written there as the words Yes / No. Neither: the flag is not
+   * written at all, and nothing is said about it. No column called
    * Reopened, a list that does not say its columns' types, or one that
    * cannot be asked: the configured name stands, and a missing column is
    * dropped quietly as before.
@@ -1047,8 +1057,8 @@ export class SharePointProduction extends SharePointPlanning {
   protected resolveReopenedColumn(): Promise<void> {
     if (!this.F.production.reopened) return Promise.resolve();
     this.reopenedColumn ??= this.getJson<{
-      d: { results: Array<{ Title: string; InternalName: string; TypeAsString?: string }> };
-    }>(`${this.listUrl(LISTS.production)}/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString`).then(
+      d: { results: Array<{ Title: string; InternalName: string; TypeAsString?: string; DefaultValue?: string | null }> };
+    }>(`${this.listUrl(LISTS.production)}/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue`).then(
       (res) => {
         const configured = this.F.production.reopened;
         const all = Array.isArray(res?.d?.results) ? res.d.results : [];
@@ -1066,9 +1076,23 @@ export class SharePointProduction extends SharePointPlanning {
           named.find((f) => yesNo(f) && f.InternalName === configured) ??
           named.find((f) => yesNo(f) && String(f.Title ?? '').trim().toLowerCase() === 'reopened') ??
           named.find(yesNo);
-        const field = hit ? hit.InternalName : '';
+        // No Yes/No one: a Choice or text column called Reopened (a Choice of
+        // Yes / No reads as "set to Yes/No" on screen) takes the words.
+        // Not one whose default is Yes: every row written without the flag
+        // (each sign-off, while true/false was being refused) holds it, and
+        // would read as reopened — unlocked everywhere, out of the KPIs.
+        const wordy = (f: { TypeAsString?: string; DefaultValue?: string | null }): boolean =>
+          /^(Choice|Text)$/.test(String(f.TypeAsString)) && !/^\s*(yes|true)\s*$/i.test(String(f.DefaultValue ?? ''));
+        const words = hit
+          ? undefined
+          : named.find((f) => wordy(f) && f.InternalName === configured) ?? named.find(wordy);
+        if (words) {
+          this.reopenedAsText = true;
+          console.info(`[pmd] PMD_Production: Reopened is a ${words.TypeAsString} column ('${words.InternalName}') — the flag is written as Yes / No.`);
+        }
+        const field = hit ? hit.InternalName : words ? words.InternalName : '';
         if (field === configured) return;
-        if (!hit) {
+        if (!field) {
           console.warn(`[pmd] PMD_Production has no Yes/No column called Reopened — the reopened flag is not written.`);
         } else {
           console.info(`[pmd] PMD_Production: the Reopened flag is in column '${field}'.`);

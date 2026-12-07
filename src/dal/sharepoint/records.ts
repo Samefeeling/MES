@@ -539,7 +539,7 @@ export class SharePointRecords extends SharePointProduction {
   ): Promise<void> {
     await this.resolveReopenedColumn();
     if (!this.F.production.reopened) return;
-    await this.setProductionColumn(machineCode, shiftId, jobNumber, this.F.production.reopened, value);
+    await this.setProductionColumn(machineCode, shiftId, jobNumber, this.F.production.reopened, this.reopenedAsText ? (value ? 'Yes' : 'No') : value);
   }
 
   /** Narrow single-column MERGE onto every PMD_Production row of a
@@ -701,7 +701,7 @@ export class SharePointRecords extends SharePointProduction {
     // Reopened (PMD_Production only). Written explicitly on sign-off (false,
     // re-locks the row) and unlock (true). undefined on live pushes leaves
     // the column untouched.
-    if (F.reopened && h.reopened !== undefined) body[F.reopened] = h.reopened;
+    if (F.reopened && h.reopened !== undefined) body[F.reopened] = this.reopenedAsText ? (h.reopened ? 'Yes' : 'No') : h.reopened;
     // PlannedStart (PMD_Production only). Only write a known value —
     // never blank an existing one via MERGE when planning has since
     // dropped the order.

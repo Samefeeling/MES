@@ -32,7 +32,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
@@ -138,7 +138,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
@@ -232,7 +232,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
@@ -452,7 +452,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
@@ -492,7 +492,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
@@ -534,7 +534,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
@@ -762,7 +762,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString,DefaultValue",
   },
   {
     "method": "GET",
