@@ -299,9 +299,75 @@ export function filterCompletions(
   );
 }
 
+/**
+ * How each person's 7.5 h day is divided between the lines they finished
+ * orders on, per day: `person (lower case)|day|line` → hours ('' = no line).
+ * Somebody on one line has all 7.5 h there. Somebody on several:
+ *
+ * - a line they are alone on that day (nobody else named, no temp) gets its
+ *   Std h — the hours that put it at 100% — and what is left of the 7.5 h
+ *   goes to their other lines, by the number of orders they finished on each;
+ * - lines they are alone on that need 7.5 h or more between them: the 7.5 h
+ *   is split evenly between all their lines;
+ * - alone on every line and less than 7.5 h needed: the rest is spread over
+ *   them by orders too (each then a little under 100%), so the lines always
+ *   add up to the person's day — and to the floor's TOTAL, which counts them
+ *   once.
+ */
+export function personLineHours(
+  done: readonly CompletedOrderDay[],
+  lineOf: (d: CompletedOrderDay) => string | null = (d) => d.line || null,
+): Map<string, number> {
+  const DAY = PRODUCTIVE_HOURS_PER_PERSON;
+  // Everyone on each line each day, and what each person did on each.
+  const crew = new Map<string, { names: Set<string>; temps: boolean; std: number }>();
+  const mine = new Map<string, Map<string, number>>();
+  for (const d of done) {
+    const line = lineOf(d) ?? '';
+    const at = `${d.day}|${line}`;
+    const c = crew.get(at) ?? { names: new Set<string>(), temps: false, std: 0 };
+    for (const p of d.people) c.names.add(p.toLowerCase());
+    c.temps ||= d.temps.length > 0;
+    c.std += d.stdHours;
+    crew.set(at, c);
+    for (const p of d.people) {
+      const who = `${p.toLowerCase()}|${d.day}`;
+      const lines = mine.get(who) ?? new Map<string, number>();
+      lines.set(line, (lines.get(line) ?? 0) + 1);
+      mine.set(who, lines);
+    }
+  }
+  const out = new Map<string, number>();
+  for (const [who, lines] of mine) {
+    const day = who.slice(who.lastIndexOf('|') + 1);
+    const give = (line: string, h: number): void => {
+      out.set(`${who}|${line}`, (out.get(`${who}|${line}`) ?? 0) + h);
+    };
+    if (lines.size === 1) {
+      give([...lines.keys()][0], DAY);
+      continue;
+    }
+    const alone = [...lines.keys()].filter((line) => {
+      const c = crew.get(`${day}|${line}`)!;
+      return line !== '' && c.names.size === 1 && !c.temps;
+    });
+    const need = alone.reduce((t, line) => t + crew.get(`${day}|${line}`)!.std, 0);
+    if (need >= DAY) {
+      for (const line of lines.keys()) give(line, DAY / lines.size);
+      continue;
+    }
+    for (const line of alone) give(line, crew.get(`${day}|${line}`)!.std);
+    const others = [...lines].filter(([line]) => !alone.includes(line));
+    const pool = others.length ? others : [...lines];
+    const orders = pool.reduce((t, [, k]) => t + k, 0);
+    for (const [line, k] of pool) give(line, ((DAY - need) * k) / orders);
+  }
+  return out;
+}
+
 export function completionSummary(
   done: readonly CompletedOrderDay[],
-  ordersThatDay?: (person: string, day: string) => number,
+  shareOf?: (person: string, d: CompletedOrderDay) => number,
 ): CompletionSummary {
   const last = new Map<string, CompletedOrderDay>();
   for (const d of done) {
@@ -318,11 +384,11 @@ export function completionSummary(
     if (!held || d.day < held.day) finishedOn.set(d.job, d);
   }
   const judged = [...finishedOn.values()].filter((d) => d.due !== null);
-  // With `ordersThatDay`, somebody on several orders in a day counts on each
-  // for their share of it (one order in three: a third of a person-day), so
-  // the orders of a line add up to the line.
-  const personDays = ordersThatDay
-    ? done.reduce((t, d) => t + d.people.reduce((u, p) => u + 1 / Math.max(1, ordersThatDay(p, d.day)), 0), 0)
+  // With `shareOf`, each person counts on a completion for the part of a
+  // person-day it holds (personLineHours), so the orders of a line add up to
+  // the line, and the lines to the floor.
+  const personDays = shareOf
+    ? done.reduce((t, d) => t + d.people.reduce((u, p) => u + shareOf(p, d), 0), 0)
     : new Set(done.flatMap((d) => d.people.map((p) => `${p.toLowerCase()}|${d.day}`))).size;
   const stdHours = round(done.reduce((s, d) => s + d.stdHours, 0));
   // Only the hours somebody is named against count, a temp included.
@@ -398,11 +464,14 @@ export function completionsByLine(
   }
   const rank = new Map(lineOrder.map((name, i) => [lineLabel(name).toUpperCase(), i]));
   const place = (line: string): number => rank.get(line.toUpperCase()) ?? lineOrder.length;
-  // How many of the day's orders each person is named on: their 7.5 h day is
-  // shared among them, on an order as on a line.
+  // Each person's day on each line (personLineHours), shared equally by the
+  // orders they finished on that line that day.
+  const hours = personLineHours(done);
   const count = new Map<string, number>();
-  for (const d of done) for (const p of d.people) count.set(`${p.toLowerCase()}|${d.day}`, (count.get(`${p.toLowerCase()}|${d.day}`) ?? 0) + 1);
-  const ordersThatDay = (person: string, day: string): number => count.get(`${person.toLowerCase()}|${day}`) ?? 1;
+  const at = (p: string, d: CompletedOrderDay): string => `${p.toLowerCase()}|${d.day}|${d.line || ''}`;
+  for (const d of done) for (const p of d.people) count.set(at(p, d), (count.get(at(p, d)) ?? 0) + 1);
+  const shareOf = (p: string, d: CompletedOrderDay): number =>
+    (hours.get(at(p, d)) ?? PRODUCTIVE_HOURS_PER_PERSON) / PRODUCTIVE_HOURS_PER_PERSON / (count.get(at(p, d)) ?? 1);
   return [...byLine.entries()]
     .sort(([a], [b]) => place(a) - place(b) || a.localeCompare(b))
     .map(([line, days]) => {
@@ -410,7 +479,7 @@ export function completionsByLine(
       for (const d of days) byJob.set(d.job, [...(byJob.get(d.job) ?? []), d]);
       return {
         line,
-        summary: completionSummary(days, ordersThatDay),
+        summary: completionSummary(days, shareOf),
         orders: [...byJob.entries()]
           .map(([job, jobDays]) => ({
             job,
@@ -420,7 +489,7 @@ export function completionsByLine(
             lastDay: jobDays.reduce((a, d) => (d.day > a ? d.day : a), ''),
             due: jobDays.find((d) => d.due)?.due ?? null,
             finished: jobDays.some((d) => d.finished),
-            summary: completionSummary(jobDays, ordersThatDay),
+            summary: completionSummary(jobDays, shareOf),
           }))
           .sort((a, b) => a.job.localeCompare(b.job)),
       };

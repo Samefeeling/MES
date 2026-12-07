@@ -17,7 +17,7 @@
  * A bucket can mix the two; each point says which it rests on (`basis`).
  */
 
-import { mondayOf, type CompletedOrderDay } from './assembly-completions';
+import { mondayOf, personLineHours, type CompletedOrderDay } from './assembly-completions';
 import { HISTORY_GROUPS, historyGroup, isAssessedGroup, type HistoryGroup, type HistoryRow } from './assembly-history';
 import type { AttendanceEntry } from './attendance';
 import { PRODUCTIVE_HOURS_PER_PERSON } from './assembly-metrics';
@@ -159,12 +159,8 @@ export function efficiencySeries(
   const direct = new Map<string, number>();
   const temps = new Map<string, number>();
   const people = new Map<string, Set<string>>();
-  // A person named on more than one line in a day: their 7.5 h is divided
-  // between the lines by how many of that day's orders they finished on each
-  // — not by Std h, which would make the hours follow the output and every
-  // such line read the person's own efficiency whatever it did. So the lines
-  // add up to the floor's TOTAL, which counts the person once.
-  const shares = new Map<string, Map<string, number>>();
+  // The completions counted, for dividing each person's day between lines.
+  const counted: CompletedOrderDay[] = [];
   const add = (m: Map<string, number>, key: string, v: number): void => {
     m.set(key, (m.get(key) ?? 0) + v);
   };
@@ -194,18 +190,16 @@ export function efficiencySeries(
       const held = people.get(`${d.day}|*`) ?? new Set<string>();
       held.add(name.toLowerCase());
       people.set(`${d.day}|*`, held);
-      const who = `${d.day}|${name.toLowerCase()}`;
-      const byLine = shares.get(who) ?? new Map<string, number>();
-      byLine.set(g ?? '', (byLine.get(g ?? '') ?? 0) + 1);
-      shares.set(who, byLine);
     }
+    counted.push(d);
   }
-  // People × 7.5 h per `day|line`, each person's day divided between their lines.
+  // People × 7.5 h per `day|line`, a person on several lines that day divided
+  // between them (personLineHours: a line they are alone on at 100% first).
   const estimates = new Map<string, number>();
-  for (const [who, byLine] of shares) {
-    const day = who.slice(0, who.indexOf('|'));
-    const orders = [...byLine.values()].reduce((t, k) => t + k, 0);
-    for (const [g, k] of byLine) if (g) add(estimates, `${day}|${g}`, (PRODUCTIVE_HOURS_PER_PERSON * k) / orders);
+  for (const [key, hours] of personLineHours(counted, lineOfDone)) {
+    const [, day, ...rest] = key.split('|');
+    const g = rest.join('|');
+    if (g) add(estimates, `${day}|${g}`, hours);
   }
   for (const e of input.attendance) {
     if (e.kind !== 'direct' || !inRange(e.day)) continue;

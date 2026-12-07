@@ -51,6 +51,18 @@ describe('Epicor completions on KPIs · Assembly', () => {
     ]);
   });
 
+  it('somebody alone on one line that day: that order at 100% first, the rest of the day on the other line', () => {
+    const done = completedOrderDays([
+      row({ job: 'J1', epicor: epicor({ hours: 3, people: ['Yen'] }) }),
+      row({ id: '2', job: 'J2', line: 'Table', epicor: epicor({ hours: 18, people: ['Yen', 'Bo'] }) }),
+    ]);
+    const [assembly, table] = completionsByLine(done, ['Assembly', 'Table']);
+    // Yen: 3 h on Assembly (0.4 of a day), 4.5 h on Table (0.6) beside Bo.
+    expect([assembly.orders[0].summary.personDays, assembly.orders[0].summary.efficiency]).toEqual([0.4, 100]);
+    expect(table.orders[0].summary.personDays).toBeCloseTo(1.6, 6);
+    expect(assembly.summary.personDays + table.summary.personDays).toBeCloseTo(completionSummary(done).personDays, 6);
+  });
+
   it('judges On time per order: the day it was finished in full against its Due Date', () => {
     // Due 20/11. J1 part on the 17th, finished on the 21st: late. J4 finished
     // on the 19th: on time. J5 part on the 18th, not finished: not judged.

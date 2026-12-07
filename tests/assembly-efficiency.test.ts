@@ -70,20 +70,41 @@ describe('efficiency: timesheet hours where there are timesheets, people × 7.5 
     ]);
   });
 
-  it('a person on two lines in a day: their 7.5 h is divided by the orders on each, so the lines add up to the floor', () => {
+  describe('a person on two lines in a day: the lines add up to the floor', () => {
     const day = '2026-11-10';
-    const shared = {
-      ...input,
-      rows: null,
-      done: [done(day, 'Assembly', ['Yen'], 3), done(day, 'Table', ['Yen', 'Bo'], 18), done(day, 'Table', ['Yen', 'Bo'], 4)],
-    };
     const [bucket] = chartBuckets(day, day).buckets;
-    const out = efficiencySeries(shared, [bucket]);
-    const est = (name: string) => out.lines.find((l) => l.name === name)!.points[0].estimatedHours;
-    // Yen: one order on Assembly, two on Table → 2.5 h and 5 h, whatever their Std h; Bo 7.5 h on Table.
-    expect(est('Assembly')).toBe(2.5);
-    expect(est('Table')).toBe(12.5);
-    expect(out.floor[0].estimatedHours).toBe(15);
+    const run = (rows: CompletedOrderDay[]) => {
+      const out = efficiencySeries({ ...input, rows: null, done: rows }, [bucket]);
+      const est = (name: string) => out.lines.find((l) => l.name === name)?.points[0].estimatedHours ?? 0;
+      return { assy: est('Assembly'), table: est('Table'), floor: out.floor[0].estimatedHours };
+    };
+
+    it('alone on one line: that line at 100% first, the rest to the line shared with others', () => {
+      // Yen alone on Assembly (3 Std h) → 3 h there, 4.5 h on Table beside Bo (7.5 h).
+      expect(run([done(day, 'Assembly', ['Yen'], 3), done(day, 'Table', ['Yen', 'Bo'], 18)])).toEqual({ assy: 3, table: 12, floor: 15 });
+    });
+
+    it('alone on both and needing more than 7.5 h between them: split evenly', () => {
+      expect(run([done(day, 'Assembly', ['Yen'], 2), done(day, 'Table', ['Yen'], 9)])).toEqual({ assy: 3.8, table: 3.8, floor: 7.5 });
+    });
+
+    it('alone on both and needing less: each at 100%, the rest spread by orders', () => {
+      // 1 + 2 Std h; 4.5 h left over, one order each → 2.25 h more on each.
+      expect(run([done(day, 'Assembly', ['Yen'], 1), done(day, 'Table', ['Yen'], 2)])).toEqual({ assy: 3.3, table: 4.3, floor: 7.5 });
+    });
+
+    it('not alone anywhere: by the orders on each line, not by Std h', () => {
+      // Yen: one order on Assembly, two on Table → 2.5 h and 5 h; Bo 7.5 h on Table, Cy on Assembly.
+      expect(
+        run([done(day, 'Assembly', ['Yen', 'Cy'], 3), done(day, 'Table', ['Yen', 'Bo'], 18), done(day, 'Table', ['Yen', 'Bo'], 4)]),
+      ).toEqual({ assy: 10, table: 12.5, floor: 22.5 });
+    });
+
+    it('a temp on the line means they were not alone', () => {
+      const withTemp = { ...done(day, 'Assembly', ['Yen'], 3), temps: [{ name: 'Sam', hours: 4 }] };
+      // By orders: 3.75 h each for Yen.
+      expect(run([withTemp, done(day, 'Table', ['Yen', 'Bo'], 18)])).toEqual({ assy: 3.8, table: 11.3, floor: 15 });
+    });
   });
 
   it('a bucket across both kinds of day says it is mixed', () => {
