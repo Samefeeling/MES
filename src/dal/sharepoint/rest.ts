@@ -313,6 +313,11 @@ export class SharePointRest {
   protected noteLostValue(list: string, field: string, why: string): void {
     // The live mirror repeats every minute and is not the record.
     if (list !== LISTS.production) return;
+    // The Reopened flag is never reported: it is only the unlock marker, the
+    // sign-off itself always re-locks the row, and the column it lives in is
+    // found by type (resolveReopenedColumn) — a refusal here said "typed as
+    // text" about a column the supervisor had set to Yes/No.
+    if (field === this.F.production.reopened || /^reopened\d*$/i.test(field)) return;
     const line = `${field} — ${why}`;
     if (!this.writeWarnings.includes(line)) this.writeWarnings.push(line);
   }

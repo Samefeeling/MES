@@ -133,7 +133,13 @@ export class FakeSharePoint {
     }
     if (path === '/fields' && method === 'GET') {
       const names = new Set(rows.flatMap((row) => Object.keys(row)));
-      return json({ d: { results: [...names].map((name) => ({ InternalName: name, StaticName: name, Title: name, TypeAsString: 'Text' })) } });
+      // Typed the way SharePoint types them: a column holding true/false is
+      // Yes/No (Boolean), one holding numbers is Number, the rest Text.
+      const typeOf = (name: string): string => {
+        const v = rows.map((row) => row[name]).find((x) => x !== null && x !== undefined);
+        return typeof v === 'boolean' ? 'Boolean' : typeof v === 'number' ? 'Number' : 'Text';
+      };
+      return json({ d: { results: [...names].map((name) => ({ InternalName: name, StaticName: name, Title: name, TypeAsString: typeOf(name) })) } });
     }
     if (path === '/items' && method === 'GET') {
       const params = new URLSearchParams(query.replace(/\+/g, '%2B'));

@@ -1,6 +1,6 @@
 // SharePoint data layer — reading a shift: what this device is still
 // editing, what the mirror shows of other devices, and the signed record.
-import { LISTS } from './schema';
+import { LISTS, type SharePointFieldMap } from './schema';
 import type {
   ProductionRecord,
   RejectCategory,
@@ -131,6 +131,8 @@ export class SharePointProduction extends SharePointPlanning {
   /** PMD_Production.ScheduleAttain is a number column formatted as a
    *  percentage (stores 0.875 for 87.5 %). Asked once per session (scheduleAttainAsFraction). */
   protected scheduleAttainFraction: Promise<boolean> | null = null;
+  /** Once per session: which PMD_Production column the Reopened flag lives in. */
+  protected reopenedColumn: Promise<void> | null = null;
 
   protected rehydrateEditCache(): void {
     if (typeof localStorage === 'undefined') return;
@@ -881,6 +883,7 @@ export class SharePointProduction extends SharePointPlanning {
    * here.
    */
   protected async fetchHeaders(list: string, filter: ProductionFilter): Promise<HeaderRow[]> {
+    if (list === LISTS.production) await this.resolveReopenedColumn();
     const F = this.F.production;
     const parts: string[] = [];
     if (filter.machineCode) parts.push(`${F.machine} eq '${odataString(filter.machineCode)}'`);
@@ -1021,6 +1024,64 @@ export class SharePointProduction extends SharePointPlanning {
     entry.rows.then(settled, settled);
     this.spanReadsInFlight.push(entry);
     return entry.rows;
+  }
+
+  /**
+   * The Reopened flag's column, found by what it is rather than assumed.
+   *
+   * SharePoint cannot turn a text column into Yes/No, so a list whose first
+   * "Reopened" was made as text and then made again as Yes/No has two: the
+   * text one keeps the internal name `Reopened` and the Yes/No one becomes
+   * `Reopened0`. Writing `Reopened` then hit the text column, SharePoint
+   * refused the true/false, and every sign-off warned that "Reopened is
+   * typed as text" however the column on screen was set.
+   *
+   * So the list is asked once: the Yes/No column called Reopened (display
+   * name, or internal name Reopened, Reopened0, …) is the one read and
+   * written. Columns called Reopened but none of them Yes/No: the flag is
+   * not written at all, and nothing is said about it. No column called
+   * Reopened, a list that does not say its columns' types, or one that
+   * cannot be asked: the configured name stands, and a missing column is
+   * dropped quietly as before.
+   */
+  protected resolveReopenedColumn(): Promise<void> {
+    if (!this.F.production.reopened) return Promise.resolve();
+    this.reopenedColumn ??= this.getJson<{
+      d: { results: Array<{ Title: string; InternalName: string; TypeAsString?: string }> };
+    }>(`${this.listUrl(LISTS.production)}/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString`).then(
+      (res) => {
+        const configured = this.F.production.reopened;
+        const all = Array.isArray(res?.d?.results) ? res.d.results : [];
+        const named = all.filter(
+          (f) =>
+            f.InternalName === configured ||
+            /^reopened\d*$/i.test(String(f.InternalName ?? '').trim()) ||
+            String(f.Title ?? '').trim().toLowerCase() === 'reopened',
+        );
+        // Nothing to go on — no such column, or the list does not say what
+        // type its columns are: the configured name stands.
+        if (named.length === 0 || named.some((f) => !f.TypeAsString)) return;
+        const yesNo = (f: { TypeAsString?: string }): boolean => f.TypeAsString === 'Boolean';
+        const hit =
+          named.find((f) => yesNo(f) && f.InternalName === configured) ??
+          named.find((f) => yesNo(f) && String(f.Title ?? '').trim().toLowerCase() === 'reopened') ??
+          named.find(yesNo);
+        const field = hit ? hit.InternalName : '';
+        if (field === configured) return;
+        if (!hit) {
+          console.warn(`[pmd] PMD_Production has no Yes/No column called Reopened — the reopened flag is not written.`);
+        } else {
+          console.info(`[pmd] PMD_Production: the Reopened flag is in column '${field}'.`);
+        }
+        // A copy: the field map can be the module's shared default.
+        (this as unknown as { F: SharePointFieldMap }).F = {
+          ...this.F,
+          production: { ...this.F.production, reopened: field as SharePointFieldMap['production']['reopened'] },
+        };
+      },
+      () => undefined,
+    );
+    return this.reopenedColumn;
   }
 
   /** A missing column, or a tenant that does not expose the flag, reads as

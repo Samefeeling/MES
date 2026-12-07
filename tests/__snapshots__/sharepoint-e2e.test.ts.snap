@@ -32,7 +32,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -45,6 +45,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-15T00:00:00.000Z' and Date le datetime'2026-11-18T00:00:00.000Z') and Shift eq 'Day'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
@@ -134,7 +138,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -147,6 +151,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-15T00:00:00.000Z' and Date le datetime'2026-11-18T00:00:00.000Z') and Shift eq 'Day'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
@@ -224,7 +232,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -237,6 +245,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-15T00:00:00.000Z' and Date le datetime'2026-11-18T00:00:00.000Z') and Shift eq 'Day'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
@@ -248,10 +260,6 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
-  },
-  {
-    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_LiveStatus')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
@@ -264,11 +272,11 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_ProductDieColor')/items?$top=5000",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-14T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-17T00:00:00.000Z') and ShiftId eq 'Night'",
+    "url": "/_api/web/lists/getbytitle('PMD_ProductDieColor')/items?$top=5000",
   },
   {
     "method": "GET",
@@ -281,6 +289,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-14T00:00:00.000Z' and Date le datetime'2026-11-17T00:00:00.000Z') and Shift eq 'Night'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-14T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-17T00:00:00.000Z') and ShiftId eq 'Night'",
   },
   {
     "method": "GET",
@@ -300,15 +312,15 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
-  },
-  {
-    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_Rejects')/items?$top=5000&$filter=JobHead_JobNum eq 'SFM507001'",
   },
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=JobHead_JobNum eq 'SFM507001'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
   },
   {
     "method": "GET",
@@ -428,10 +440,6 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
-  },
-  {
-    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_Rejects')/items?$top=5000&$filter=JobHead_JobNum eq 'SFM507001'",
   },
   {
@@ -440,7 +448,11 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -456,7 +468,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$select=Id,Title,MachineCode,SlotStart_x003a_,ShiftId,JobNumber,JobHead_PartNum,JobHead_PartDescription,JobRequired,CycleTime,ShiftTarget,VSPLAN,ScheduleAttain,SchedulePlan,CountStart,CountEnd,Cavities,Reject,Operator,Supervisor,RunTime,Downtime,Handover,TotalGood,QualityChecks,RejectsBySlot,OwnerDevice,Signoff,JobLeft,Reopened,PlannedStart,Modified&$filter=SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
@@ -468,6 +480,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$select=Id,Title,MachineCode,SlotStart_x003a_,ShiftId,JobNumber,JobHead_PartNum,JobHead_PartDescription,JobRequired,CycleTime,ShiftTarget,VSPLAN,ScheduleAttain,SchedulePlan,CountStart,CountEnd,Cavities,Reject,Operator,Supervisor,RunTime,Downtime,Handover,TotalGood,QualityChecks,RejectsBySlot,OwnerDevice,Signoff,JobLeft,Reopened,PlannedStart,Modified&$filter=SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z'",
+  },
+  {
+    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_RejectCategories')/items?$top=5000",
   },
   {
@@ -476,7 +492,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and JobNumber eq 'SFM507001' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -489,6 +505,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and JobHead_JobNum eq 'SFM507001' and (Date ge datetime'2026-11-15T00:00:00.000Z' and Date le datetime'2026-11-18T00:00:00.000Z') and Shift eq 'Day'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and JobNumber eq 'SFM507001' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
@@ -514,7 +534,7 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -527,6 +547,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-15T00:00:00.000Z' and Date le datetime'2026-11-18T00:00:00.000Z') and Shift eq 'Day'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
@@ -538,10 +562,6 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
-  },
-  {
-    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_LiveStatus')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
@@ -554,11 +574,11 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_ProductDieColor')/items?$top=5000",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-14T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-17T00:00:00.000Z') and ShiftId eq 'Night'",
+    "url": "/_api/web/lists/getbytitle('PMD_ProductDieColor')/items?$top=5000",
   },
   {
     "method": "GET",
@@ -571,6 +591,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-14T00:00:00.000Z' and Date le datetime'2026-11-17T00:00:00.000Z') and Shift eq 'Night'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-14T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-17T00:00:00.000Z') and ShiftId eq 'Night'",
   },
   {
     "method": "GET",
@@ -590,15 +614,15 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
-  },
-  {
-    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_Rejects')/items?$top=5000&$filter=JobHead_JobNum eq 'SFM507001'",
   },
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=JobHead_JobNum eq 'SFM507001'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
   },
   {
     "method": "GET",
@@ -726,10 +750,6 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
-  },
-  {
-    "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_Rejects')/items?$top=5000&$filter=JobHead_JobNum eq 'SFM507001'",
   },
   {
@@ -738,7 +758,11 @@ exports[`a shift on one press, across devices > held the same conversation with 
   },
   {
     "method": "GET",
-    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=JobNumber eq 'SFM507001'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/fields?$filter=Hidden eq false&$select=Title,InternalName,TypeAsString",
   },
   {
     "method": "GET",
@@ -751,6 +775,10 @@ exports[`a shift on one press, across devices > held the same conversation with 
   {
     "method": "GET",
     "url": "/_api/web/lists/getbytitle('PMD_BreakDownlog')/items?$top=5000&$filter=Title eq '850T' and (Date ge datetime'2026-11-15T00:00:00.000Z' and Date le datetime'2026-11-18T00:00:00.000Z') and Shift eq 'Day'",
+  },
+  {
+    "method": "GET",
+    "url": "/_api/web/lists/getbytitle('PMD_Production')/items?$top=5000&$filter=Title eq '850T' and (SlotStart_x003a_ ge datetime'2026-11-15T00:00:00.000Z' and SlotStart_x003a_ le datetime'2026-11-18T00:00:00.000Z') and ShiftId eq 'Day'",
   },
   {
     "method": "GET",

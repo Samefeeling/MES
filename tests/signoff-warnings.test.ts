@@ -65,17 +65,32 @@ describe('what a sign-off could not save is reported', () => {
 
   it('says a mistyped column again on every sign-off that drops it', async () => {
     const { dal, o } = dalRefusing((b) =>
-      'Reopened' in b ? "POST 400 Cannot convert a primitive value to the expected type 'Edm.String'." : null,
+      'JobLeft' in b ? "POST 400 Cannot convert a primitive value to the expected type 'Edm.String'." : null,
     );
-    await o.postWithFieldRetry('PMD_Production', 'https://x/items', row({ Reopened: false }), '*');
-    expect(dal.takeWriteWarnings()).toEqual(['Reopened — the column is typed as text, not Yes/No']);
+    await o.postWithFieldRetry('PMD_Production', 'https://x/items', row({ JobLeft: 120 }), '*');
+    expect(dal.takeWriteWarnings()).toEqual(['JobLeft — the column is typed as text, not Number']);
 
     // The column is now banned and stripped before the next write goes out:
     // no refusal comes back, and the value is lost all the same.
+    const next = row({ JobLeft: 120 });
+    o.stripRejectedFields('PMD_Production', next);
+    expect('JobLeft' in next).toBe(false);
+    expect(dal.takeWriteWarnings()).toEqual(['JobLeft — the column is typed as text, not Number']);
+  });
+
+  it('never reports the Reopened flag', async () => {
+    // Supervisors saw "Reopened — the column is typed as text" on every
+    // sign-off with the column set to Yes/No. The row still lands without
+    // it, and a sign-off re-locks the row whatever the flag says.
+    const { dal, o, posts } = dalRefusing((b) =>
+      'Reopened' in b ? "POST 400 Cannot convert a primitive value to the expected type 'Edm.String'." : null,
+    );
+    await o.postWithFieldRetry('PMD_Production', 'https://x/items', row({ Reopened: false }), '*');
+    expect('Reopened' in posts[posts.length - 1]).toBe(false);
+    expect(dal.takeWriteWarnings()).toEqual([]);
     const next = row({ Reopened: false });
     o.stripRejectedFields('PMD_Production', next);
-    expect('Reopened' in next).toBe(false);
-    expect(dal.takeWriteWarnings()).toEqual(['Reopened — the column is typed as text, not Yes/No']);
+    expect(dal.takeWriteWarnings()).toEqual([]);
   });
 
   it('says nothing about a column the tenant simply does not have', async () => {

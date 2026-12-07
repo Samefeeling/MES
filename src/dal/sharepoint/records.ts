@@ -537,6 +537,7 @@ export class SharePointRecords extends SharePointProduction {
     jobNumber: string,
     value: boolean,
   ): Promise<void> {
+    await this.resolveReopenedColumn();
     if (!this.F.production.reopened) return;
     await this.setProductionColumn(machineCode, shiftId, jobNumber, this.F.production.reopened, value);
   }
@@ -620,6 +621,7 @@ export class SharePointRecords extends SharePointProduction {
     list: string,
     h: HeaderInput,
   ): Promise<void> {
+    if (list === LISTS.production) await this.resolveReopenedColumn();
     const F = this.F.production;
     // F.date is a DateTime column. Stamp noon UTC of the shift's calendar
     // date so the SP list displays the right date in every regional setting
