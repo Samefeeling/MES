@@ -84,8 +84,17 @@ describe('efficiency: timesheet hours where there are timesheets, people × 7.5 
       expect(run([done(day, 'Assembly', ['Yen'], 3), done(day, 'Table', ['Yen', 'Bo'], 18)])).toEqual({ assy: 3, table: 12, floor: 15 });
     });
 
-    it('alone on both and needing more than 7.5 h between them: split evenly', () => {
-      expect(run([done(day, 'Assembly', ['Yen'], 2), done(day, 'Table', ['Yen'], 9)])).toEqual({ assy: 3.8, table: 3.8, floor: 7.5 });
+    it('alone on both and needing more than 7.5 h between them: split by Std h, both at the same efficiency', () => {
+      // 2 + 9 Std h over 7.5 h → 1.36 h and 6.14 h, both 147%.
+      const day2 = run([done(day, 'Assembly', ['Yen'], 2), done(day, 'Table', ['Yen'], 9)]);
+      expect(day2).toEqual({ assy: 1.4, table: 6.1, floor: 7.5 });
+      const out = efficiencySeries({ ...input, rows: null, done: [done(day, 'Assembly', ['Yen'], 2), done(day, 'Table', ['Yen'], 9)] }, [bucket]);
+      expect(out.lines.map((l) => l.points[0].efficiency)).toEqual([147, 147]);
+    });
+
+    it('alone on a line needing more than 7.5 h, and on a shared one: by their Std h on each', () => {
+      // Yen: 9 Std h alone on Assembly, half of 6 on Table → 7.5 × 9/12 and 7.5 × 3/12; Bo 7.5 h on Table.
+      expect(run([done(day, 'Assembly', ['Yen'], 9), done(day, 'Table', ['Yen', 'Bo'], 6)])).toEqual({ assy: 5.6, table: 9.4, floor: 15 });
     });
 
     it('alone on both and needing less: each at 100%, the rest spread by orders', () => {

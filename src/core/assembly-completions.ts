@@ -308,7 +308,9 @@ export function filterCompletions(
  *   Std h — the hours that put it at 100% — and what is left of the 7.5 h
  *   goes to their other lines, by the number of orders they finished on each;
  * - lines they are alone on that need 7.5 h or more between them: the 7.5 h
- *   is split evenly between all their lines;
+ *   is split between all their lines by their Std h on each (a line they are
+ *   alone on: all of its Std h; one shared: their share of its orders'), so
+ *   every one of their lines reads the same efficiency;
  * - alone on every line and less than 7.5 h needed: the rest is spread over
  *   them by orders too (each then a little under 100%), so the lines always
  *   add up to the person's day — and to the floor's TOTAL, which counts them
@@ -322,6 +324,8 @@ export function personLineHours(
   // Everyone on each line each day, and what each person did on each.
   const crew = new Map<string, { names: Set<string>; temps: boolean; std: number }>();
   const mine = new Map<string, Map<string, number>>();
+  // Their Std h on each line that day: an order's split among who finished it.
+  const theirStd = new Map<string, number>();
   for (const d of done) {
     const line = lineOf(d) ?? '';
     const at = `${d.day}|${line}`;
@@ -335,6 +339,7 @@ export function personLineHours(
       const lines = mine.get(who) ?? new Map<string, number>();
       lines.set(line, (lines.get(line) ?? 0) + 1);
       mine.set(who, lines);
+      theirStd.set(`${who}|${line}`, (theirStd.get(`${who}|${line}`) ?? 0) + d.stdHours / d.people.length);
     }
   }
   const out = new Map<string, number>();
@@ -353,7 +358,9 @@ export function personLineHours(
     });
     const need = alone.reduce((t, line) => t + crew.get(`${day}|${line}`)!.std, 0);
     if (need >= DAY) {
-      for (const line of lines.keys()) give(line, DAY / lines.size);
+      const std = (line: string): number => theirStd.get(`${who}|${line}`) ?? 0;
+      const total = [...lines.keys()].reduce((t, line) => t + std(line), 0);
+      for (const line of lines.keys()) give(line, total > 0 ? (DAY * std(line)) / total : DAY / lines.size);
       continue;
     }
     for (const line of alone) give(line, crew.get(`${day}|${line}`)!.std);
