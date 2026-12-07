@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { completionSummary, completionsByPerson, type CompletedOrderDay } from '../src/core/assembly-completions';
+import { completionSummary, completionsByPerson, shareTempDays, type CompletedOrderDay } from '../src/core/assembly-completions';
 import { efficiencySeries, personEfficiency } from '../src/core/assembly-efficiency';
 
 const done = (over: Partial<CompletedOrderDay> = {}): CompletedOrderDay => ({
@@ -44,5 +44,48 @@ describe('temporary help on a completion', () => {
     );
     expect(out.lines[0].points[0]).toMatchObject({ stdHours: 30, timesheetHours: 0, tempHours: 5, efficiency: 600 });
     expect(out.floor[0].tempHours).toBe(5);
+  });
+});
+
+describe('a temp on several orders in a day', () => {
+  const hoursOf = (d: CompletedOrderDay[], name: string): number[] =>
+    d.map((x) => x.temps.find((t) => t.name === name)?.hours ?? 0);
+
+  it('is one day, not a day per order', () => {
+    // Added to two orders with the dialog's 7.5 h on each: 15 h before.
+    const shared = shareTempDays([
+      done({ job: 'J1', temps: [{ name: 'Sam', hours: 7.5 }] }),
+      done({ job: 'J2', temps: [{ name: 'sam', hours: 7.5 }] }),
+    ]);
+    expect(hoursOf(shared, 'Sam')[0]).toBe(3.75);
+    expect(shared[1].temps[0].hours).toBe(3.75);
+    expect(completionSummary(shared).tempHours).toBe(7.5);
+  });
+
+  it('keeps hours typed per order that come to a day or less, and a single overtime entry', () => {
+    const split = shareTempDays([
+      done({ job: 'J1', temps: [{ name: 'Sam', hours: 4 }] }),
+      done({ job: 'J2', temps: [{ name: 'Sam', hours: 3.5 }] }),
+    ]);
+    expect(hoursOf(split, 'Sam')).toEqual([4, 3.5]);
+    const overtime = shareTempDays([done({ temps: [{ name: 'Sam', hours: 10 }] })]);
+    expect(hoursOf(overtime, 'Sam')).toEqual([10]);
+  });
+
+  it('holds a day to the longest single entry when one is overtime', () => {
+    // 10 h typed on one order, and the default 7.5 on another: a 10 h day.
+    const shared = shareTempDays([
+      done({ job: 'J1', temps: [{ name: 'Sam', hours: 10 }] }),
+      done({ job: 'J2', temps: [{ name: 'Sam', hours: 7.5 }] }),
+    ]);
+    expect(completionSummary(shared).tempHours).toBeCloseTo(10, 1);
+  });
+
+  it('counts each day of its own, and each temp of their own', () => {
+    const shared = shareTempDays([
+      done({ job: 'J1', day: '2026-12-01', temps: [{ name: 'Sam', hours: 7.5 }, { name: 'Kim', hours: 7.5 }] }),
+      done({ job: 'J2', day: '2026-12-02', temps: [{ name: 'Sam', hours: 7.5 }] }),
+    ]);
+    expect(completionSummary(shared).tempHours).toBe(22.5);
   });
 });

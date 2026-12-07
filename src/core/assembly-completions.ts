@@ -185,7 +185,7 @@ export function completedOrderDays(rows: readonly AssemblyResult[], ledger: Orde
     if (!row.epicor && !(row.complete > 0)) continue;
     if ((lastDay.get(row.job) ?? '') < row.day) lastDay.set(row.job, row.day);
   }
-  return rows
+  const out = rows
     .flatMap((row): CompletedOrderDay[] => {
       const due = day10(row.due);
       const e = row.epicor;
@@ -239,8 +239,46 @@ export function completedOrderDays(rows: readonly AssemblyResult[], ledger: Orde
         temps: (row.temps ?? []).filter((t) => t.name && t.hours > 0),
         confirmedBy: e?.confirmedBy ?? '',
       }];
-    })
-    .sort((a, b) => b.day.localeCompare(a.day) || a.job.localeCompare(b.job));
+    });
+  return shareTempDays(out).sort((a, b) => b.day.localeCompare(a.day) || a.job.localeCompare(b.job));
+}
+
+/**
+ * A temp's day is counted once, however many orders they are on.
+ *
+ * Their hours are typed on each order in the completed-orders dialog, and the
+ * box starts at a full 7.5 h — so a temp on two orders was two days' work,
+ * 15 h, against one person-day for anybody on the roster. Per temp per day,
+ * the hours entered are now added up and held to one day: 7.5 h, or the
+ * longest single entry where somebody typed more for overtime. When the
+ * entries come to more than that, each order keeps its share of the day in
+ * proportion to what was entered on it (7.5 + 7.5 → 3.75 each; 4 + 3.5
+ * stands as typed).
+ */
+export function shareTempDays(done: readonly CompletedOrderDay[]): CompletedOrderDay[] {
+  const byDay = new Map<string, number[]>();
+  done.forEach((d, i) =>
+    d.temps.forEach((t) => {
+      const key = `${d.day}|${t.name.trim().toLowerCase()}`;
+      byDay.set(key, [...(byDay.get(key) ?? []), i]);
+    }),
+  );
+  const scale = new Map<string, number>();
+  for (const [key, rows] of byDay) {
+    const name = key.slice(key.indexOf('|') + 1);
+    const hours = rows.flatMap((i) => done[i].temps.filter((t) => t.name.trim().toLowerCase() === name).map((t) => t.hours));
+    const total = hours.reduce((a, h) => a + h, 0);
+    const day = Math.min(total, Math.max(PRODUCTIVE_HOURS_PER_PERSON, ...hours));
+    if (total > day) scale.set(key, day / total);
+  }
+  if (scale.size === 0) return [...done];
+  return done.map((d) => ({
+    ...d,
+    temps: d.temps.map((t) => {
+      const k = scale.get(`${d.day}|${t.name.trim().toLowerCase()}`);
+      return k === undefined ? t : { ...t, hours: round(t.hours * k) };
+    }),
+  }));
 }
 
 /** Names once each, whatever their case, alphabetically. */

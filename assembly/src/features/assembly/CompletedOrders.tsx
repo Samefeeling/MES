@@ -260,18 +260,40 @@ function PeoplePicker({ item, board, locked }: { item: CompletionItem; board: As
  */
 function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean }) {
   const setTemps = useCompletionStore((s) => s.setTemps);
+  const items = useCompletionStore((s) => s.items);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [hours, setHours] = useState('7.5');
+  const [hoursTyped, setHoursTyped] = useState(false);
   const key = item.completion.key;
   const h = Number(hours);
   const valid = name.trim() !== '' && Number.isFinite(h) && h > 0 && h <= 24;
+  /*
+   * A temp's day is one day across every order they are on — KPIs · Assembly
+   * counts it once (shareTempDays). The hours box starts at what is left of
+   * their 7.5 h once they are on other orders that day, instead of another
+   * full day, and says what the other orders already hold.
+   */
+  const usedElsewhere = (who: string): number =>
+    items
+      .filter((i) => i.completion.key !== key && i.completion.day === item.completion.day)
+      .flatMap((i) => i.temps)
+      .filter((t) => t.name.trim().toLowerCase() === who.trim().toLowerCase())
+      .reduce((a, t) => a + t.hours, 0);
+  const used = name.trim() ? usedElsewhere(name) : 0;
+  const onName = (value: string) => {
+    setName(value);
+    if (hoursTyped) return;
+    const left = 7.5 - (value.trim() ? usedElsewhere(value) : 0);
+    setHours(String(Math.max(0.25, Math.round(left * 4) / 4)));
+  };
   const add = () => {
     if (!valid) return;
     const others = item.temps.filter((t) => t.name.toLowerCase() !== name.trim().toLowerCase());
     setTemps(key, [...others, { name: name.trim(), hours: Math.round(h * 100) / 100 }]);
     setName('');
     setHours('7.5');
+    setHoursTyped(false);
     setAdding(false);
   };
   if (locked && item.temps.length === 0) return null;
@@ -297,7 +319,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
               aria-label="Temporary helper's name"
               value={name}
               maxLength={40}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => onName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -317,7 +339,10 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
               aria-label="Hours on this order"
               title="Hours they spent on this order that day"
               value={hours}
-              onChange={(e) => setHours(e.target.value)}
+              onChange={(e) => {
+                setHours(e.target.value);
+                setHoursTyped(true);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -333,6 +358,11 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
             <button type="button" className="completed-temp-cancel" aria-label="Cancel" onClick={() => setAdding(false)}>
               ×
             </button>
+            {used > 0 && (
+              <span className="completed-temp-used">
+                {name.trim()} has {Math.round(used * 100) / 100} h on other orders this day — a day is counted once, at most 7.5 h unless one entry says more.
+              </span>
+            )}
           </span>
         ) : (
           <button

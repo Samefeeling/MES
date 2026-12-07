@@ -4563,6 +4563,7 @@ button {
 }
 .completed-temp-form {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -4596,6 +4597,13 @@ button {
   margin-left: 6px;
 }
 .completed-hint {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* A temp already on other orders that day: what those orders hold. */
+.completed-temp-used {
   flex-basis: 100%;
   color: var(--muted);
   font-size: 11px;
