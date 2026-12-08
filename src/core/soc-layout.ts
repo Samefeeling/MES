@@ -35,6 +35,12 @@ export interface SocLayouts {
   layouts: Record<string, SocLayout>;
   sheet: SocLayoutPage;
   aux?: Record<string, string>;
+  /** Press name and the labels of its own page buttons (from the HMI photos). */
+  machines?: Record<string, { name?: string; nav?: string[] }>;
+  /** Presses with a robot cell; `from` = the robot page shows from that date. */
+  robot?: Record<string, { panel?: string; from?: string } | string>;
+  /** Hot-runner modules always drawn (more when a standard has more zones). */
+  hr_slots?: number;
 }
 
 /** What a screen is drawn from. */
@@ -64,7 +70,14 @@ export interface SocBlock {
   title: string;
   span: number;
   rows: SocCell[][];
+  /** Drawn as a device beside the press instead of a screen table. */
+  dev?: SocDevice;
+  /** A plain list (values no screen shows), not drawn in the screen's colours. */
+  plain?: boolean;
 }
+
+/** Controllers beside the press, each with a page after the press screens. */
+export type SocDevice = 'dme' | 'gas' | 'vg' | 'heat' | 'robot';
 
 const UNITS = /^(s|mm|%|kgf|k|mm\/s|°C|bar|t|kN|min|MPa|rpm)$/;
 const okU = (x: string | undefined): string => (x && !/no unit|^\(|unclear|\?/i.test(x) ? x : '');
@@ -105,6 +118,16 @@ class Resolver {
       }
     }
     return null;
+  }
+
+  peekMs(rxs: string): boolean {
+    let rx: RegExp;
+    try {
+      rx = new RegExp(rxs, 'i');
+    } catch {
+      return false;
+    }
+    return Object.keys(this.view.ms).some((k) => !/^Monitor/i.test(k) && rx.test(k));
   }
 
   cell(c: string): SocCell {
@@ -199,7 +222,11 @@ class Resolver {
   }
 }
 
-/** The press's screens, or the setting-sheet page when the press has none. */
+/**
+ * The press's screens, or the setting-sheet page when the press has none.
+ * One template per press: every standard and record of the press is drawn on
+ * the same screens (made from the press's HMI photos), whatever its source.
+ */
 export function pagesFor(layouts: SocLayouts, press: string): { layout: SocLayout | null; pages: SocLayoutPage[] } {
   const layout = layouts.layouts[press] ?? null;
   const pages = layout && layout.pages.length ? layout.pages : [layouts.sheet];
@@ -243,4 +270,106 @@ export function unshownMs(pages: readonly SocLayoutPage[], view: SocView): strin
     }
   }
   return Object.keys(view.ms).filter((k) => !seen.has(k) && !/^Monitor/i.test(k));
+}
+
+// ---- devices beside the press ------------------------------------------------
+
+const ZONE_MS = (i: number): string => `~(DME|Hot runner|Dme Setting)[^>]*> *(DME |Zone |DME SETTING |channel )?${i}( Set)?$|°C`;
+const ROBOT_ITEMS: Array<[string, string]> = [
+  ['Setup Cell', 'Robot cell[^>]*> *(Robot cell[^>]* )?Setup Cell|Setup Cell|cell (no|number|program)'],
+  ['KUKA program', 'KUKA program|Robot[^>]*program'],
+  ['Insert', 'Insert selected|Robot cell > Insert'],
+  ['Sprue Cutter', 'Sprue Cutter'],
+  ['Hot Gun', 'Hot Gun'],
+  ['Hot Stamp', 'Hot Stamp'],
+  ['Cooling Rack Time', 'Cooling Rack'],
+];
+const GAS_ROWS: Array<[string, string, string]> = [
+  ['Delay', 'Delay', 's'],
+  ['T1', 'T1', 's'],
+  ['P1', 'P1', 'bar'],
+  ['T2', 'T2', 's'],
+  ['P2', 'P2', 'bar'],
+  ['T3', 'T3', 's'],
+  ['P3', 'P3', 'bar'],
+];
+
+export interface SocAuxPage {
+  aux: SocDevice;
+  tab: string;
+  blocks: SocBlock[];
+}
+
+function has(view: SocView, col: string): boolean {
+  const v = view.values[col];
+  return v !== undefined && v !== null && v !== '' && v !== 0;
+}
+
+/** True when the robot page shows for this press on `today` (yyyy-mm-dd). */
+export function robotOn(layouts: SocLayouts, press: string, today: string, view?: SocView): boolean {
+  const c = layouts.robot?.[press];
+  if (!c || typeof c !== 'object') return false;
+  if (!c.from || today >= c.from) return true;
+  return !!view && Object.keys(view.ms).some((k) => /robot/i.test(k) && !/^Monitor/i.test(k));
+}
+
+/**
+ * The device pages of a press: hot runner (always the same number of modules,
+ * `hr_slots`, more only when the standard has more zones), gas, valve gates,
+ * nozzle heaters and the robot cell. `equip` says which devices the die uses
+ * on this press; a device with values on the standard shows too.
+ */
+export function auxPages(
+  layouts: SocLayouts,
+  press: string,
+  view: SocView,
+  opts: { equip?: Partial<Record<'dme' | 'gas' | 'vg', unknown>>; today: string },
+): SocAuxPage[] {
+  const r = new Resolver(view);
+  const tab = (k: SocDevice, d: string): string => (layouts.aux?.[k] ?? d).replace(/\n/g, ' ');
+  const out: SocAuxPage[] = [];
+  const eq = opts.equip ?? {};
+  // hot runner
+  let top = 0;
+  for (let i = 1; i <= 12; i++) {
+    if (has(view, `HR_Zone${i}`) || r.peekMs(ZONE_MS(i).slice(1).replace(/\|°C$/, ''))) top = i;
+  }
+  if (eq.dme || top) {
+    const n = Math.max(layouts.hr_slots ?? 6, top);
+    const rows: SocCell[][] = [];
+    for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
+    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks: [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }] });
+  }
+  // gas
+  const gasCols = Object.keys(view.values).filter((k) => /^Gas2?_(Delay|T\d|P\d)$/.test(k) && has(view, k));
+  if (eq.gas || gasCols.length) {
+    const rows: SocCell[][] = [[{ kind: 'empty' }, { kind: 'head', text: 'MOD 1' }, { kind: 'head', text: 'MOD 2' }]];
+    for (const [lab, c, u] of GAS_ROWS) rows.push([{ kind: 'label', text: `${lab} ${u}` }, r.cell(`=Gas_${c}|${u}`), r.cell(`=Gas2_${c}|${u}`)]);
+    out.push({ aux: 'gas', tab: tab('gas', 'AIR MOULD (gas)'), blocks: [{ title: 'Gas assist (Airmould)', span: 12, rows, dev: 'gas' }] });
+  }
+  // valve gates
+  const vgRows = r.msRows('valve gate|Gate \\d|YUDO|TCT|sequence (injection )?controller');
+  if (eq.vg || vgRows.length) {
+    out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks: [{ title: 'Valve gate controller', span: 12, rows: vgRows.map((row) => row.map((c) => r.cell(c))), dev: 'vg' }] });
+  }
+  // nozzle heaters (not the dryer's Eurotherm)
+  const heat: SocCell[][] = [];
+  for (let i = 1; i <= 3; i++) if (has(view, `NozzleExt${i}`)) heat.push([{ kind: 'label', text: `Nozzle ext. ${i}` }, r.cell(`=NozzleExt${i}|°C`)]);
+  for (const row of r.msRows('Eurotherm|External controllers|third nozzle')) if (!/Dryer/i.test(row[1])) heat.push(row.map((c) => r.cell(c)));
+  if (heat.length) out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters', span: 12, rows: heat, dev: 'heat' }] });
+  // robot cell
+  if (robotOn(layouts, press, opts.today, view)) {
+    const c = layouts.robot![press] as { panel?: string };
+    const rows: SocCell[][] = ROBOT_ITEMS.map(([lab, rx]) => [{ kind: 'label', text: lab }, r.cell('~' + rx)]);
+    out.push({ aux: 'robot', tab: tab('robot', 'ROBOT CELL'), blocks: [{ title: `${c.panel ?? 'Robot cell'} — Setup`, span: 12, rows, dev: 'robot' }] });
+  }
+  return out;
+}
+
+/** Standard columns with a value that no screen or device page shows. */
+export function unshownCols(pages: readonly SocLayoutPage[], aux: readonly SocAuxPage[], view: SocView, skip: RegExp): string[] {
+  const seen = new Set<string>();
+  const blocks = pages.flatMap((p) => resolvePage(p, view)).concat(aux.flatMap((a) => a.blocks));
+  for (const b of blocks) for (const row of b.rows) for (const c of row) if (c.kind === 'value' && c.key && !c.key.startsWith('ms:')) seen.add(c.key);
+  return Object.keys(view.values).filter((k) => !seen.has(k) && has(view, k) && !skip.test(k));
 }

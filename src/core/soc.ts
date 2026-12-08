@@ -767,15 +767,22 @@ export function operatorBatchId(press: string, shiftId: string, jobNumber: strin
 
 /** The screens a setter photographs on each press (as the photo intake
  *  README asks). Unknown presses get the generic list. */
+// The press's own screens (the page buttons on its HMI, as in the SOC photos),
+// then the devices beside it. The robot cell is added by photoChecklist.
 export const PHOTO_CHECKLIST: Record<string, string[]> = {
-  '850T': ['Injection Control 1', 'Injection Control 2', 'Plasticizing', 'Mold Operation', 'Ejector / Core', 'Temperature', 'Molding Data', 'Hot runner (DME)', 'Gas (Airmould)'],
-  '1600T': ['Injection Control 1', 'Injection Control 2', 'Plasticizing', 'Mold Operation', 'Ejector / Core', 'Temperature', 'Hot runner (DME)', 'Valve gates'],
-  '1300T': ['Injection', 'Hold', 'Charge', 'Mould open / close', 'Ejector / Core', 'Temperature', 'Hot runner (DME)'],
-  '550T': ['Injection', 'Hold', 'Charge', 'Mould open / close', 'Ejector / Core', 'Temperature', 'Hot runner (DME)'],
-  Batt1: ['Injection', 'Hold pressure', 'Dosing', 'Mould', 'Ejector / Core', 'Temperature', 'Hot runner (DME)', 'Gas (Airmould)'],
-  Batt2: ['Injection', 'Hold pressure', 'Dosing', 'Mould', 'Ejector / Core', 'Temperature', 'Hot runner (DME)'],
+  '1600T': ['MOLD EJECTOR', 'CORE AIR BLOW', 'CHARGE INJECTION', 'TEMP MONITOR', 'FUNCTION SELECTION', 'Hot runner (DME)', 'Gas (Airmould)'],
+  Batt1: ['INJECTION & CHARGE', 'MOLD EJECTOR', 'CORE', 'TEMP MONITOR', 'FUNCTION SELECTION', 'Valve gate 1', 'Hot runner (DME)', 'Gas (Airmould)'],
+  Batt2: ['01 Temperature', '03 Clamp', '04 Injection unit', '05 Injection', '06 Metering', '07 Core pull', 'Hot runner (DME)', 'Gas (Airmould)'],
+  '850T': ['Injection Control 1', 'Plasticizing', 'Mold Operation', 'Clamp Pres. Control', 'Barrel Temperature', 'Core 1 · Core 2', 'Ejector · Air Blow', 'Hot runner (DME)', 'Gas (Airmould)'],
+  '550T': ['Injection Control 1', 'Plasticizing', 'Mold Operation', 'Clamp Pres. Control', 'Barrel Temperature', 'Core 1 · Core 2', 'Ejector · Air Blow', 'Hot runner (DME)', 'Gas (Airmould)'],
+  '1300T': ['Mold', 'Core (+ Core profile)', 'Injection', 'Heating (+ Hot runner)', 'Nozzle', 'Option'],
+  '320T': ['1Clmp', '2Ejte', '3Inje', '4Core', '5Temp', '6Othr'],
+  '150T': ['The setting sheet, filled in'],
+  '125T': ['The setting sheet, filled in'],
 };
 
-export function photoChecklist(press: string): string[] {
-  return PHOTO_CHECKLIST[press] ?? ['Injection', 'Hold', 'Charge / plasticizing', 'Mould open / close', 'Ejector / Core', 'Temperature', 'Hot runner (DME)'];
+/** What to photograph on a press; `robot` adds the robot cell's setup screen. */
+export function photoChecklist(press: string, robot = false): string[] {
+  const list = PHOTO_CHECKLIST[press] ?? ['Every setting screen of the press', 'Hot runner (DME)'];
+  return robot ? list.concat(['Robot cell setup (PanelView)']) : list;
 }

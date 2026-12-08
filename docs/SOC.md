@@ -42,6 +42,31 @@ in. The goal is one standard SOC per part number.
   first, the save is refused ("someone else saved this SOC") and nothing is
   overwritten.
 
+## Press screens
+
+- **One template per press.** Each press is drawn from photos of its own
+  screens (title bar, its page buttons, its colours). Every standard and
+  record of that press uses the same screens, whether it came from a SOC-T
+  photo or a paper sheet. 150T and 125T have no screen photos, so the setting
+  sheet is their template.
+- **Devices** follow the press screens, each on its own page: hot runner (DME,
+  always 6 modules; zones 7+ only when the standard has them), gas (Airmould),
+  valve gate controller, nozzle heaters (not the dryer), robot cell. "Other"
+  lists every value no page shows, so nothing is hidden.
+- **Robot cell**: 1600T, Batt1, Batt2; 1300T from 2027-01-01 (`robot.from` in
+  the layouts file — change it if the robot arrives earlier).
+- Reading marks (uncertain, filled from history) stay in the tooltip; the
+  screens show values only.
+
+**Why the layouts are a JSON file and not TypeScript**: the layouts are data,
+not code. The SOC skill (Python) builds them from the press photos and uses
+the same file for the offline lookup page; it writes them to
+`PMDSOC/Export/layouts.json`, and the MES reads that file at run time
+(`getSocLayouts`). A corrected screen layout therefore reaches the iPads
+without a new MES build or deploy. `src/dal/soc-layouts.json` is only the copy
+used when that file cannot be read and by the tests. The types and all the
+rules live in `src/core/soc-layout.ts`.
+
 ## SharePoint lists (created on first use)
 
 | List | One row = | Key |
@@ -172,7 +197,7 @@ a daylight-saving change is 0.5 h off).
 | File | What |
 |---|---|
 | `src/core/soc.ts` | pure rules: lookup order, diff, windows, history rows, event ids, search, photo checklist |
-| `src/core/soc-layout.ts` | renders a press's screen layout (`layouts.json` cell syntax) |
+| `src/core/soc-layout.ts` | renders a press's screens and devices (`layouts.json` cell syntax, DME modules, robot cell) |
 | `src/dal/soc-export.ts` | row ↔ domain mapping, import rules |
 | `src/dal/sharepoint/soc.ts` | lists, ETag saves, folders, uploads, import |
 | `src/dal/memory-soc.ts` | demo backend (seed: dies 212/254/280/65, aliases 3597/689/1422) |

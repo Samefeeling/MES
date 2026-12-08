@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { pagesFor, resolvePage, unshownMs, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, pagesFor, resolvePage, robotOn, unshownCols, unshownMs, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
 
@@ -49,5 +50,60 @@ describe('SOC screen layouts', () => {
     const { layout, pages } = pagesFor(layouts, 'HS');
     expect(layout).toBeNull();
     expect(pages[0].tab).toBe('SHEET');
+  });
+
+  it('draws one screen template per press, whatever the record source', () => {
+    const a = pagesFor(layouts, '1600T').pages;
+    expect(a.length).toBeGreaterThan(0);
+    expect(a.every((p) => p.tab !== 'SHEET')).toBe(true);
+    expect(layouts.machines?.['1600T']?.nav?.[0]).toBe('MOLD EJECTOR');
+  });
+});
+
+describe('SOC devices beside the press', () => {
+  const today = '2026-12-08';
+  const dme = (values: Record<string, number>, equip = {}) =>
+    auxPages(layouts, '550T', { values, ms: {} }, { equip, today }).find((a) => a.aux === 'dme');
+
+  it('always draws 6 hot-runner modules, more only when the standard has more zones', () => {
+    const one = dme({ HR_Zone1: 210 })!;
+    expect(one.blocks[0].dev).toBe('dme');
+    expect(one.blocks[0].rows).toHaveLength(6);
+    expect(cells(one.blocks).map((c) => c.value)).toEqual(['210', '', '', '', '', '']);
+    expect(cells(one.blocks).map((c) => c.key)).toEqual(['HR_Zone1', 'HR_Zone2', 'HR_Zone3', 'HR_Zone4', 'HR_Zone5', 'HR_Zone6']);
+    const ten = dme({ HR_Zone1: 240, HR_Zone10: 235 })!;
+    expect(ten.blocks[0].rows).toHaveLength(10);
+    expect(dme({}, { dme: { state: 'press' } })!.blocks[0].rows).toHaveLength(6);
+    expect(dme({})).toBeUndefined();
+  });
+
+  it('shows the robot cell on 1600T, Batt1 and Batt2, and on 1300T from 2027', () => {
+    for (const p of ['1600T', 'Batt1', 'Batt2']) expect(robotOn(layouts, p, today)).toBe(true);
+    expect(robotOn(layouts, '850T', today)).toBe(false);
+    expect(robotOn(layouts, '1300T', today)).toBe(false);
+    expect(robotOn(layouts, '1300T', '2027-01-01')).toBe(true);
+    const view = { values: {}, ms: { 'Robot cell > Hot Gun': ['Disabled'] as [string], 'Robot cell > KUKA program': ['Postura2000 /R1/auto'] as [string] } };
+    const robot = auxPages(layouts, 'Batt2', view, { today }).find((a) => a.aux === 'robot')!;
+    const v = cells(robot.blocks);
+    expect(v.find((c) => c.key === 'ms:Robot cell > Hot Gun')?.value).toBe('Disabled');
+    expect(v.find((c) => c.key === 'ms:Robot cell > KUKA program')?.value).toBe('Postura2000 /R1/auto');
+    expect(photoChecklist('Batt2', true).at(-1)).toMatch(/Robot cell/);
+    expect(photoChecklist('850T')).not.toContain('Robot cell setup (PanelView)');
+  });
+
+  it('puts gas and nozzle heaters on their own pages, never the dryer', () => {
+    const view = { values: { Gas_Delay: 1.5, Gas_T1: 8, Gas_P1: 120, NozzleExt1: 235 }, ms: { 'Dryer > Eurotherm 2208L': ['75'] as [string] } };
+    const aux = auxPages(layouts, 'Batt2', view, { today });
+    const gas = aux.find((a) => a.aux === 'gas')!;
+    expect(cells(gas.blocks).find((c) => c.key === 'Gas_Delay')?.value).toBe('1.5');
+    const heat = aux.find((a) => a.aux === 'heat')!;
+    expect(cells(heat.blocks).map((c) => c.key)).toEqual(['NozzleExt1']);
+  });
+
+  it('lists the values no screen or device shows', () => {
+    const view = { values: { HR_Zone1: 210, Cool_FixedHalf: 25, Product: 'X' }, ms: {} };
+    const { pages } = pagesFor(layouts, '550T');
+    const aux = auxPages(layouts, '550T', view, { today });
+    expect(unshownCols(pages, aux, view, /^Product$/)).toEqual(['Cool_FixedHalf']);
   });
 });

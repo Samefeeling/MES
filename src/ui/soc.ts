@@ -41,7 +41,7 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocCell, type SocLayouts, type SocView, pagesFor, resolvePage, unshownMs } from '../core/soc-layout';
+import { type SocBlock, type SocCell, type SocLayouts, type SocView, auxPages, pagesFor, resolvePage, robotOn, unshownCols, unshownMs } from '../core/soc-layout';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -318,63 +318,117 @@ function viewOf(std: SocStandard | SocRecord): SocView {
     : { values: std.values, ms: std.ms };
 }
 
+// Values that are not settings on a screen (product, units, derived totals,
+// equipment flags): never listed under "Other".
+const NOT_SCREEN = /^(Product|Material|Colour|SetBy|ItemNumbers|PressUnit|SpeedUnit|SpecialInstruction|Variant|Hold_Total_s|GasDelay_minus_Hold_s|Gas_Use|Gas_Stages|Gas_Trigger|VG_|DME_|Weight_g|Cycle_s)/;
+
+/**
+ * The press as the die setter sees it: the press's own screens (one template
+ * per press, from its HMI photos), then the devices beside it (hot runner,
+ * gas, valve gates, nozzle heaters, robot cell), then "Other" for values no
+ * screen shows — so nothing on the standard is hidden.
+ */
 function screens(std: SocStandard | SocRecord, press: string, editable: boolean): string {
   const s = S!;
   if (!s.layouts) return '<p class="soc-mu">Press screens unavailable.</p>';
-  const { layout, pages } = pagesFor(s.layouts, press);
+  const L = s.layouts;
+  const { layout, pages } = pagesFor(L, press);
   const view = viewOf(std);
-  const extra = unshownMs(pages, view);
-  const tabs = pages.map((p) => p.tab.replace(/\n/g, ' ')).concat(['All values'], extra.length ? ['Other'] : []);
-  const page = Math.min(s.page, tabs.length - 1);
-  let body = '';
-  if (page < pages.length) body = blocksHtml(resolvePage(pages[page], view), editable);
-  else if (page === pages.length) body = blocksHtml(resolvePage(s.layouts.sheet, view), editable);
-  else
-    body = blocksHtml(
-      [{ title: 'Other screen values', span: 12, rows: extra.map((k) => [{ kind: 'label', text: k } as SocCell, { kind: 'value', key: 'ms:' + k, value: view.ms[k][0] ?? '', unit: view.ms[k][1] ?? '' } as SocCell]) }],
-      editable,
-    );
-  return `<section class="soc-screens t-${escapeHtml(layout?.theme ?? 'sheet')}">
-    <div class="soc-pages">${tabs
-      .map((t, i) => `<button type="button" data-page="${i}" class="${i === page ? 'on' : ''}">${escapeHtml(t)}</button>`)
-      .join('')}</div>
-    <div class="soc-brand">${escapeHtml(layout?.brand ?? press)}${layout?.assumed ? ' (layout assumed)' : ''}</div>
-    <div class="soc-grid">${body}</div></section>`;
+  const aux = auxPages(L, press, view, { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10) });
+  const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
+  const extraMs = unshownMs(pages, view).filter((k) => !auxMs.has(k));
+  const extraCols = unshownCols(pages, aux, view, NOT_SCREEN);
+  const nav = L.machines?.[press]?.nav ?? [];
+  const all: Array<{ label: string; title: string; dev?: boolean; blocks: () => SocBlock[] }> = pages.map((p, i) => ({
+    label: nav[i] ?? p.tab.replace(/\n/g, ' '),
+    title: (p.title ?? p.tab).replace(/[[\]]/g, '').replace(/\n/g, ' '),
+    blocks: () => resolvePage(p, view),
+  }));
+  for (const a of aux) all.push({ label: a.tab, title: a.tab, dev: true, blocks: () => a.blocks });
+  if (extraMs.length || extraCols.length) {
+    all.push({
+      label: 'Other',
+      title: 'Other values (not on the screens)',
+      dev: true,
+      blocks: () => [
+        {
+          title: '',
+          span: 12,
+          plain: true,
+          rows: [
+            ...extraCols.map((k) => [{ kind: 'label', text: labelOf(k) } as SocCell, { kind: 'value', key: k, value: String(view.values[k] ?? ''), unit: '' } as SocCell]),
+            ...extraMs.map((k) => [{ kind: 'label', text: k } as SocCell, { kind: 'value', key: 'ms:' + k, value: view.ms[k][0] ?? '', unit: view.ms[k][1] ?? '' } as SocCell]),
+          ],
+        },
+      ],
+    });
+  }
+  const page = Math.min(s.page, all.length - 1);
+  const cur = all[page];
+  const name = L.machines?.[press]?.name ?? layout?.brand ?? press;
+  const die = 'recordId' in std ? std.die : s.route.die;
+  return `<section class="soc-scr t-${escapeHtml(layout?.theme ?? 'paper')}" aria-label="${escapeHtml(press)} screens">
+    <div class="soc-stitle"><span>${escapeHtml(cur.title)}</span><span class="soc-strec">${escapeHtml(name)} · Die ${escapeHtml(die)}</span></div>
+    <div class="soc-sbody"><div class="soc-grid">${blocksHtml(cur.blocks(), editable)}</div></div>
+    <nav class="soc-snav">${all
+      .map((t, i) => `<button type="button" data-page="${i}" class="${i === page ? 'on' : ''}${t.dev ? ' dev' : ''}">${escapeHtml(t.label)}</button>`)
+      .join('')}</nav></section>${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}`;
 }
 
-function blocksHtml(blocks: ReturnType<typeof resolvePage>, editable: boolean): string {
+function blocksHtml(blocks: SocBlock[], editable: boolean): string {
   const s = S!;
   const editing = editable && !!s.draft && !s.viewRecord;
   const changed = editing ? new Map(markWindows(socDiff(s.base!, s.draft!), s.windows).map((c) => [c.key, c])) : new Map<string, SocChange>();
+  const valueAttrs = (c: Extract<SocCell, { kind: 'value' }>, base: string[]): string => {
+    const ch = changed.get(c.key);
+    const cls = base.slice();
+    if (!c.value) cls.push('na');
+    if (c.flag && c.flag[0] !== 'AUTO') cls.push('f-' + c.flag[0]);
+    if (ch) cls.push(ch.outOfWindow ? 'oow' : 'chg');
+    if (editing && c.key) cls.push('ed');
+    const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', c.note ?? '', ch ? `was ${ch.from ?? '—'}` : ''].filter(Boolean).join('\n');
+    return `class="${cls.join(' ')}"${editing && c.key ? ` data-k="${escapeHtml(c.key)}"` : ''} title="${escapeHtml(tip)}"`;
+  };
+  const cellHtml = (c: SocCell): string => {
+    if (c.kind === 'empty') return '<td></td>';
+    if (c.kind === 'head') return `<td class="h">${escapeHtml(c.text)}</td>`;
+    if (c.kind === 'label') return `<td class="l">${escapeHtml(c.text)}</td>`;
+    return `<td ${valueAttrs(c, ['v'])}>${escapeHtml(c.value) || '&nbsp;'}${c.unit && c.value ? `<span class="u">${escapeHtml(c.unit)}</span>` : ''}</td>`;
+  };
   return blocks
     .map((b) => {
-      const rows = b.rows
-        .map(
-          (row) =>
-            '<tr>' +
-            row
-              .map((c) => {
-                if (c.kind === 'empty') return '<td></td>';
-                if (c.kind === 'head') return `<td class="h">${escapeHtml(c.text)}</td>`;
-                if (c.kind === 'label') return `<td class="l">${escapeHtml(c.text)}</td>`;
-                const ch = changed.get(c.key);
-                const cls = ['v'];
-                if (!c.value) cls.push('na');
-                if (c.flag && c.flag[0] !== 'AUTO') cls.push('f-' + c.flag[0]);
-                if (ch) cls.push(ch.outOfWindow ? 'oow' : 'chg');
-                if (editing && c.key) cls.push('ed');
-                const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', c.note ?? '', ch ? `was ${ch.from ?? '—'}` : '']
-                  .filter(Boolean)
-                  .join('\n');
-                return `<td class="${cls.join(' ')}"${editing && c.key ? ` data-k="${escapeHtml(c.key)}"` : ''} title="${escapeHtml(tip)}">${escapeHtml(c.value) || '&nbsp;'}${
-                  c.unit && c.value ? `<span class="u">${escapeHtml(c.unit)}</span>` : ''
-                }</td>`;
-              })
-              .join('') +
-            '</tr>',
-        )
-        .join('');
-      return `<div class="soc-blk" style="flex:${b.span} 1 ${Math.round((b.span * 100) / 12) - 2}%">${b.title ? `<div class="soc-bt">${escapeHtml(b.title)}</div>` : ''}<table>${rows}</table></div>`;
+      if (b.dev === 'dme') {
+        const mods = b.rows
+          .map((row) => {
+            const lab = row[0].kind === 'label' ? row[0].text : '';
+            const c = row[1];
+            if (c.kind !== 'value') return '';
+            const on = c.value !== '' && Number(c.value) !== 0;
+            return `<div ${valueAttrs(c, ['soc-mod'])}><div class="lab">${escapeHtml(lab.toUpperCase())}</div><div class="seg${on ? '' : ' off'}">${on ? escapeHtml(c.value) : '---'}</div><div class="sw"><span><i class="${on ? 'on' : ''}"></i>HEAT</span><span><i class="${on ? '' : 'on'}"></i>OFF</span><span>°C</span></div></div>`;
+          })
+          .join('');
+        return `<div class="soc-dev soc-dev-dme"><div class="soc-dev-h">${escapeHtml(b.title)}</div><div class="soc-rack">${mods}</div><p class="soc-dev-n">A zone showing --- has no setting on this standard: off, or not written down — check the controller. One DME controller per press; zone numbers are wired per press.</p></div>`;
+      }
+      if (b.dev === 'robot') {
+        const items = b.rows
+          .map((row) => {
+            const lab = row[0].kind === 'label' ? row[0].text : '';
+            const c = row[1];
+            if (c.kind !== 'value') return '';
+            const st = !c.value ? 'miss' : /^(enabled?|on|yes)$/i.test(c.value) ? 'en' : /^(disabled?|off|no)$/i.test(c.value) ? 'dis' : '';
+            return `<div class="dl">${escapeHtml(lab)}</div><div ${valueAttrs(c, ['dv', st])}>${escapeHtml(c.value) || '—'}</div>`;
+          })
+          .join('');
+        const none = b.rows.every((row) => row[1].kind !== 'value' || !row[1].value);
+        return `<div class="soc-dev soc-dev-panel"><div class="pvhead">${escapeHtml(b.title)}</div><div class="di">${items}</div>${
+          none ? '<p class="soc-dev-n">Robot cell setup not recorded yet — photograph the PanelView setup screen with the press screens.</p>' : ''
+        }</div>`;
+      }
+      const rows = b.rows.map((row) => '<tr>' + row.map(cellHtml).join('') + '</tr>').join('');
+      const dev = (b.dev ? ` soc-dev soc-dev-${b.dev}` : '') + (b.plain ? ' soc-plain' : '');
+      return `<div class="soc-blk${dev}" style="flex:${b.span} 1 ${Math.round((b.span * 100) / 12) - 2}%">${b.title ? `<div class="soc-bt">${escapeHtml(b.title)}</div>` : ''}${
+        rows ? `<table>${rows}</table>` : '<p class="soc-dev-n">Nothing recorded for this device on this standard.</p>'
+      }</div>`;
     })
     .join('');
 }
@@ -471,7 +525,7 @@ function recordView(r: SocRecord): string {
 
 function photosTab(): string {
   const s = S!;
-  const list = photoChecklist(s.route.press);
+  const list = photoChecklist(s.route.press, !!s.layouts && robotOn(s.layouts, s.route.press, localIso(new Date()).slice(0, 10)));
   return `<section class="soc-photos"><p>Photograph each screen of <b>${escapeHtml(s.route.press)}</b> (and the hot runner / gas controllers). The photos go to PMDSOC; the reading comes back for a supervisor to check — nothing changes until it is accepted.</p>
     <ol class="soc-check">${list.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ol>
     <label class="btn-primary-big soc-file">📷 Add photos<input type="file" accept="image/*" capture="environment" multiple data-photo-input hidden></label>
@@ -500,7 +554,7 @@ function wire(): void {
       paint();
     }),
   );
-  all('td.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!)));
+  all('.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!)));
   q('[data-edit]')?.addEventListener('click', () => {
     startEdit();
     paint();

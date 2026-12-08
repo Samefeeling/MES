@@ -1,1 +1,5031 @@
-{"_note":"Press screen layouts for the SOC lookup page and the MES SOC module (single source). Cell syntax: \"=Col|unit\" field value (alternatives \"=A,=B,~rx\"), \"~regex|unit\" machine-specific value (regex tested on \"Section > Label\"), \"#Header\", plain text = label. The unit after the last | counts only when it is a known unit. Block keys: t title, span (of 12), rows, ms (list every MS value matching the regex), meiki (Meiki hold + fill table), dyn (LS stage table whose last stage is End). Page \"more\" = catch-all regex for \"More on this screen\". 650T is retired: only for viewing old records.","layouts":{"1600T":{"theme":"tosh","brand":"TOSHIBA","pages":[{"tab":"MOLD\nEJECTOR","title":"[Mold & Ejector]","blocks":[{"t":"Ejector","span":5,"rows":[["Count","=EjectorCount","Eje.B Pos","~Eje\\.? ?B Pos|EJCT B POS|mm"],["TREH","~TREH|s","",""],["#PEF","#VF1","#VF2","#VF3"],["=Ejec1FWD_PRES|%","=Ejec1FWD_SPD|%","=Ejec2FWD_SPD|%","~>\\s*VF3$|%"],["#LS31A","#LS31B","#LS31",""],["=Ejec1FWD_POS|mm","=Ejec2FWD_POS|mm","~>\\s*LS31$|mm",""],["#PER","#VR1","#VR2",""],["=EjecBwd_PRES|%","=EjecBwd_SPD|%","~VR2|%",""],["#LS32A","#LS32","",""],["=EjecBwd_POS|mm","~LS32$|mm","",""]]},{"t":"Mold","span":7,"rows":[["Cycle Time","~>\\s*Cycle Time$|s","TR6 CNT","~TR6 CNT( Saving)?$","Saving","~Saving time|s"],["#VC1","#VC2","#PCL","#PCH"],["=ClsHiSpd1_SPD|%","=ClsHiSpd2_SPD|%","=MoldProt_PRES|kgf","=ClsHiPres_PRES|kgf"],["#LS2B","#LS2A","#LS2","#PCL time"],["=ClsHiSpd1_ENDPOS|mm","=ClsHiSpd2_ENDPOS|mm","=MoldProt_ENDPOS|mm","~PCL( \\(upper box\\)| time)|s"],["#VO3","#VO2","#VO1","#POH"],["=EndSlow_SPD|%","=HiSpd3rd_SPD|%","=HiSpd2nd_SPD|%","=StartSlow_PRES|kgf"],["#LS3","#LS3B","#LS3A","#LS3M"],["=EndSlow_ENDPOS|mm","=HiSpd3rd_ENDPOS|mm","=HiSpd2nd_ENDPOS|mm","=StartSlow_ENDPOS|mm"],["Int.Time","~INT\\.? ?TIME|s","Clamp force","=ClampForce"]]}],"more":"^(Mold|Ejector|Clamp|Mold & Ejector) >"},{"tab":"CORE\nAIR BLOW","title":"[Core & Air Blow]","blocks":[{"t":"Core","span":7,"rows":[["","#Sw / mode","#Time","#Pos"],["Core 1 In","~Core 1 In mode","=Core1_In_TIME|s","=Core1_In_POS|mm"],["Core 1 Out","~Core 1 Out mode","=Core1_Out_TIME|s","=Core1_Out_POS|mm"],["Core 2 In","~Core 2 In mode","=Core2_In_TIME,~Core 2 In time|s","=Core2_In_POS|mm"],["Core 2 Out","~Core 2 Out mode","=Core2_Out_TIME,~Core 2 Out time|s","=Core2_Out_POS|mm"],["Core 3 In","~Core 3 In mode","~Core 3 In time|s",""],["Core 3 Out","~Core 3 Out mode","~Core 3 Out time|s",""],["Core 4 In","~Core 4 In mode","~Core 4 In time|s",""],["Core 4 Out","~Core 4 Out mode","~Core 4 Out time|s",""],["Squence Core","~Squence Core|SEQ CORE","",""],["Core B In Pos.","~Core B In Pos|mm","Out Pos.","~Core B Out Pos|mm"],["Postura+","~Postura\\+$","Pos","~Postura\\+ pos|mm"],["POS/TIME","~POS/TIME$","Time","~Postura\\+ time|s"]]},{"t":"Air Blow","span":5,"rows":[["#Unit","#Sel.","#Position","#Timer","#Delay"],["Air-1","~AIR[- ]?1 SEL","~AIR[- ]?1 POS|mm","=AirTime,~Air-1 Timer|s","=AirDelay,~Air-1 Delay|s"],["Air-2","~AIR[- ]?2 SEL","~AIR[- ]?2 POS|mm","~Air-2 Timer|s","~Air-2 Delay|s"]]},{"t":"Overflow","span":5,"rows":[["O/F IN  DEL-","~O/F (RET )?DEL|s"],["O/F OUT ACT-","~O/F (EXT )?ACT|s"]]},{"t":"Screw Ejector","span":5,"rows":[["Screw Time","~Screw Time"],["Unscrew Delay Time","~Unscrew Delay"],["Unscrew Time","~Unscrew Time"],["Mold Stop","~Mold Stop"],["Rotation Pos.","~Rotation Pos|mm"]]},{"t":"Core sequence","span":12,"ms":"^Core > CR\\d"}],"more":"^(Core|Air|Air Blow|Screw Ejector|Overflow) >"},{"tab":"CHARGE\nINJECTION","title":"[Charge & Injection]","blocks":[{"t":"Hold","span":3,"rows":[["#PH1Time","#PH1"],["=Hold1_TIME|s","=Hold1_PRES|kgf"],["~PH1 ?TIME.*(2nd|second)|s",""],["#PH2Time","#PH2"],["=Hold2_TIME|s","=Hold2_PRES|kgf"],["~PH2 ?TIME.*(2nd|second)|s",""],["","#PH3"],["","=Hold3_PRES|kgf"],["#VH",""],["=Hold1_SPD|%",""]]},{"t":"Injection","span":6,"rows":[["","#IP3","#IP2","#IP1"],["","=Inj3_PRES|%","=Inj2_PRES|%","=Inj1_PRES|%"],["#IV4","#IV3","#IV2","#IV1"],["=Inj4_SPD|%","=Inj3_SPD|%","=Inj2_SPD|%","=Inj1_SPD|mm/s"],["#LS4D","#LS4C","#LS4B","#LS4A"],["=Inj4_ENDPOS|mm","=Inj3_ENDPOS|mm","=Inj2_ENDPOS|mm","=Inj1_ENDPOS|mm"]]},{"t":"Timers / PC Monitor","span":3,"rows":[["INJ_Time","~INJ[ _]?TIME|s"],["Cooling","=Cooling|s"],["CHG_Dly","~CH(G|GE) ?D(E)?L(A)?Y|s"],["Fill T_L","~FILL ?T_?L"],["Fill T_H","~FILL ?T_?H"],["Charge","~(PC monitor|Charge|Injection) > CHARGE$"],["Intr.Spd","~Interrupt > Intr\\.? ?Spd$|INTR\\.? ?SPD$"],["Intr. Time","~Interrupt > Time$|INTR\\.? ?SPD.*TIME"],["Intr. Spd.","~Interrupt > Spd$|INTR\\.? ?SPD.*SPD"]]},{"t":"Charge","span":8,"rows":[["Mode","~Charge mode|Charge (High|Low) RPM","","",""],["#VSB1","#RPM1","#RPM2","#RPM3","#VSB2"],["~VSB1|%","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD","~VSB2|%"],["B/PR","=BackPres1","=BackPres2","=BackPres3",""],["#L10A","#LS5B","#LS5A","#LS5","#L10B"],["~L10A|mm","=Charge1_EndPos|mm","=Charge2_EndPos|mm","=Charge3_EndPos|mm","=Suckback|mm"]]},{"t":"Transfer","span":4,"rows":[["Position","~Transfer > (mode|Position$)"],["Pre. 0","~PRE\\.? ?0|kgf"],["Pos. 2","~POS\\.? ?2|mm"],["Fill 3","~FIL+ ?3|s"]]}],"more":"^(Hold|Injection|Inject|Charge|Transfer|Interrupt|PC Monitor|Timers?) >"},{"tab":"TEMP\nMONITOR","title":"[Temperature]","blocks":[{"t":"Temperature","span":8,"rows":[["","#SetValue","#Pre_Heat","#Low_ALM","#Hi_ALM"],["NHZ","=Temp_Nozzle|°C","~(HNZ|NHZ) Pre[ _]?Heat","~(HNZ|NHZ) Low","~(HNZ|NHZ) Hi"],["H1Z","=Temp_Zone1|°C","~H1Z Pre[ _]?Heat","~H1Z Low","~H1Z Hi"],["H2Z","=Temp_Zone2|°C","~H2Z Pre[ _]?Heat","~H2Z Low","~H2Z Hi"],["H3Z","=Temp_Zone3|°C","~H3Z Pre[ _]?Heat","~H3Z Low","~H3Z Hi"],["H4Z","=Temp_Zone4|°C","~H4Z Pre[ _]?Heat","~H4Z Low","~H4Z Hi"]]},{"t":"Selection","span":4,"rows":[["Heat Sel","~Heat Sel"],["Pre_HeatSel","~Pre[ _]?HeatSel|PRE HEAT SEL"],["Temp_ALM","~Temp_ALM"],["V/V Out","~V/V Out"],["Operation Dly","~Op(e)?ar?tion Dly|s"],["Screw Cold Prev.","~Screw Cold"],["Nozzle (DME)","~NOZZLE DME"],["Nozzle (M/C)","~NOZZLE M/C"]]}],"more":"^(Temperature|Heating|Barrel) >"},{"tab":"FUNCTION\nSELECTION","title":"[Function Selection]","blocks":[{"t":"Function / Other select","span":12,"ms":"^(Function|Other select|PC Monitor >|Nozzle)"}]}]},"Batt1":{"theme":"tosh2","brand":"BATTENFELD 1","pages":[{"tab":"INJECTION\nCHARGE","title":"Injection & Charge","blocks":[{"t":"Hold","span":3,"rows":[["#PH1Time","#PH1"],["=Hold1_TIME|s","=Hold1_PRES|kgf"],["~PH1 ?TIME.*(2nd|second)|s",""],["#PH2Time","#PH2"],["=Hold2_TIME|s","=Hold2_PRES|kgf"],["~PH2 ?TIME.*(2nd|second)|s",""],["","#PH3"],["","=Hold3_PRES|kgf"],["#VH",""],["=Hold1_SPD|%",""]]},{"t":"Injection","span":6,"rows":[["","#4","#3","#2","#Pre.1"],["Pre.","=Inj4_PRES|kgf","=Inj3_PRES|kgf","=Inj2_PRES|kgf","=Inj1_PRES|kgf"],["","#4","#3","#2","#IV 1"],["IV","=Inj4_SPD|%","=Inj3_SPD|%","=Inj2_SPD|%","=Inj1_SPD|mm/s"],["","#LS4","#LS4C","#LS4B","#LS4A"],["","=Inj4_ENDPOS|mm","=Inj3_ENDPOS|mm","=Inj2_ENDPOS|mm","=Inj1_ENDPOS|mm"],["1P1 (over 1V2)","~1P1 2nd","","",""]]},{"t":"Timers / PC Monitor","span":3,"rows":[["INJ_Time","~INJ[ _]?TIME|s"],["Cooling","=Cooling|s"],["CHG_Dly","~CH(G|GE) ?D(E)?L(A)?Y|s"],["Fill T_L","~FILL ?T_?L"],["Fill T_H","~FILL ?T_?H"],["Charge","~(PC monitor|Charge|Injection) > CHARGE$"],["Intr.Spd","~Interrupt > Intr\\.? ?Spd$|INTR\\.? ?SPD$"],["Intr. Time","~Interrupt > Time$|INTR\\.? ?SPD.*TIME"],["Intr. Spd.","~Interrupt > Spd$|INTR\\.? ?SPD.*SPD"]]},{"t":"Charge","span":8,"rows":[["Mode","~Charge mode|Charge (High|Low) RPM","","",""],["#VSB1","#RPM1","#RPM2","#RPM3","#VSB2"],["~VSB1|%","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD","~VSB2|%"],["B/PR","=BackPres1","=BackPres2","=BackPres3",""],["#L10A","#LS5B","#LS5A","#LS5","#L10B"],["~L10A|mm","=Charge1_EndPos|mm","=Charge2_EndPos|mm","=Charge3_EndPos|mm","=Suckback|mm"]]},{"t":"Transfer","span":4,"rows":[["Position","~Transfer > (mode|Position$)"],["Pre. 0","~PRE\\.? ?0|kgf"],["Pos. 2","~POS\\.? ?2|mm"],["Fill 3","~FIL+ ?3|s"]]}],"more":"^(Hold|Injection|Inject|Charge|Transfer|Interrupt|PC Monitor|Timers?) >"},{"tab":"MOLD\nEJECTOR","title":"[Mold & Ejector]","blocks":[{"t":"Ejector","span":5,"rows":[["Count","=EjectorCount","Eje.B Pos","~Eje\\.? ?B Pos|EJCT B POS|mm"],["TREH","~TREH|s","",""],["#PEF","#VF1","#VF2","#VF3"],["=Ejec1FWD_PRES|%","=Ejec1FWD_SPD|%","=Ejec2FWD_SPD|%","~>\\s*VF3$|%"],["#LS31A","#LS31B","#LS31",""],["=Ejec1FWD_POS|mm","=Ejec2FWD_POS|mm","~>\\s*LS31$|mm",""],["#PER","#VR1","#VR2",""],["=EjecBwd_PRES|%","=EjecBwd_SPD|%","~VR2|%",""],["#LS32A","#LS32","",""],["=EjecBwd_POS|mm","~LS32$|mm","",""]]},{"t":"Mold","span":7,"rows":[["Cycle Time","~>\\s*Cycle Time$|s","TR6 CNT","~TR6 CNT( Saving)?$","Saving","~Saving time|s"],["#VC1","#VC2","#PCL","#PCH"],["=ClsHiSpd1_SPD|%","=ClsHiSpd2_SPD|%","=MoldProt_PRES|kgf","=ClsHiPres_PRES|kgf"],["#LS2B","#LS2A","#LS2","#PCL time"],["=ClsHiSpd1_ENDPOS|mm","=ClsHiSpd2_ENDPOS|mm","=MoldProt_ENDPOS|mm","~PCL( \\(upper box\\)| time)|s"],["#VO3","#VO2","#VO1","#POH"],["=EndSlow_SPD|%","=HiSpd3rd_SPD|%","=HiSpd2nd_SPD|%","=StartSlow_PRES|kgf"],["#LS3","#LS3B","#LS3A","#LS3M"],["=EndSlow_ENDPOS|mm","=HiSpd3rd_ENDPOS|mm","=HiSpd2nd_ENDPOS|mm","=StartSlow_ENDPOS|mm"],["Int.Time","~INT\\.? ?TIME|s","Clamp force","=ClampForce"]]}],"more":"^(Mold|Ejector|Clamp|Mold & Ejector) >"},{"tab":"CORE","title":"Core Puller","blocks":[{"t":"Core Puller","span":12,"rows":[["#Selector","#Sel","#Mode","#Delay","#Timer","#Spd.","#Pre.","#ADV.HOLD"],["1 In","~Core 1 In selector","~Core 1 In mode","~Core 1 In delay|s","=Core1_In_TIME|s","=Core1_In_SPD|%","=Core1_In_PRES|k","~Core 1 In ADV"],["1 Out","~Core 1 Out selector","~Core 1 Out mode","~Core 1 Out delay|s","=Core1_Out_TIME|s","=Core1_Out_SPD|%","=Core1_Out_PRES|k","~Core 1 Out ADV"],["2 In","~Core 2 In selector","~Core 2 In mode","~Core 2 In delay|s","=Core2_In_TIME|s","=Core2_In_SPD|%","=Core2_In_PRES|k","~Core 2 In ADV"],["2 Out","~Core 2 Out selector","~Core 2 Out mode","~Core 2 Out delay|s","=Core2_Out_TIME|s","=Core2_Out_SPD|%","=Core2_Out_PRES|k","~Core 2 Out ADV"],["3 In","~Core 3 In selector","~Core 3 In mode","~Core 3 In delay|s","~Core 3 In Timer|s","~Core 3 In Spd|%","~Core 3 In Pre|k","~Core 3 In ADV"],["3 Out","~Core 3 Out selector","~Core 3 Out mode","~Core 3 Out delay|s","~Core 3 Out Timer|s","~Core 3 Out Spd|%","~Core 3 Out Pre|k","~Core 3 Out ADV"],["4 In","~Core 4 In selector","~Core 4 In mode","~Core 4 In delay|s","~Core 4 In Timer|s","~Core 4 In Spd|%","~Core 4 In Pre|k","~Core 4 In ADV"],["4 Out","~Core 4 Out selector","~Core 4 Out mode","~Core 4 Out delay|s","~Core 4 Out Timer|s","~Core 4 Out Spd|%","~Core 4 Out Pre|k","~Core 4 Out ADV"]]},{"t":"O/F · Sequence","span":12,"rows":[["Overflow","~>\\s*(Overflow|O/F)$","Pos/Time","~Pos/Time","Position","~Core( Puller)? > Position$|mm"],["Delay IO","~Delay IO|O/F RET DELAY|s","Active IO","~Active IO|O/F EXT ACTUAL|s","Air Core","~Air Core"],["Squence","~>\\s*S(e)?qu?(e)?nce$|SEQ CORE","In","~Core( Puller)? > In$|Core B In pos|mm","Out","~Core( Puller)? > Out$|Core B Out pos|mm"]]}],"more":"^(Core|Core Puller) >"},{"tab":"TEMP\nMONITOR","title":"[Temperature]","blocks":[{"t":"Temperature","span":8,"rows":[["","#SetValue","#Pre_Heat","#Low_ALM","#Hi_ALM"],["NHZ","=Temp_Nozzle|°C","~(HNZ|NHZ) Pre[ _]?Heat","~(HNZ|NHZ) Low","~(HNZ|NHZ) Hi"],["H1Z","=Temp_Zone1|°C","~H1Z Pre[ _]?Heat","~H1Z Low","~H1Z Hi"],["H2Z","=Temp_Zone2|°C","~H2Z Pre[ _]?Heat","~H2Z Low","~H2Z Hi"],["H3Z","=Temp_Zone3|°C","~H3Z Pre[ _]?Heat","~H3Z Low","~H3Z Hi"],["H4Z","=Temp_Zone4|°C","~H4Z Pre[ _]?Heat","~H4Z Low","~H4Z Hi"],["H5Z","=Temp_Zone5|°C","~H5Z Pre[ _]?Heat","~H5Z Low","~H5Z Hi"],["H6Z","=Temp_Zone6|°C","~H6Z Pre[ _]?Heat","~H6Z Low","~H6Z Hi"],["H7Z","=Temp_Zone7|°C","~H7Z Pre[ _]?Heat","~H7Z Low","~H7Z Hi"]]},{"t":"Selection","span":4,"rows":[["Heat Sel","~Heat Sel"],["Pre_HeatSel","~Pre[ _]?HeatSel|PRE HEAT SEL"],["Temp_ALM","~Temp_ALM"],["V/V Out","~V/V Out"],["Operation Dly","~Op(e)?ar?tion Dly|s"],["Screw Cold Prev.","~Screw Cold"],["Nozzle (DME)","~NOZZLE DME"],["Nozzle (M/C)","~NOZZLE M/C"]]}],"more":"^(Temperature|Heating|Barrel) >"},{"tab":"FUNCTION\nSELECTION","title":"[Function Selection]","blocks":[{"t":"Function / Other select","span":12,"ms":"^(Function|Other select|PC Monitor >|Nozzle)"}]}]},"Batt2":{"theme":"batt","brand":"BATTENFELD 2","pages":[{"tab":"F1\nTemp","title":"01  BARREL TEMPERATURE","blocks":[{"t":"Heaters  (left = nozzle, zone 1 next to the nozzle)","span":12,"rows":[["","#Noz.","#1","#2","#3","#4","#5","#6","#7","#8"],["Tolerance +","~Tolerance \\+","","","","","","","",""],["Setp [C]","=Temp_Nozzle","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5","=Temp_Zone6","=Temp_Zone7","=Temp_Zone8"],["Tolerance -","~Tolerance -","","","","","","","",""],["Cone","~Cone","","","","","","","",""]]},{"t":"Oil temperature [C]","span":12,"rows":[["-Tol.","~Oil temperature > -Tol","Setp","~Oil temperature > Setp","+Tol.","~Oil temperature > \\+Tol"]]}],"more":"^(Barrel|Oil)"},{"tab":"F3\nClamp","title":"03  CLAMP UNIT","blocks":[{"t":"closing","span":6,"rows":[["","#1","#2","#3","#4"],["stroke [mm]","=ClsHiSpd1_ENDPOS","=ClsHiSpd2_ENDPOS","=MoldProt_ENDPOS","~closing (stage )?4 stroke|column 4 STROKE|CLOSING STROKE \\(col 4"],["speed [%]","=ClsHiSpd1_SPD","=ClsHiSpd2_SPD","=MoldProt_SPD","~closing (stage )?4 speed|column 4 SPEED|CLOSING SPEED \\(col 4"],["press.[bar]","=ClsHiSpd1_PRES","=ClsHiSpd2_PRES","=MoldProt_PRES","~closing (stage )?4 press|column 4 PRESS|CLOSING PRESS \\(col 4"]]},{"t":"Ejector fwd.","span":3,"rows":[["","#1","#2"],["stroke","=Ejec1FWD_POS","=Ejec2FWD_POS"],["speed","=Ejec1FWD_SPD","=Ejec2FWD_SPD"],["press.","=Ejec1FWD_PRES","=Ejec2FWD_PRES"]]},{"t":"Ejector retract","span":3,"rows":[["","#1","#2"],["stroke","~retract stage 2 stroke","=EjecBwd_POS"],["speed","~retract stage 2 speed","=EjecBwd_SPD"],["press.","~retract stage 2 press","=EjecBwd_PRES"]]},{"t":"opening","span":6,"rows":[["","#4","#3","#2","#1"],["stroke [mm]","=EndSlow_ENDPOS","=HiSpd3rd_ENDPOS","=HiSpd2nd_ENDPOS","=StartSlow_ENDPOS"],["speed [%]","=EndSlow_SPD","=HiSpd3rd_SPD","=HiSpd2nd_SPD","=StartSlow_SPD"],["press.[bar]","=EndSlow_PRES","=HiSpd3rd_PRES","=HiSpd2nd_PRES","=StartSlow_PRES"]]},{"t":"","span":6,"rows":[["Clamp force [kN]","=ClampForce"],["Clamp open time [s]","~Clamp open time"],["Safety gate open [s]","~Safety gate open|SFTY GATE"],["Ej.dwell [s]","~Ej\\.? ?dwell"]]}],"more":"^(Clamp|Ejector)"},{"tab":"F4\nInj. unit","title":"04  INJECTION UNIT","blocks":[{"t":"Injection unit fwd.","span":6,"rows":[["","#1","#2","#3"],["stroke [mm]","~fwd stroke 1","~fwd stroke 2","~fwd stroke 3"],["speed [%]","~fwd speed 1","~fwd speed 2","~fwd speed 3"],["press. [bar]","~fwd press","",""]]},{"t":"Injection unit retract","span":6,"rows":[["","#1","#2"],["stroke [mm]","~retract stroke 1","~retract stroke 2"],["speed [%]","~retract speed 1","~retract speed 2"],["press. [bar]","~retract press",""]]},{"t":"","span":12,"rows":[["Injection unit forward delayed [s]","~forward delayed"],["Injection unit retract delayed [s]","~retract delayed"]]}],"more":"^Injection unit"},{"tab":"F5\nInjection","title":"05  INJECTION","blocks":[{"t":"Injection","span":12,"rows":[["","#1","#2","#3","#4","#5","#6","#7"],["s [mm]","=Inj1_ENDPOS","=Inj2_ENDPOS","=Inj3_ENDPOS","=Inj4_ENDPOS","=Inj5_ENDPOS","=Inj6_ENDPOS","=Inj7_ENDPOS"],["v [mm/s]","=Inj1_SPD","=Inj2_SPD","=Inj3_SPD","=Inj4_SPD","=Inj5_SPD","=Inj6_SPD","=Inj7_SPD"],["p(max) [bar]","=Inj1_PRES","","","","","",""]]},{"t":"Holding pressure","span":8,"rows":[["","#mode","#1","#2","#3","#4"],["t [s]","~Holding pressure > profile mode","=Hold1_TIME","=Hold2_TIME","=Hold3_TIME","=Hold4_TIME"],["p [bar]","","=Hold1_PRES","=Hold2_PRES","=Hold3_PRES","=Hold4_PRES"]]},{"t":"","span":4,"rows":[["Start strokedependent [mm]","=VP_Pos"],["Cooling time [s]","=Cooling"]]}],"more":"^(Injection|Holding)"},{"tab":"F6\nMetering","title":"06  METERING","blocks":[{"t":"Metering","span":12,"rows":[["","#mode","#1","#2","#3","#4","#5","#6"],["stroke [mm]","~Metering > profile mode","=Charge1_EndPos","=Charge2_EndPos","=Charge3_EndPos","~column 4 stroke|stroke mm \\(col 4","~column 5 stroke|stroke mm \\(col 5","~column 6 stroke|stroke mm \\(col 6"],["scr.speed [rpm]","","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD","~column 4 sc|sc/spd rpm \\(col 4","~column 5 sc|sc/spd rpm \\(col 5","~column 6 sc|sc/spd rpm \\(col 6"],["backpress. [bar]","","=BackPres1","=BackPres2","=BackPres3","~column 4 bp|bp \\(col 4","~column 5 bp|bp \\(col 5","~column 6 bp|bp \\(col 6"],["max.press. [bar]","~max\\.? ?press","","","","","",""]]},{"t":"Decompression","span":12,"rows":[["stroke [mm]","=Suckback","speed","~decompression speed"]]}],"more":"^Metering"},{"tab":"F7\nCore pull","title":"07  CORE PULL","blocks":[{"t":"Core","span":12,"rows":[["","","#Press [bar]","#Speed [%]","#Start [mm]","#delay [s]","#Stop [mm]","#Timer [s]"],["1","set","=Core1_In_PRES","=Core1_In_SPD","~Core 1 > set Start|CORE 1 SET START","~Core 1 > set delay","=Core1_In_POS,~CORE 1 SET STOP","=Core1_In_TIME,~CORE 1 SET TIMER"],["","pull","=Core1_Out_PRES","=Core1_Out_SPD","~Core 1 > pull Start|CORE 1 PULL START","~Core 1 > pull delay","=Core1_Out_POS,~CORE 1 PULL STOP","=Core1_Out_TIME,~CORE 1 PULL TIMER"],["2","set","=Core2_In_PRES","=Core2_In_SPD","~Core 2 > set Start|CORE 2 SET START","~Core 2 > set delay","=Core2_In_POS,~CORE 2 SET STOP","=Core2_In_TIME,~CORE 2 SET TIMER"],["","pull","=Core2_Out_PRES","=Core2_Out_SPD","~Core 2 > pull Start|CORE 2 PULL START","~Core 2 > pull delay","=Core2_Out_POS,~CORE 2 PULL STOP","=Core2_Out_TIME,~CORE 2 PULL TIMER"],["Cycle","~Core > Cycle","","","","","",""]]}],"more":"^Core"}]},"550T":{"theme":"meiki","brand":"MEIKI 550T","pages":[{"tab":"Injection\nControl 1","title":"Injection Control 1","blocks":[{"t":"Hold  |  Fill (stage 1 = right)","span":12,"meiki":1},{"t":"Segment / V-P","span":12,"rows":[["Hold Pres. seg","~Hold Pres\\. seg","Fill. Speed seg","~Fill\\. Speed seg","V-P Change","~V-P Change mode"],["V-P Posn.","=VP_Pos|mm","Size","=Charge1_EndPos|mm","Inject. Delay","~Inject\\. Delay|s"],["Injection Start","~Injection Start","Pres. Change","~Pres\\. Change","Revision Control","~Revision Control"]]}],"more":"^Injection Control"},{"tab":"Plasticizing","title":"Plasticizing","blocks":[{"t":"Screw rotation / back pressure","span":7,"rows":[["","#1","#2","#3"],["Screw Rotation min-1","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD"],["Back Pressure MPa","=BackPres1","=BackPres2","=BackPres3"],["Shot Size mm","=Charge1_EndPos","=Charge2_EndPos","=Charge3_EndPos"]]},{"t":"Decompression / delay","span":5,"rows":[["Charging Delay","~Charging Delay|s"],["Soft Start Time","~Soft Start Time|s"],["Sprue Decomp. Speed","~Sprue Decomp\\. Speed|%"],["Sprue Decomp. Stroke","~Sprue Decomp\\. Stroke|mm"],["Melt Decomp. Speed","~Melt Decomp\\. Speed|%"],["Melt Decomp. Stroke","=Suckback|mm"],["Plasti. Stop Control","~Plasti\\. Stop"],["Cooling Time","=Cooling|s"]]}],"more":"^Plasticizing"},{"tab":"Mold\nOperation","title":"Mold Operation","blocks":[{"t":"Mold Closing","span":7,"rows":[["","#Fast 1","#Fast 2","#Fast 3","#Slow"],["Posn. mm","=ClsHiSpd1_ENDPOS","=ClsHiSpd2_ENDPOS","~Fast 3 end posn","=MoldProt_ENDPOS"],["Speed %","=ClsHiSpd1_SPD","=ClsHiSpd2_SPD","~Fast 3 speed","=MoldProt_SPD"],["Pres. kN","=ClsHiSpd1_PRES","=ClsHiSpd2_PRES","~Fast 3 pres","~Closing Slow pres"]]},{"t":"Mold Protection","span":5,"rows":[["Mold Protection","~Mold Protection$"],["Monitor Time","~Protection Monitor Time|s"],["Protection Pres.","=MoldProt_PRES|kN"],["Mold Thickness","~Mold Thickness$|mm"],["Cycle Delay Time","~Cycle Delay|s"]]},{"t":"Mold Opening  (first stroke box = Opening End)","span":12,"rows":[["Stroke mm","=EndSlow_ENDPOS","=HiSpd3rd_ENDPOS","=HiSpd2nd_ENDPOS","=StartSlow_ENDPOS","~Opening Force end"],["","#Slow 2","#Fast 2","#Fast 1","#Slow 1","#Force"],["Speed %","=EndSlow_SPD","=HiSpd3rd_SPD","=HiSpd2nd_SPD","=StartSlow_SPD","~Opening Force speed"],["Pres. kN","=EndSlow_PRES","=HiSpd3rd_PRES","=HiSpd2nd_PRES","=StartSlow_PRES",""]]}],"more":"^Mold Operation"},{"tab":"Clamp Pres.\nControl","title":"Clamp. Pres. Control","blocks":[{"t":"Clamping","span":12,"rows":[["","#1","#2","#3","#4","#5","#6"],["Clamp. Pres. kN","=ClampForce","~Pres\\. step 2","~Pres\\. step 3","~Pres\\. step 4","~Pres\\. step 5","~Pres\\. step 6"],["Clamp. Time s","~Time step 1","~Time step 2","~Time step 3","~Time step 4","~Time step 5","~Time step 6"],["Clamping Change","~Clamping Change$","Trigger","~Change Trigger","","",""]]}],"more":"^Clamp"},{"tab":"Barrel\nTemperature","title":"Barrel Temperature","blocks":[{"t":"Setting °C","span":12,"rows":[["","#H1","#H2","#H3","#H4","#H5","#H6","#H7","#H8","#Throat"],["Setting","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5","=Temp_Zone6","=Temp_Zone7","=Temp_Zone8","~Throat$"],["Monitor ±","~H1 monitor","","~H3-H6 monitor","","","","","","~Throat monitor"]]},{"t":"Other","span":12,"rows":[["Nozzle (from paper sheet: check which H zone)","=Temp_Nozzle|°C","Screw Protect Time","~Screw Protect Time|min","Barrel Warmth","~Barrel Warmth$"]]}],"more":"^Barrel"},{"tab":"Core 1 ·\nCore 2","title":"Core 1 · Core 2","blocks":[{"t":"Core 1","span":6,"rows":[["CORE 1","~CORE 1$|core 1 select"],["CORE-IN POSN.","~Core 1 CORE-IN POSN"],["Core-in Time","=Core1_In_TIME,~Core 1 Core-in Time|s"],["Core-in Mold Posn.","=Core1_In_POS,~Core 1 Core-in Mold|mm"],["CORE-OUT POSN.","~Core 1 CORE-OUT POSN"],["Core-out Time","=Core1_Out_TIME,~Core 1 Core-out Time|s"],["Core-out Mold Posn.","=Core1_Out_POS,~Core 1 Core-out Mold|mm"]]},{"t":"Core 2","span":6,"rows":[["CORE 2","~CORE 2$|core 2 select"],["CORE-IN POSN.","~Core 2 CORE-IN POSN"],["Core-in Time","=Core2_In_TIME,~Core 2 Core-in Time|s"],["Core-in Mold Posn.","=Core2_In_POS,~Core 2 Core-in Mold|mm"],["CORE-OUT POSN.","~Core 2 CORE-OUT POSN"],["Core-out Time","=Core2_Out_TIME,~Core 2 Core-out Time|s"],["Core-out Mold Posn.","=Core2_Out_POS,~Core 2 Core-out Mold|mm"]]},{"t":"Sequence / Over Flow","span":12,"rows":[["Core sequence","~core sequence","Over Flow Delay","~Over Flow Delay|s","Over Flow Dwell","~Over Flow Dwell|s","CORE ACTION","~CORE ACTION"]]}],"more":"^Core"},{"tab":"Ejector ·\nAir Blow","title":"Ejector · Air Blow","blocks":[{"t":"Ejector","span":6,"rows":[["EJECTOR","~EJECTOR( ON| OFF|$)|Ejector > on/off","Delay Time","=Ejec1FWD_DELAY|s"],["Return Position","=EjecBwd_POS|mm","Soft Start Position","=Ejec1FWD_POS|mm"],["Forward Pres.","=Ejec1FWD_PRES|%","Start Speed","=Ejec1FWD_SPD|%"],["Return Pres.","=EjecBwd_PRES|%","Return Speed","=EjecBwd_SPD|%"]]},{"t":"Ejector forward","span":6,"rows":[["Fwd. Hold","~Fwd\\. Hold|s","Time","=EjectorCount"],["Forward Position","=Ejec2FWD_POS|mm","Tip Position","~Tip Position|TIP POS|mm"],["Soft Start","~Soft Start$","Forward Speed","=Ejec2FWD_SPD|%"]]},{"t":"Air Blow","span":12,"rows":[["AIR BLOW 1","~AIR BLOW 1","Blow Delay","=AirDelay|s","Blow Time","=AirTime|s","AIR BLOW 2","~AIR BLOW 2"]]}],"more":"^(Ejector|Air)"}]},"850T":{"theme":"meiki","brand":"MEIKI 850T","pages":[{"tab":"Injection\nControl 1","title":"Injection Control 1","blocks":[{"t":"Hold  |  Fill (stage 1 = right)","span":12,"meiki":1},{"t":"Segment / V-P","span":12,"rows":[["Hold Pres. seg","~Hold Pres\\. seg","Fill. Speed seg","~Fill\\. Speed seg","V-P Change","~V-P Change mode"],["V-P Posn.","=VP_Pos|mm","Size","=Charge1_EndPos|mm","Inject. Delay","~Inject\\. Delay|s"],["Injection Start","~Injection Start","Pres. Change","~Pres\\. Change","Revision Control","~Revision Control"]]}],"more":"^Injection Control"},{"tab":"Plasticizing","title":"Plasticizing","blocks":[{"t":"Screw rotation / back pressure","span":7,"rows":[["","#1","#2","#3"],["Screw Rotation min-1","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD"],["Back Pressure MPa","=BackPres1","=BackPres2","=BackPres3"],["Shot Size mm","=Charge1_EndPos","=Charge2_EndPos","=Charge3_EndPos"]]},{"t":"Decompression / delay","span":5,"rows":[["Charging Delay","~Charging Delay|s"],["Soft Start Time","~Soft Start Time|s"],["Sprue Decomp. Speed","~Sprue Decomp\\. Speed|%"],["Sprue Decomp. Stroke","~Sprue Decomp\\. Stroke|mm"],["Melt Decomp. Speed","~Melt Decomp\\. Speed|%"],["Melt Decomp. Stroke","=Suckback|mm"],["Plasti. Stop Control","~Plasti\\. Stop"],["Cooling Time","=Cooling|s"]]}],"more":"^Plasticizing"},{"tab":"Mold\nOperation","title":"Mold Operation","blocks":[{"t":"Mold Closing","span":7,"rows":[["","#Fast 1","#Fast 2","#Fast 3","#Slow"],["Posn. mm","=ClsHiSpd1_ENDPOS","=ClsHiSpd2_ENDPOS","~Fast 3 end posn","=MoldProt_ENDPOS"],["Speed %","=ClsHiSpd1_SPD","=ClsHiSpd2_SPD","~Fast 3 speed","=MoldProt_SPD"],["Pres. kN","=ClsHiSpd1_PRES","=ClsHiSpd2_PRES","~Fast 3 pres","~Closing Slow pres"]]},{"t":"Mold Protection","span":5,"rows":[["Mold Protection","~Mold Protection$"],["Monitor Time","~Protection Monitor Time|s"],["Protection Pres.","=MoldProt_PRES|kN"],["Mold Thickness","~Mold Thickness$|mm"],["Cycle Delay Time","~Cycle Delay|s"]]},{"t":"Mold Opening  (first stroke box = Opening End)","span":12,"rows":[["Stroke mm","=EndSlow_ENDPOS","=HiSpd3rd_ENDPOS","=HiSpd2nd_ENDPOS","=StartSlow_ENDPOS","~Opening Force end"],["","#Slow 2","#Fast 2","#Fast 1","#Slow 1","#Force"],["Speed %","=EndSlow_SPD","=HiSpd3rd_SPD","=HiSpd2nd_SPD","=StartSlow_SPD","~Opening Force speed"],["Pres. kN","=EndSlow_PRES","=HiSpd3rd_PRES","=HiSpd2nd_PRES","=StartSlow_PRES",""]]}],"more":"^Mold Operation"},{"tab":"Clamp Pres.\nControl","title":"Clamp. Pres. Control","blocks":[{"t":"Clamping","span":12,"rows":[["","#1","#2","#3","#4","#5","#6"],["Clamp. Pres. kN","=ClampForce","~Pres\\. step 2","~Pres\\. step 3","~Pres\\. step 4","~Pres\\. step 5","~Pres\\. step 6"],["Clamp. Time s","~Time step 1","~Time step 2","~Time step 3","~Time step 4","~Time step 5","~Time step 6"],["Clamping Change","~Clamping Change$","Trigger","~Change Trigger","","",""]]}],"more":"^Clamp"},{"tab":"Barrel\nTemperature","title":"Barrel Temperature","blocks":[{"t":"Setting °C","span":12,"rows":[["","#H1","#H2","#H3","#H4","#H5","#H6","#H7","#H8","#Throat"],["Setting","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5","=Temp_Zone6","=Temp_Zone7","=Temp_Zone8","~Throat$"],["Monitor ±","~H1 monitor","","~H3-H6 monitor","","","","","","~Throat monitor"]]},{"t":"Other","span":12,"rows":[["Nozzle (from paper sheet: check which H zone)","=Temp_Nozzle|°C","Screw Protect Time","~Screw Protect Time|min","Barrel Warmth","~Barrel Warmth$"]]}],"more":"^Barrel"},{"tab":"Core 1 ·\nCore 2","title":"Core 1 · Core 2","blocks":[{"t":"Core 1","span":6,"rows":[["CORE 1","~CORE 1$|core 1 select"],["CORE-IN POSN.","~Core 1 CORE-IN POSN"],["Core-in Time","=Core1_In_TIME,~Core 1 Core-in Time|s"],["Core-in Mold Posn.","=Core1_In_POS,~Core 1 Core-in Mold|mm"],["CORE-OUT POSN.","~Core 1 CORE-OUT POSN"],["Core-out Time","=Core1_Out_TIME,~Core 1 Core-out Time|s"],["Core-out Mold Posn.","=Core1_Out_POS,~Core 1 Core-out Mold|mm"]]},{"t":"Core 2","span":6,"rows":[["CORE 2","~CORE 2$|core 2 select"],["CORE-IN POSN.","~Core 2 CORE-IN POSN"],["Core-in Time","=Core2_In_TIME,~Core 2 Core-in Time|s"],["Core-in Mold Posn.","=Core2_In_POS,~Core 2 Core-in Mold|mm"],["CORE-OUT POSN.","~Core 2 CORE-OUT POSN"],["Core-out Time","=Core2_Out_TIME,~Core 2 Core-out Time|s"],["Core-out Mold Posn.","=Core2_Out_POS,~Core 2 Core-out Mold|mm"]]},{"t":"Sequence / Over Flow","span":12,"rows":[["Core sequence","~core sequence","Over Flow Delay","~Over Flow Delay|s","Over Flow Dwell","~Over Flow Dwell|s","CORE ACTION","~CORE ACTION"]]}],"more":"^Core"},{"tab":"Ejector ·\nAir Blow","title":"Ejector · Air Blow","blocks":[{"t":"Ejector","span":6,"rows":[["EJECTOR","~EJECTOR( ON| OFF|$)|Ejector > on/off","Delay Time","=Ejec1FWD_DELAY|s"],["Return Position","=EjecBwd_POS|mm","Soft Start Position","=Ejec1FWD_POS|mm"],["Forward Pres.","=Ejec1FWD_PRES|%","Start Speed","=Ejec1FWD_SPD|%"],["Return Pres.","=EjecBwd_PRES|%","Return Speed","=EjecBwd_SPD|%"]]},{"t":"Ejector forward","span":6,"rows":[["Fwd. Hold","~Fwd\\. Hold|s","Time","=EjectorCount"],["Forward Position","=Ejec2FWD_POS|mm","Tip Position","~Tip Position|TIP POS|mm"],["Soft Start","~Soft Start$","Forward Speed","=Ejec2FWD_SPD|%"]]},{"t":"Air Blow","span":12,"rows":[["AIR BLOW 1","~AIR BLOW 1","Blow Delay","=AirDelay|s","Blow Time","=AirTime|s","AIR BLOW 2","~AIR BLOW 2"]]}],"more":"^(Ejector|Air)"}]},"650T":{"theme":"meiki","brand":"650T (retired, Meiki layout)","pages":[{"tab":"Injection\nControl 1","title":"Injection Control 1","blocks":[{"t":"Hold  |  Fill (stage 1 = right)","span":12,"meiki":1},{"t":"Segment / V-P","span":12,"rows":[["Hold Pres. seg","~Hold Pres\\. seg","Fill. Speed seg","~Fill\\. Speed seg","V-P Change","~V-P Change mode"],["V-P Posn.","=VP_Pos|mm","Size","=Charge1_EndPos|mm","Inject. Delay","~Inject\\. Delay|s"],["Injection Start","~Injection Start","Pres. Change","~Pres\\. Change","Revision Control","~Revision Control"]]}],"more":"^Injection Control"},{"tab":"Plasticizing","title":"Plasticizing","blocks":[{"t":"Screw rotation / back pressure","span":7,"rows":[["","#1","#2","#3"],["Screw Rotation min-1","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD"],["Back Pressure MPa","=BackPres1","=BackPres2","=BackPres3"],["Shot Size mm","=Charge1_EndPos","=Charge2_EndPos","=Charge3_EndPos"]]},{"t":"Decompression / delay","span":5,"rows":[["Charging Delay","~Charging Delay|s"],["Soft Start Time","~Soft Start Time|s"],["Sprue Decomp. Speed","~Sprue Decomp\\. Speed|%"],["Sprue Decomp. Stroke","~Sprue Decomp\\. Stroke|mm"],["Melt Decomp. Speed","~Melt Decomp\\. Speed|%"],["Melt Decomp. Stroke","=Suckback|mm"],["Plasti. Stop Control","~Plasti\\. Stop"],["Cooling Time","=Cooling|s"]]}],"more":"^Plasticizing"},{"tab":"Mold\nOperation","title":"Mold Operation","blocks":[{"t":"Mold Closing","span":7,"rows":[["","#Fast 1","#Fast 2","#Fast 3","#Slow"],["Posn. mm","=ClsHiSpd1_ENDPOS","=ClsHiSpd2_ENDPOS","~Fast 3 end posn","=MoldProt_ENDPOS"],["Speed %","=ClsHiSpd1_SPD","=ClsHiSpd2_SPD","~Fast 3 speed","=MoldProt_SPD"],["Pres. kN","=ClsHiSpd1_PRES","=ClsHiSpd2_PRES","~Fast 3 pres","~Closing Slow pres"]]},{"t":"Mold Protection","span":5,"rows":[["Mold Protection","~Mold Protection$"],["Monitor Time","~Protection Monitor Time|s"],["Protection Pres.","=MoldProt_PRES|kN"],["Mold Thickness","~Mold Thickness$|mm"],["Cycle Delay Time","~Cycle Delay|s"]]},{"t":"Mold Opening  (first stroke box = Opening End)","span":12,"rows":[["Stroke mm","=EndSlow_ENDPOS","=HiSpd3rd_ENDPOS","=HiSpd2nd_ENDPOS","=StartSlow_ENDPOS","~Opening Force end"],["","#Slow 2","#Fast 2","#Fast 1","#Slow 1","#Force"],["Speed %","=EndSlow_SPD","=HiSpd3rd_SPD","=HiSpd2nd_SPD","=StartSlow_SPD","~Opening Force speed"],["Pres. kN","=EndSlow_PRES","=HiSpd3rd_PRES","=HiSpd2nd_PRES","=StartSlow_PRES",""]]}],"more":"^Mold Operation"},{"tab":"Clamp Pres.\nControl","title":"Clamp. Pres. Control","blocks":[{"t":"Clamping","span":12,"rows":[["","#1","#2","#3","#4","#5","#6"],["Clamp. Pres. kN","=ClampForce","~Pres\\. step 2","~Pres\\. step 3","~Pres\\. step 4","~Pres\\. step 5","~Pres\\. step 6"],["Clamp. Time s","~Time step 1","~Time step 2","~Time step 3","~Time step 4","~Time step 5","~Time step 6"],["Clamping Change","~Clamping Change$","Trigger","~Change Trigger","","",""]]}],"more":"^Clamp"},{"tab":"Barrel\nTemperature","title":"Barrel Temperature","blocks":[{"t":"Setting °C","span":12,"rows":[["","#H1","#H2","#H3","#H4","#H5","#H6","#H7","#H8","#Throat"],["Setting","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5","=Temp_Zone6","=Temp_Zone7","=Temp_Zone8","~Throat$"],["Monitor ±","~H1 monitor","","~H3-H6 monitor","","","","","","~Throat monitor"]]},{"t":"Other","span":12,"rows":[["Nozzle (from paper sheet: check which H zone)","=Temp_Nozzle|°C","Screw Protect Time","~Screw Protect Time|min","Barrel Warmth","~Barrel Warmth$"]]}],"more":"^Barrel"},{"tab":"Core 1 ·\nCore 2","title":"Core 1 · Core 2","blocks":[{"t":"Core 1","span":6,"rows":[["CORE 1","~CORE 1$|core 1 select"],["CORE-IN POSN.","~Core 1 CORE-IN POSN"],["Core-in Time","=Core1_In_TIME,~Core 1 Core-in Time|s"],["Core-in Mold Posn.","=Core1_In_POS,~Core 1 Core-in Mold|mm"],["CORE-OUT POSN.","~Core 1 CORE-OUT POSN"],["Core-out Time","=Core1_Out_TIME,~Core 1 Core-out Time|s"],["Core-out Mold Posn.","=Core1_Out_POS,~Core 1 Core-out Mold|mm"]]},{"t":"Core 2","span":6,"rows":[["CORE 2","~CORE 2$|core 2 select"],["CORE-IN POSN.","~Core 2 CORE-IN POSN"],["Core-in Time","=Core2_In_TIME,~Core 2 Core-in Time|s"],["Core-in Mold Posn.","=Core2_In_POS,~Core 2 Core-in Mold|mm"],["CORE-OUT POSN.","~Core 2 CORE-OUT POSN"],["Core-out Time","=Core2_Out_TIME,~Core 2 Core-out Time|s"],["Core-out Mold Posn.","=Core2_Out_POS,~Core 2 Core-out Mold|mm"]]},{"t":"Sequence / Over Flow","span":12,"rows":[["Core sequence","~core sequence","Over Flow Delay","~Over Flow Delay|s","Over Flow Dwell","~Over Flow Dwell|s","CORE ACTION","~CORE ACTION"]]}],"more":"^Core"},{"tab":"Ejector ·\nAir Blow","title":"Ejector · Air Blow","blocks":[{"t":"Ejector","span":6,"rows":[["EJECTOR","~EJECTOR( ON| OFF|$)|Ejector > on/off","Delay Time","=Ejec1FWD_DELAY|s"],["Return Position","=EjecBwd_POS|mm","Soft Start Position","=Ejec1FWD_POS|mm"],["Forward Pres.","=Ejec1FWD_PRES|%","Start Speed","=Ejec1FWD_SPD|%"],["Return Pres.","=EjecBwd_PRES|%","Return Speed","=EjecBwd_SPD|%"]]},{"t":"Ejector forward","span":6,"rows":[["Fwd. Hold","~Fwd\\. Hold|s","Time","=EjectorCount"],["Forward Position","=Ejec2FWD_POS|mm","Tip Position","~Tip Position|TIP POS|mm"],["Soft Start","~Soft Start$","Forward Speed","=Ejec2FWD_SPD|%"]]},{"t":"Air Blow","span":12,"rows":[["AIR BLOW 1","~AIR BLOW 1","Blow Delay","=AirDelay|s","Blow Time","=AirTime|s","AIR BLOW 2","~AIR BLOW 2"]]}],"more":"^(Ejector|Air)"}],"assumed":true,"retired":true},"1300T":{"theme":"ls","brand":"LS Mtron 1300T","pages":[{"tab":"Mold","title":"1) Mold","blocks":[{"t":"Mold Close","span":7,"rows":[["","#1","#2","#Protect","#High p."],["bar","=ClsHiSpd1_PRES","=ClsHiSpd2_PRES","=MoldProt_PRES","=ClsHiPres_PRES"],["mm/s","=ClsHiSpd1_SPD","=ClsHiSpd2_SPD","=MoldProt_SPD","=ClsHiPres_SPD"],["mm","=ClsHiSpd1_ENDPOS","=ClsHiSpd2_ENDPOS","=MoldProt_ENDPOS",""]]},{"t":"","span":5,"rows":[["Clamp force","=ClampForce|t"],["Mold protect time","~Mold protect time|s"],["Close stages","~Mold Close Stages"]]},{"t":"Mold Open","span":7,"rows":[["","#End","#2","#1","#Release"],["bar","=EndSlow_PRES","=HiSpd3rd_PRES","=HiSpd2nd_PRES","=StartSlow_PRES"],["mm/s","=EndSlow_SPD","=HiSpd3rd_SPD","=HiSpd2nd_SPD","=StartSlow_SPD"],["mm","=EndSlow_ENDPOS","=HiSpd3rd_ENDPOS","=HiSpd2nd_ENDPOS","=StartSlow_ENDPOS"]]},{"t":"","span":5,"rows":[["Max. cycle time","~Max\\.? cycle|s"],["Cycle delay","~Cycle delay|s"],["Open stages","~Mold Open Stages"]]},{"t":"Ejector forward","span":6,"rows":[["End bar","=Ejec1FWD_PRES,~forward End pres|bar"],["End mm/s","=Ejec1FWD_SPD,~forward End velocity|mm/s"],["End mm","=Ejec1FWD_POS,~forward End position|mm"],["Ejector mode","~Ejector mode"],["Shake counter","=EjectorCount,~Shake counter"],["Forward delay","=Ejec1FWD_DELAY,~Forward delay|s"]]},{"t":"Ejector backward","span":6,"rows":[["End bar","=EjecBwd_PRES|bar"],["End mm/s","=EjecBwd_SPD|mm/s"],["End mm","=EjecBwd_POS|mm"],["Backward delay","=EjecBwd_DELAY,~Backward delay|s"],["StepFwdDelay","~StepFwdDelay|s"]]}],"more":"^(Mold|Ejector) >"},{"tab":"Core","title":"2) Core12345678","blocks":[{"t":"Core control","span":12,"rows":[["","#Core Mode","#In mode (Forward)","#Act. pos","#Mon. pos","#Out mode (Backward)","#Act. pos","#Mon. pos"],["Core 1","~Core 1 Core Mode","~Core 1 In mode","=Core1_In_POS|mm","~Core 1 In Mon.? ?pos|mm","~Core 1 Out mode","=Core1_Out_POS|mm","~Core 1 Out Mon.? ?pos|mm"],["Core 2","~Core 2 Core Mode","~Core 2 In mode","=Core2_In_POS|mm","~Core 2 In Mon.? ?pos|mm","~Core 2 Out mode","=Core2_Out_POS|mm","~Core 2 Out Mon.? ?pos|mm"]]},{"t":"Core settings","span":12,"rows":[["","","#Mode","#Pres. bar","#Velo. %","#Delay Time s","#Act Time s","#Screw count"],["Core 1","In","~Core 1 In settings mode","=Core1_In_PRES","=Core1_In_SPD","~Core 1 In Delay Time|s","=Core1_In_TIME|s","=Core1_In_COUNT"],["","Out","~Core 1 Out settings mode","=Core1_Out_PRES","=Core1_Out_SPD","~Core 1 Out Delay Time|s","=Core1_Out_TIME|s","=Core1_Out_COUNT"],["Core 2","In","~Core 2 In settings mode","=Core2_In_PRES","=Core2_In_SPD","~Core 2 In Delay Time|s","=Core2_In_TIME|s","=Core2_In_COUNT"],["","Out","~Core 2 Out settings mode","=Core2_Out_PRES","=Core2_Out_SPD","~Core 2 Out Delay Time|s","=Core2_Out_TIME|s","=Core2_Out_COUNT"]]},{"t":"Core 1 - In","span":6,"rows":[["Stages","~Core 1 In stages","",""],["","#1","#2","#3"],["Pres bar","~Core 1 In Pres stage 1$","~Core 1 In Pres stage 2$","~Core 1 In Pres stage 3$"],["Vel %","~Core 1 In Vel stage 1$","~Core 1 In Vel stage 2$","~Core 1 In Vel stage 3$"],["To count","~Core 1 In Count stage 1$","~Core 1 In Count stage 2$","~Core 1 In Count stage 3$"],["To s","~Core 1 In Time stage 1$","~Core 1 In Time stage 2$","~Core 1 In Time stage 3$"]]},{"t":"Core 1 - Out","span":6,"rows":[["Stages","~Core 1 Out stages","",""],["","#1","#2","#3"],["Pres bar","~Core 1 Out Pres stage 1$","~Core 1 Out Pres stage 2$","~Core 1 Out Pres stage 3$"],["Vel %","~Core 1 Out Vel stage 1$","~Core 1 Out Vel stage 2$","~Core 1 Out Vel stage 3$"],["To count","~Core 1 Out Count stage 1$","~Core 1 Out Count stage 2$","~Core 1 Out Count stage 3$"],["To s","~Core 1 Out Time stage 1$","~Core 1 Out Time stage 2$","~Core 1 Out Time stage 3$"]]},{"t":"Core 2 - In","span":6,"rows":[["Stages","~Core 2 In stages","",""],["","#1","#2","#3"],["Pres bar","~Core 2 In Pres stage 1$","~Core 2 In Pres stage 2$","~Core 2 In Pres stage 3$"],["Vel %","~Core 2 In Vel stage 1$","~Core 2 In Vel stage 2$","~Core 2 In Vel stage 3$"],["To count","~Core 2 In Count stage 1$","~Core 2 In Count stage 2$","~Core 2 In Count stage 3$"],["To s","~Core 2 In Time stage 1$","~Core 2 In Time stage 2$","~Core 2 In Time stage 3$"]]},{"t":"Core 2 - Out","span":6,"rows":[["Stages","~Core 2 Out stages","",""],["","#1","#2","#3"],["Pres bar","~Core 2 Out Pres stage 1$","~Core 2 Out Pres stage 2$","~Core 2 Out Pres stage 3$"],["Vel %","~Core 2 Out Vel stage 1$","~Core 2 Out Vel stage 2$","~Core 2 Out Vel stage 3$"],["To count","~Core 2 Out Count stage 1$","~Core 2 Out Count stage 2$","~Core 2 Out Count stage 3$"],["To s","~Core 2 Out Time stage 1$","~Core 2 Out Time stage 2$","~Core 2 Out Time stage 3$"]]},{"t":"Core12Profile","span":12,"ms":"^Core12Profile"}],"more":"^Core"},{"tab":"Injection","title":"3) Injection","blocks":[{"t":"Inject","span":8,"dyn":{"pre":"Inj","max":7,"endLabel":"End","rows":[["bar","PRES"],["mm/s","SPD"],["mm","ENDPOS"]]}},{"t":"","span":4,"rows":[["Inject Stages","~Inject Stages"],["Delay Inject","~Delay Inject|s"],["Inject Time","~Inject Time|s"],["V/P Position","=VP_Pos|mm"],["Screw Diameter","~Screw Diameter|mm"]]},{"t":"Hold","span":8,"dyn":{"pre":"Hold","max":4,"endLabel":"End","rows":[["bar","PRES"],["mm/s","SPD"],["s","TIME"]]}},{"t":"","span":4,"rows":[["Hold Stages","~Hold Stages"]]},{"t":"Plast & Decomp","span":8,"rows":[["","#Decomp1","#End","#Decomp2"],["mm/s","~Decomp1 velocity","","~Decomp2 velocity"],["rpm","","=Charge1_SPD",""],["bar","","=BackPres1",""],["mm","~Decomp1 position","=Charge1_EndPos","~Decomp2 position"]]},{"t":"","span":4,"rows":[["Cooling time","=Cooling|s"],["Plast Delay","~Plast Delay|s"],["Suckback","=Suckback|mm"],["Zero BackPress","~Zero BackPress"]]}],"more":"^(Injection|Inject|Hold|Plast) >"},{"tab":"Heating","title":"Heating","blocks":[{"t":"Heater","span":12,"rows":[["Zone","#HEN","#HN","#H1","#H2","#H3","#H4","#H5"],["Set °C","~HEN Set","=Temp_Nozzle","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5"],["Tol. high","~Tol\\. high","","","","","",""],["Tol. low","~Tol\\. low","","","","","",""]]},{"t":"Hot Runner (channels 1-8)","span":12,"rows":[["Chan.","#1","#2","#3","#4","#5","#6","#7","#8"],["On","~channel 1 On","~channel 2 On","~channel 3 On","~channel 4 On","~channel 5 On","~channel 6 On","~channel 7 On","~channel 8 On"],["Set °C","=HR_Zone1","=HR_Zone2","=HR_Zone3","=HR_Zone4","=HR_Zone5","=HR_Zone6","=HR_Zone7","=HR_Zone8"],["Tol +","~Tol \\+ ch 1-4","","","","~Tol \\+ ch 5-8","","",""]]},{"t":"Heater settings / Hopper cooler","span":12,"ms":"^(Heating|Hopper Cooler) >"}]},{"tab":"Nozzle","title":"4) Nozzle","blocks":[{"t":"Nozzle","span":12,"ms":"^Nozzle >"}]},{"tab":"Option","title":"Option","blocks":[{"t":"Settings","span":12,"ms":"^(Option|Inject Setting|Decomp Setting|Plast) >"}]}]},"320T":{"theme":"mac","brand":"Macosys 320T","pages":[{"tab":"1Clmp","title":"Clamp Open/Cls","blocks":[{"t":"","span":9,"rows":[["","#Pres","#Spd.","#End-Posn"],["ClsHiSpd1:","=ClsHiSpd1_PRES","=ClsHiSpd1_SPD","=ClsHiSpd1_ENDPOS"],["ClsHiSpd2:","=ClsHiSpd2_PRES","=ClsHiSpd2_SPD","=ClsHiSpd2_ENDPOS"],["Mold Prot:","=MoldProt_PRES","=MoldProt_SPD","=MoldProt_ENDPOS"],["Cls HiPrs:","=ClsHiPres_PRES","=ClsHiPres_SPD",""],["Strt Slow:","=StartSlow_PRES","=StartSlow_SPD","=StartSlow_ENDPOS"],["2ndHiSped:","=HiSpd2nd_PRES","=HiSpd2nd_SPD","=HiSpd2nd_ENDPOS"],["3rdHiSped:","=HiSpd3rd_PRES","=HiSpd3rd_SPD","=HiSpd3rd_ENDPOS"],["End  Slow:","=EndSlow_PRES","=EndSlow_SPD","=EndSlow_ENDPOS"],["Fast Cls :","~Fast ?Cl(o)?s(e)?","0=Off 1=On",""],["Interval :","~Interval","",""]]}],"more":"^Clamp"},{"tab":"2Ejte","title":"Ejt/Noz/AirBlast/Adj","blocks":[{"t":"","span":12,"rows":[["Eject Md:","=EjectorSet","0=Hold 1=Cnt-Nb 2=Vib","","",""],["Ejt.Cnt.:","=EjectorCount","","","",""],["","#Pres","#Spd.","#Dly.","#Time","#End-Posn"],["Ejt1Fwd.:","=Ejec1FWD_PRES","=Ejec1FWD_SPD","=Ejec1FWD_DELAY","=Ejec1FWD_TIME","=Ejec1FWD_POS"],["Ejt2Fwd.:","=Ejec2FWD_PRES","=Ejec2FWD_SPD","=Ejec2FWD_DELAY","=Ejec2FWD_TIME","=Ejec2FWD_POS"],["Ejt.Bwd.:","=EjecBwd_PRES","=EjecBwd_SPD","=EjecBwd_DELAY","=EjecBwd_TIME","=EjecBwd_POS"],["Noz Fwd :","~NOZ FWD PRES","~NOZ FWD SPD","","","~Noz Fwd END-POSN"],["Noz Bwd :","~NOZ ?BWD PRES","~NOZ ?BWD SPD","","~NOZ ?BWD TIME","~NOZ ?BWD END-POSN"],["Adjust  :","~Adjust Pres","~Adjust Spd","","",""]]},{"t":"Air blast","span":12,"rows":[["MP AirBlst","~MPAirBlst","SP AirBlst Delay","=AirDelay,~SPAirBlst Delay|s","SP AirBlst Time","=AirTime,~SPAirBlst Time|s"]]}],"more":"^(Ejector|Nozzle|Air|Adjust)"},{"tab":"3Inje","title":"Inject  /  Charge/S.Bk/Cooling","blocks":[{"t":"1Inje","span":7,"rows":[["","#Pres","#Spd.","#Time","#End-Posn"],["Inject#1:","=Inj1_PRES","=Inj1_SPD","","=Inj1_ENDPOS"],["Inject#2:","=Inj2_PRES","=Inj2_SPD","","=Inj2_ENDPOS"],["Inject#3:","=Inj3_PRES","=Inj3_SPD","","=Inj3_ENDPOS"],["Inject#4:","=Inj4_PRES","=Inj4_SPD","","=Inj4_ENDPOS"],["Hold #1 :","=Hold1_PRES","=Hold1_SPD","=Hold1_TIME",""],["Hold #2 :","=Hold2_PRES","=Hold2_SPD","=Hold2_TIME",""],["Hold #3 :","=Hold3_PRES","=Hold3_SPD","=Hold3_TIME",""],["Hld Prs Tran:","~Hld Prs Tran","0=Pos 1=Time 2=Pos+Time","",""],["Inj Hi.Spd :","~Inj Hi\\.Spd","0=Off 1=On","",""]]},{"t":"2Chrg","span":5,"rows":[["Cooling   :","=Cooling","",""],["Cool Bef.Chg:","~COOL BEF","",""],["SuckBack  :","~SUCK ?BACK( mode)?$","0=Charge 1=Cool",""],["","#Back","#Pres","#Spd.","#End-Posn"],["Charge 1 :","=BackPres1","=Charge1_PRES","=Charge1_SPD","=Charge1_EndPos"],["Charge 2 :","=BackPres2","=Charge2_PRES","=Charge2_SPD","=Charge2_EndPos"],["Charge 3 :","=BackPres3","=Charge3_PRES","=Charge3_SPD","=Charge3_EndPos"],["SuckBack :","","~Skbck PRS|SuckBack Pres","~Skbck SPD|SuckBack Spd","~Skbck EndPsn|SuckBack End-Posn"],["Auto Pur.Cnt:","~Auto Pur\\.?Cnt","","",""],["Auto Pur.Tim:","~Auto Pur\\.?Tim","","",""]]}],"more":"^(Inject|Charge|Hold)"},{"tab":"4Core","title":"Core","blocks":[{"t":"","span":12,"rows":[["","#Pres","#Spd.","#Time","#Count","#Posn"],["Core A In","=Core1_In_PRES","=Core1_In_SPD","=Core1_In_TIME","=Core1_In_COUNT","=Core1_In_POS"],["Core A Out","=Core1_Out_PRES","=Core1_Out_SPD","=Core1_Out_TIME","=Core1_Out_COUNT","=Core1_Out_POS"],["Core B In","=Core2_In_PRES","=Core2_In_SPD","=Core2_In_TIME","=Core2_In_COUNT","=Core2_In_POS"],["Core B Out","=Core2_Out_PRES","=Core2_Out_SPD","=Core2_Out_TIME","=Core2_Out_COUNT","=Core2_Out_POS"],["Core A control","~Core A > CONTROL","Core/Screw","~Core A > CORE/SCREW","",""],["Core B control","~Core B > CONTROL","Core/Screw","~Core B > CORE/SCREW","",""]]}],"more":"^Core"},{"tab":"5Temp","title":"Temperature","blocks":[{"t":"","span":12,"rows":[["","#Nozzle","#Zone 1","#Zone 2","#Zone 3","#Zone 4","#Zone 5"],["Set","=Temp_Nozzle","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5"],["Nozzle %","~NOZZLE %","","","","",""]]}],"more":"^Temp"},{"tab":"6Othr","title":"Other","blocks":[{"t":"","span":12,"rows":[["Robot Mode","~ROBOT MODE","Accumulator","~ACCUMULATOR","Sprue Back","~SPRUE BACK"]]}],"more":"^(Other|Robot)"}]},"150T":{"theme":"paper","brand":"150T","pages":[],"assumed":true},"125T":{"theme":"paper","brand":"125T","pages":[],"assumed":true}},"sheet":{"tab":"SHEET","title":"Setting sheet (all values)","blocks":[{"t":"Injection","span":7,"rows":[["","#1","#2","#3","#4","#5","#6","#7"],["Pres","=Inj1_PRES","=Inj2_PRES","=Inj3_PRES","=Inj4_PRES","=Inj5_PRES","=Inj6_PRES","=Inj7_PRES"],["Speed","=Inj1_SPD","=Inj2_SPD","=Inj3_SPD","=Inj4_SPD","=Inj5_SPD","=Inj6_SPD","=Inj7_SPD"],["Time","=Inj1_TIME","=Inj2_TIME","=Inj3_TIME","=Inj4_TIME","=Inj5_TIME","=Inj6_TIME","=Inj7_TIME"],["End pos","=Inj1_ENDPOS","=Inj2_ENDPOS","=Inj3_ENDPOS","=Inj4_ENDPOS","=Inj5_ENDPOS","=Inj6_ENDPOS","=Inj7_ENDPOS"]]},{"t":"Hold","span":5,"rows":[["","#1","#2","#3","#4"],["Pres","=Hold1_PRES","=Hold2_PRES","=Hold3_PRES","=Hold4_PRES"],["Speed","=Hold1_SPD","=Hold2_SPD","=Hold3_SPD","=Hold4_SPD"],["Time","=Hold1_TIME","=Hold2_TIME","=Hold3_TIME","=Hold4_TIME"],["V-P pos","=VP_Pos","Cooling","=Cooling",""]]},{"t":"Charge","span":6,"rows":[["","#1","#2","#3"],["Pres","=Charge1_PRES","=Charge2_PRES","=Charge3_PRES"],["Speed","=Charge1_SPD","=Charge2_SPD","=Charge3_SPD"],["Back pres","=BackPres1","=BackPres2","=BackPres3"],["End pos","=Charge1_EndPos","=Charge2_EndPos","=Charge3_EndPos"],["Suckback","=Suckback","",""]]},{"t":"Clamp","span":6,"rows":[["","#Pres","#Speed","#End pos"],["Close fast 1","=ClsHiSpd1_PRES","=ClsHiSpd1_SPD","=ClsHiSpd1_ENDPOS"],["Close fast 2","=ClsHiSpd2_PRES","=ClsHiSpd2_SPD","=ClsHiSpd2_ENDPOS"],["Mould protect","=MoldProt_PRES","=MoldProt_SPD","=MoldProt_ENDPOS"],["High pressure","=ClsHiPres_PRES","=ClsHiPres_SPD",""],["Open start slow","=StartSlow_PRES","=StartSlow_SPD","=StartSlow_ENDPOS"],["Open fast 2nd","=HiSpd2nd_PRES","=HiSpd2nd_SPD","=HiSpd2nd_ENDPOS"],["Open fast 3rd","=HiSpd3rd_PRES","=HiSpd3rd_SPD","=HiSpd3rd_ENDPOS"],["Open end slow","=EndSlow_PRES","=EndSlow_SPD","=EndSlow_ENDPOS"],["Clamp force","=ClampForce","",""]]},{"t":"Ejector","span":6,"rows":[["","#Pres","#Speed","#Delay","#Time","#Pos"],["Fwd 1","=Ejec1FWD_PRES","=Ejec1FWD_SPD","=Ejec1FWD_DELAY","=Ejec1FWD_TIME","=Ejec1FWD_POS"],["Fwd 2","=Ejec2FWD_PRES","=Ejec2FWD_SPD","=Ejec2FWD_DELAY","=Ejec2FWD_TIME","=Ejec2FWD_POS"],["Back","=EjecBwd_PRES","=EjecBwd_SPD","=EjecBwd_DELAY","=EjecBwd_TIME","=EjecBwd_POS"],["Mode / count","=EjectorSet","=EjectorCount","Air delay","=AirDelay","=AirTime"]]},{"t":"Cores","span":6,"rows":[["","#Pres","#Speed","#Time","#Count","#Pos"],["Core 1 In","=Core1_In_PRES","=Core1_In_SPD","=Core1_In_TIME","=Core1_In_COUNT","=Core1_In_POS"],["Core 1 Out","=Core1_Out_PRES","=Core1_Out_SPD","=Core1_Out_TIME","=Core1_Out_COUNT","=Core1_Out_POS"],["Core 2 In","=Core2_In_PRES","=Core2_In_SPD","=Core2_In_TIME","=Core2_In_COUNT","=Core2_In_POS"],["Core 2 Out","=Core2_Out_PRES","=Core2_Out_SPD","=Core2_Out_TIME","=Core2_Out_COUNT","=Core2_Out_POS"]]},{"t":"Barrel temperature","span":12,"rows":[["","#Nozzle","#Z1","#Z2","#Z3","#Z4","#Z5","#Z6","#Z7","#Z8","#Z9"],["°C","=Temp_Nozzle","=Temp_Zone1","=Temp_Zone2","=Temp_Zone3","=Temp_Zone4","=Temp_Zone5","=Temp_Zone6","=Temp_Zone7","=Temp_Zone8","=Temp_Zone9"],["Nozzle ext.","=NozzleExt1","=NozzleExt2","=NozzleExt3","","Tool cooling","=Cool_FixedHalf","=Cool_MovingHalf","=Cool_Core","",""]]},{"t":"General","span":12,"rows":[["Cycle s","=Cycle_s","Weight g","=Weight_g","Material","=Material","Colour","=Colour"]]}]},"aux":{"dme":"HOT RUNNER\n(DME)","gas":"AIR MOULD\n(gas)","vg":"VALVE GATE\nCONTROLLER","heat":"NOZZLE\nHEATERS"}}
+{
+ "_note": "Press screen layouts for the SOC lookup page and the MES SOC module (single source). Cell syntax: \"=Col|unit\" field value (alternatives \"=A,=B,~rx\"), \"~regex|unit\" machine-specific value (regex tested on \"Section > Label\"), \"#Header\", plain text = label. The unit after the last | counts only when it is a known unit. Block keys: t title, span (of 12), rows, ms (list every MS value matching the regex), meiki (Meiki hold + fill table), dyn (LS stage table whose last stage is End). Page \"more\" = catch-all regex for \"More on this screen\". 650T is retired: only for viewing old records. machines = display name and page buttons per press (from the SOC History Viewer); robot = presses with a robot cell; hr_slots = DME modules always drawn.",
+ "layouts": {
+  "1600T": {
+   "theme": "tosh",
+   "brand": "TOSHIBA",
+   "pages": [
+    {
+     "tab": "MOLD\nEJECTOR",
+     "title": "[Mold & Ejector]",
+     "blocks": [
+      {
+       "t": "Ejector",
+       "span": 5,
+       "rows": [
+        [
+         "Count",
+         "=EjectorCount",
+         "Eje.B Pos",
+         "~Eje\\.? ?B Pos|EJCT B POS|mm"
+        ],
+        [
+         "TREH",
+         "~TREH|s",
+         "",
+         ""
+        ],
+        [
+         "#PEF",
+         "#VF1",
+         "#VF2",
+         "#VF3"
+        ],
+        [
+         "=Ejec1FWD_PRES|%",
+         "=Ejec1FWD_SPD|%",
+         "=Ejec2FWD_SPD|%",
+         "~>\\s*VF3$|%"
+        ],
+        [
+         "#LS31A",
+         "#LS31B",
+         "#LS31",
+         ""
+        ],
+        [
+         "=Ejec1FWD_POS|mm",
+         "=Ejec2FWD_POS|mm",
+         "~>\\s*LS31$|mm",
+         ""
+        ],
+        [
+         "#PER",
+         "#VR1",
+         "#VR2",
+         ""
+        ],
+        [
+         "=EjecBwd_PRES|%",
+         "=EjecBwd_SPD|%",
+         "~VR2|%",
+         ""
+        ],
+        [
+         "#LS32A",
+         "#LS32",
+         "",
+         ""
+        ],
+        [
+         "=EjecBwd_POS|mm",
+         "~LS32$|mm",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Mold",
+       "span": 7,
+       "rows": [
+        [
+         "Cycle Time",
+         "~>\\s*Cycle Time$|s",
+         "TR6 CNT",
+         "~TR6 CNT( Saving)?$",
+         "Saving",
+         "~Saving time|s"
+        ],
+        [
+         "#VC1",
+         "#VC2",
+         "#PCL",
+         "#PCH"
+        ],
+        [
+         "=ClsHiSpd1_SPD|%",
+         "=ClsHiSpd2_SPD|%",
+         "=MoldProt_PRES|kgf",
+         "=ClsHiPres_PRES|kgf"
+        ],
+        [
+         "#LS2B",
+         "#LS2A",
+         "#LS2",
+         "#PCL time"
+        ],
+        [
+         "=ClsHiSpd1_ENDPOS|mm",
+         "=ClsHiSpd2_ENDPOS|mm",
+         "=MoldProt_ENDPOS|mm",
+         "~PCL( \\(upper box\\)| time)|s"
+        ],
+        [
+         "#VO3",
+         "#VO2",
+         "#VO1",
+         "#POH"
+        ],
+        [
+         "=EndSlow_SPD|%",
+         "=HiSpd3rd_SPD|%",
+         "=HiSpd2nd_SPD|%",
+         "=StartSlow_PRES|kgf"
+        ],
+        [
+         "#LS3",
+         "#LS3B",
+         "#LS3A",
+         "#LS3M"
+        ],
+        [
+         "=EndSlow_ENDPOS|mm",
+         "=HiSpd3rd_ENDPOS|mm",
+         "=HiSpd2nd_ENDPOS|mm",
+         "=StartSlow_ENDPOS|mm"
+        ],
+        [
+         "Int.Time",
+         "~INT\\.? ?TIME|s",
+         "Clamp force",
+         "=ClampForce"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Mold|Ejector|Clamp|Mold & Ejector) >"
+    },
+    {
+     "tab": "CORE\nAIR BLOW",
+     "title": "[Core & Air Blow]",
+     "blocks": [
+      {
+       "t": "Core",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#Sw / mode",
+         "#Time",
+         "#Pos"
+        ],
+        [
+         "Core 1 In",
+         "~Core 1 In mode",
+         "=Core1_In_TIME|s",
+         "=Core1_In_POS|mm"
+        ],
+        [
+         "Core 1 Out",
+         "~Core 1 Out mode",
+         "=Core1_Out_TIME|s",
+         "=Core1_Out_POS|mm"
+        ],
+        [
+         "Core 2 In",
+         "~Core 2 In mode",
+         "=Core2_In_TIME,~Core 2 In time|s",
+         "=Core2_In_POS|mm"
+        ],
+        [
+         "Core 2 Out",
+         "~Core 2 Out mode",
+         "=Core2_Out_TIME,~Core 2 Out time|s",
+         "=Core2_Out_POS|mm"
+        ],
+        [
+         "Core 3 In",
+         "~Core 3 In mode",
+         "~Core 3 In time|s",
+         ""
+        ],
+        [
+         "Core 3 Out",
+         "~Core 3 Out mode",
+         "~Core 3 Out time|s",
+         ""
+        ],
+        [
+         "Core 4 In",
+         "~Core 4 In mode",
+         "~Core 4 In time|s",
+         ""
+        ],
+        [
+         "Core 4 Out",
+         "~Core 4 Out mode",
+         "~Core 4 Out time|s",
+         ""
+        ],
+        [
+         "Squence Core",
+         "~Squence Core|SEQ CORE",
+         "",
+         ""
+        ],
+        [
+         "Core B In Pos.",
+         "~Core B In Pos|mm",
+         "Out Pos.",
+         "~Core B Out Pos|mm"
+        ],
+        [
+         "Postura+",
+         "~Postura\\+$",
+         "Pos",
+         "~Postura\\+ pos|mm"
+        ],
+        [
+         "POS/TIME",
+         "~POS/TIME$",
+         "Time",
+         "~Postura\\+ time|s"
+        ]
+       ]
+      },
+      {
+       "t": "Air Blow",
+       "span": 5,
+       "rows": [
+        [
+         "#Unit",
+         "#Sel.",
+         "#Position",
+         "#Timer",
+         "#Delay"
+        ],
+        [
+         "Air-1",
+         "~AIR[- ]?1 SEL",
+         "~AIR[- ]?1 POS|mm",
+         "=AirTime,~Air-1 Timer|s",
+         "=AirDelay,~Air-1 Delay|s"
+        ],
+        [
+         "Air-2",
+         "~AIR[- ]?2 SEL",
+         "~AIR[- ]?2 POS|mm",
+         "~Air-2 Timer|s",
+         "~Air-2 Delay|s"
+        ]
+       ]
+      },
+      {
+       "t": "Overflow",
+       "span": 5,
+       "rows": [
+        [
+         "O/F IN  DEL-",
+         "~O/F (RET )?DEL|s"
+        ],
+        [
+         "O/F OUT ACT-",
+         "~O/F (EXT )?ACT|s"
+        ]
+       ]
+      },
+      {
+       "t": "Screw Ejector",
+       "span": 5,
+       "rows": [
+        [
+         "Screw Time",
+         "~Screw Time"
+        ],
+        [
+         "Unscrew Delay Time",
+         "~Unscrew Delay"
+        ],
+        [
+         "Unscrew Time",
+         "~Unscrew Time"
+        ],
+        [
+         "Mold Stop",
+         "~Mold Stop"
+        ],
+        [
+         "Rotation Pos.",
+         "~Rotation Pos|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Core sequence",
+       "span": 12,
+       "ms": "^Core > CR\\d"
+      }
+     ],
+     "more": "^(Core|Air|Air Blow|Screw Ejector|Overflow) >"
+    },
+    {
+     "tab": "CHARGE\nINJECTION",
+     "title": "[Charge & Injection]",
+     "blocks": [
+      {
+       "t": "Hold",
+       "span": 3,
+       "rows": [
+        [
+         "#PH1Time",
+         "#PH1"
+        ],
+        [
+         "=Hold1_TIME|s",
+         "=Hold1_PRES|kgf"
+        ],
+        [
+         "~PH1 ?TIME.*(2nd|second)|s",
+         ""
+        ],
+        [
+         "#PH2Time",
+         "#PH2"
+        ],
+        [
+         "=Hold2_TIME|s",
+         "=Hold2_PRES|kgf"
+        ],
+        [
+         "~PH2 ?TIME.*(2nd|second)|s",
+         ""
+        ],
+        [
+         "",
+         "#PH3"
+        ],
+        [
+         "",
+         "=Hold3_PRES|kgf"
+        ],
+        [
+         "#VH",
+         ""
+        ],
+        [
+         "=Hold1_SPD|%",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Injection",
+       "span": 6,
+       "rows": [
+        [
+         "",
+         "#IP3",
+         "#IP2",
+         "#IP1"
+        ],
+        [
+         "",
+         "=Inj3_PRES|%",
+         "=Inj2_PRES|%",
+         "=Inj1_PRES|%"
+        ],
+        [
+         "#IV4",
+         "#IV3",
+         "#IV2",
+         "#IV1"
+        ],
+        [
+         "=Inj4_SPD|%",
+         "=Inj3_SPD|%",
+         "=Inj2_SPD|%",
+         "=Inj1_SPD|mm/s"
+        ],
+        [
+         "#LS4D",
+         "#LS4C",
+         "#LS4B",
+         "#LS4A"
+        ],
+        [
+         "=Inj4_ENDPOS|mm",
+         "=Inj3_ENDPOS|mm",
+         "=Inj2_ENDPOS|mm",
+         "=Inj1_ENDPOS|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Timers / PC Monitor",
+       "span": 3,
+       "rows": [
+        [
+         "INJ_Time",
+         "~INJ[ _]?TIME|s"
+        ],
+        [
+         "Cooling",
+         "=Cooling|s"
+        ],
+        [
+         "CHG_Dly",
+         "~CH(G|GE) ?D(E)?L(A)?Y|s"
+        ],
+        [
+         "Fill T_L",
+         "~FILL ?T_?L"
+        ],
+        [
+         "Fill T_H",
+         "~FILL ?T_?H"
+        ],
+        [
+         "Charge",
+         "~(PC monitor|Charge|Injection) > CHARGE$"
+        ],
+        [
+         "Intr.Spd",
+         "~Interrupt > Intr\\.? ?Spd$|INTR\\.? ?SPD$"
+        ],
+        [
+         "Intr. Time",
+         "~Interrupt > Time$|INTR\\.? ?SPD.*TIME"
+        ],
+        [
+         "Intr. Spd.",
+         "~Interrupt > Spd$|INTR\\.? ?SPD.*SPD"
+        ]
+       ]
+      },
+      {
+       "t": "Charge",
+       "span": 8,
+       "rows": [
+        [
+         "Mode",
+         "~Charge mode|Charge (High|Low) RPM",
+         "",
+         "",
+         ""
+        ],
+        [
+         "#VSB1",
+         "#RPM1",
+         "#RPM2",
+         "#RPM3",
+         "#VSB2"
+        ],
+        [
+         "~VSB1|%",
+         "=Charge1_SPD",
+         "=Charge2_SPD",
+         "=Charge3_SPD",
+         "~VSB2|%"
+        ],
+        [
+         "B/PR",
+         "=BackPres1",
+         "=BackPres2",
+         "=BackPres3",
+         ""
+        ],
+        [
+         "#L10A",
+         "#LS5B",
+         "#LS5A",
+         "#LS5",
+         "#L10B"
+        ],
+        [
+         "~L10A|mm",
+         "=Charge1_EndPos|mm",
+         "=Charge2_EndPos|mm",
+         "=Charge3_EndPos|mm",
+         "=Suckback|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Transfer",
+       "span": 4,
+       "rows": [
+        [
+         "Position",
+         "~Transfer > (mode|Position$)"
+        ],
+        [
+         "Pre. 0",
+         "~PRE\\.? ?0|kgf"
+        ],
+        [
+         "Pos. 2",
+         "~POS\\.? ?2|mm"
+        ],
+        [
+         "Fill 3",
+         "~FIL+ ?3|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Hold|Injection|Inject|Charge|Transfer|Interrupt|PC Monitor|Timers?) >"
+    },
+    {
+     "tab": "TEMP\nMONITOR",
+     "title": "[Temperature]",
+     "blocks": [
+      {
+       "t": "Temperature",
+       "span": 8,
+       "rows": [
+        [
+         "",
+         "#SetValue",
+         "#Pre_Heat",
+         "#Low_ALM",
+         "#Hi_ALM"
+        ],
+        [
+         "NHZ",
+         "=Temp_Nozzle|°C",
+         "~(HNZ|NHZ) Pre[ _]?Heat",
+         "~(HNZ|NHZ) Low",
+         "~(HNZ|NHZ) Hi"
+        ],
+        [
+         "H1Z",
+         "=Temp_Zone1|°C",
+         "~H1Z Pre[ _]?Heat",
+         "~H1Z Low",
+         "~H1Z Hi"
+        ],
+        [
+         "H2Z",
+         "=Temp_Zone2|°C",
+         "~H2Z Pre[ _]?Heat",
+         "~H2Z Low",
+         "~H2Z Hi"
+        ],
+        [
+         "H3Z",
+         "=Temp_Zone3|°C",
+         "~H3Z Pre[ _]?Heat",
+         "~H3Z Low",
+         "~H3Z Hi"
+        ],
+        [
+         "H4Z",
+         "=Temp_Zone4|°C",
+         "~H4Z Pre[ _]?Heat",
+         "~H4Z Low",
+         "~H4Z Hi"
+        ]
+       ]
+      },
+      {
+       "t": "Selection",
+       "span": 4,
+       "rows": [
+        [
+         "Heat Sel",
+         "~Heat Sel"
+        ],
+        [
+         "Pre_HeatSel",
+         "~Pre[ _]?HeatSel|PRE HEAT SEL"
+        ],
+        [
+         "Temp_ALM",
+         "~Temp_ALM"
+        ],
+        [
+         "V/V Out",
+         "~V/V Out"
+        ],
+        [
+         "Operation Dly",
+         "~Op(e)?ar?tion Dly|s"
+        ],
+        [
+         "Screw Cold Prev.",
+         "~Screw Cold"
+        ],
+        [
+         "Nozzle (DME)",
+         "~NOZZLE DME"
+        ],
+        [
+         "Nozzle (M/C)",
+         "~NOZZLE M/C"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Temperature|Heating|Barrel) >"
+    },
+    {
+     "tab": "FUNCTION\nSELECTION",
+     "title": "[Function Selection]",
+     "blocks": [
+      {
+       "t": "Function / Other select",
+       "span": 12,
+       "ms": "^(Function|Other select|PC Monitor >|Nozzle)"
+      }
+     ]
+    }
+   ]
+  },
+  "Batt1": {
+   "theme": "tosh2",
+   "brand": "BATTENFELD 1",
+   "pages": [
+    {
+     "tab": "INJECTION\nCHARGE",
+     "title": "Injection & Charge",
+     "blocks": [
+      {
+       "t": "Hold",
+       "span": 3,
+       "rows": [
+        [
+         "#PH1Time",
+         "#PH1"
+        ],
+        [
+         "=Hold1_TIME|s",
+         "=Hold1_PRES|kgf"
+        ],
+        [
+         "~PH1 ?TIME.*(2nd|second)|s",
+         ""
+        ],
+        [
+         "#PH2Time",
+         "#PH2"
+        ],
+        [
+         "=Hold2_TIME|s",
+         "=Hold2_PRES|kgf"
+        ],
+        [
+         "~PH2 ?TIME.*(2nd|second)|s",
+         ""
+        ],
+        [
+         "",
+         "#PH3"
+        ],
+        [
+         "",
+         "=Hold3_PRES|kgf"
+        ],
+        [
+         "#VH",
+         ""
+        ],
+        [
+         "=Hold1_SPD|%",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Injection",
+       "span": 6,
+       "rows": [
+        [
+         "",
+         "#4",
+         "#3",
+         "#2",
+         "#Pre.1"
+        ],
+        [
+         "Pre.",
+         "=Inj4_PRES|kgf",
+         "=Inj3_PRES|kgf",
+         "=Inj2_PRES|kgf",
+         "=Inj1_PRES|kgf"
+        ],
+        [
+         "",
+         "#4",
+         "#3",
+         "#2",
+         "#IV 1"
+        ],
+        [
+         "IV",
+         "=Inj4_SPD|%",
+         "=Inj3_SPD|%",
+         "=Inj2_SPD|%",
+         "=Inj1_SPD|mm/s"
+        ],
+        [
+         "",
+         "#LS4",
+         "#LS4C",
+         "#LS4B",
+         "#LS4A"
+        ],
+        [
+         "",
+         "=Inj4_ENDPOS|mm",
+         "=Inj3_ENDPOS|mm",
+         "=Inj2_ENDPOS|mm",
+         "=Inj1_ENDPOS|mm"
+        ],
+        [
+         "1P1 (over 1V2)",
+         "~1P1 2nd",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Timers / PC Monitor",
+       "span": 3,
+       "rows": [
+        [
+         "INJ_Time",
+         "~INJ[ _]?TIME|s"
+        ],
+        [
+         "Cooling",
+         "=Cooling|s"
+        ],
+        [
+         "CHG_Dly",
+         "~CH(G|GE) ?D(E)?L(A)?Y|s"
+        ],
+        [
+         "Fill T_L",
+         "~FILL ?T_?L"
+        ],
+        [
+         "Fill T_H",
+         "~FILL ?T_?H"
+        ],
+        [
+         "Charge",
+         "~(PC monitor|Charge|Injection) > CHARGE$"
+        ],
+        [
+         "Intr.Spd",
+         "~Interrupt > Intr\\.? ?Spd$|INTR\\.? ?SPD$"
+        ],
+        [
+         "Intr. Time",
+         "~Interrupt > Time$|INTR\\.? ?SPD.*TIME"
+        ],
+        [
+         "Intr. Spd.",
+         "~Interrupt > Spd$|INTR\\.? ?SPD.*SPD"
+        ]
+       ]
+      },
+      {
+       "t": "Charge",
+       "span": 8,
+       "rows": [
+        [
+         "Mode",
+         "~Charge mode|Charge (High|Low) RPM",
+         "",
+         "",
+         ""
+        ],
+        [
+         "#VSB1",
+         "#RPM1",
+         "#RPM2",
+         "#RPM3",
+         "#VSB2"
+        ],
+        [
+         "~VSB1|%",
+         "=Charge1_SPD",
+         "=Charge2_SPD",
+         "=Charge3_SPD",
+         "~VSB2|%"
+        ],
+        [
+         "B/PR",
+         "=BackPres1",
+         "=BackPres2",
+         "=BackPres3",
+         ""
+        ],
+        [
+         "#L10A",
+         "#LS5B",
+         "#LS5A",
+         "#LS5",
+         "#L10B"
+        ],
+        [
+         "~L10A|mm",
+         "=Charge1_EndPos|mm",
+         "=Charge2_EndPos|mm",
+         "=Charge3_EndPos|mm",
+         "=Suckback|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Transfer",
+       "span": 4,
+       "rows": [
+        [
+         "Position",
+         "~Transfer > (mode|Position$)"
+        ],
+        [
+         "Pre. 0",
+         "~PRE\\.? ?0|kgf"
+        ],
+        [
+         "Pos. 2",
+         "~POS\\.? ?2|mm"
+        ],
+        [
+         "Fill 3",
+         "~FIL+ ?3|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Hold|Injection|Inject|Charge|Transfer|Interrupt|PC Monitor|Timers?) >"
+    },
+    {
+     "tab": "MOLD\nEJECTOR",
+     "title": "[Mold & Ejector]",
+     "blocks": [
+      {
+       "t": "Ejector",
+       "span": 5,
+       "rows": [
+        [
+         "Count",
+         "=EjectorCount",
+         "Eje.B Pos",
+         "~Eje\\.? ?B Pos|EJCT B POS|mm"
+        ],
+        [
+         "TREH",
+         "~TREH|s",
+         "",
+         ""
+        ],
+        [
+         "#PEF",
+         "#VF1",
+         "#VF2",
+         "#VF3"
+        ],
+        [
+         "=Ejec1FWD_PRES|%",
+         "=Ejec1FWD_SPD|%",
+         "=Ejec2FWD_SPD|%",
+         "~>\\s*VF3$|%"
+        ],
+        [
+         "#LS31A",
+         "#LS31B",
+         "#LS31",
+         ""
+        ],
+        [
+         "=Ejec1FWD_POS|mm",
+         "=Ejec2FWD_POS|mm",
+         "~>\\s*LS31$|mm",
+         ""
+        ],
+        [
+         "#PER",
+         "#VR1",
+         "#VR2",
+         ""
+        ],
+        [
+         "=EjecBwd_PRES|%",
+         "=EjecBwd_SPD|%",
+         "~VR2|%",
+         ""
+        ],
+        [
+         "#LS32A",
+         "#LS32",
+         "",
+         ""
+        ],
+        [
+         "=EjecBwd_POS|mm",
+         "~LS32$|mm",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Mold",
+       "span": 7,
+       "rows": [
+        [
+         "Cycle Time",
+         "~>\\s*Cycle Time$|s",
+         "TR6 CNT",
+         "~TR6 CNT( Saving)?$",
+         "Saving",
+         "~Saving time|s"
+        ],
+        [
+         "#VC1",
+         "#VC2",
+         "#PCL",
+         "#PCH"
+        ],
+        [
+         "=ClsHiSpd1_SPD|%",
+         "=ClsHiSpd2_SPD|%",
+         "=MoldProt_PRES|kgf",
+         "=ClsHiPres_PRES|kgf"
+        ],
+        [
+         "#LS2B",
+         "#LS2A",
+         "#LS2",
+         "#PCL time"
+        ],
+        [
+         "=ClsHiSpd1_ENDPOS|mm",
+         "=ClsHiSpd2_ENDPOS|mm",
+         "=MoldProt_ENDPOS|mm",
+         "~PCL( \\(upper box\\)| time)|s"
+        ],
+        [
+         "#VO3",
+         "#VO2",
+         "#VO1",
+         "#POH"
+        ],
+        [
+         "=EndSlow_SPD|%",
+         "=HiSpd3rd_SPD|%",
+         "=HiSpd2nd_SPD|%",
+         "=StartSlow_PRES|kgf"
+        ],
+        [
+         "#LS3",
+         "#LS3B",
+         "#LS3A",
+         "#LS3M"
+        ],
+        [
+         "=EndSlow_ENDPOS|mm",
+         "=HiSpd3rd_ENDPOS|mm",
+         "=HiSpd2nd_ENDPOS|mm",
+         "=StartSlow_ENDPOS|mm"
+        ],
+        [
+         "Int.Time",
+         "~INT\\.? ?TIME|s",
+         "Clamp force",
+         "=ClampForce"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Mold|Ejector|Clamp|Mold & Ejector) >"
+    },
+    {
+     "tab": "CORE",
+     "title": "Core Puller",
+     "blocks": [
+      {
+       "t": "Core Puller",
+       "span": 12,
+       "rows": [
+        [
+         "#Selector",
+         "#Sel",
+         "#Mode",
+         "#Delay",
+         "#Timer",
+         "#Spd.",
+         "#Pre.",
+         "#ADV.HOLD"
+        ],
+        [
+         "1 In",
+         "~Core 1 In selector",
+         "~Core 1 In mode",
+         "~Core 1 In delay|s",
+         "=Core1_In_TIME|s",
+         "=Core1_In_SPD|%",
+         "=Core1_In_PRES|k",
+         "~Core 1 In ADV"
+        ],
+        [
+         "1 Out",
+         "~Core 1 Out selector",
+         "~Core 1 Out mode",
+         "~Core 1 Out delay|s",
+         "=Core1_Out_TIME|s",
+         "=Core1_Out_SPD|%",
+         "=Core1_Out_PRES|k",
+         "~Core 1 Out ADV"
+        ],
+        [
+         "2 In",
+         "~Core 2 In selector",
+         "~Core 2 In mode",
+         "~Core 2 In delay|s",
+         "=Core2_In_TIME|s",
+         "=Core2_In_SPD|%",
+         "=Core2_In_PRES|k",
+         "~Core 2 In ADV"
+        ],
+        [
+         "2 Out",
+         "~Core 2 Out selector",
+         "~Core 2 Out mode",
+         "~Core 2 Out delay|s",
+         "=Core2_Out_TIME|s",
+         "=Core2_Out_SPD|%",
+         "=Core2_Out_PRES|k",
+         "~Core 2 Out ADV"
+        ],
+        [
+         "3 In",
+         "~Core 3 In selector",
+         "~Core 3 In mode",
+         "~Core 3 In delay|s",
+         "~Core 3 In Timer|s",
+         "~Core 3 In Spd|%",
+         "~Core 3 In Pre|k",
+         "~Core 3 In ADV"
+        ],
+        [
+         "3 Out",
+         "~Core 3 Out selector",
+         "~Core 3 Out mode",
+         "~Core 3 Out delay|s",
+         "~Core 3 Out Timer|s",
+         "~Core 3 Out Spd|%",
+         "~Core 3 Out Pre|k",
+         "~Core 3 Out ADV"
+        ],
+        [
+         "4 In",
+         "~Core 4 In selector",
+         "~Core 4 In mode",
+         "~Core 4 In delay|s",
+         "~Core 4 In Timer|s",
+         "~Core 4 In Spd|%",
+         "~Core 4 In Pre|k",
+         "~Core 4 In ADV"
+        ],
+        [
+         "4 Out",
+         "~Core 4 Out selector",
+         "~Core 4 Out mode",
+         "~Core 4 Out delay|s",
+         "~Core 4 Out Timer|s",
+         "~Core 4 Out Spd|%",
+         "~Core 4 Out Pre|k",
+         "~Core 4 Out ADV"
+        ]
+       ]
+      },
+      {
+       "t": "O/F · Sequence",
+       "span": 12,
+       "rows": [
+        [
+         "Overflow",
+         "~>\\s*(Overflow|O/F)$",
+         "Pos/Time",
+         "~Pos/Time",
+         "Position",
+         "~Core( Puller)? > Position$|mm"
+        ],
+        [
+         "Delay IO",
+         "~Delay IO|O/F RET DELAY|s",
+         "Active IO",
+         "~Active IO|O/F EXT ACTUAL|s",
+         "Air Core",
+         "~Air Core"
+        ],
+        [
+         "Squence",
+         "~>\\s*S(e)?qu?(e)?nce$|SEQ CORE",
+         "In",
+         "~Core( Puller)? > In$|Core B In pos|mm",
+         "Out",
+         "~Core( Puller)? > Out$|Core B Out pos|mm"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Core|Core Puller) >"
+    },
+    {
+     "tab": "TEMP\nMONITOR",
+     "title": "[Temperature]",
+     "blocks": [
+      {
+       "t": "Temperature",
+       "span": 8,
+       "rows": [
+        [
+         "",
+         "#SetValue",
+         "#Pre_Heat",
+         "#Low_ALM",
+         "#Hi_ALM"
+        ],
+        [
+         "NHZ",
+         "=Temp_Nozzle|°C",
+         "~(HNZ|NHZ) Pre[ _]?Heat",
+         "~(HNZ|NHZ) Low",
+         "~(HNZ|NHZ) Hi"
+        ],
+        [
+         "H1Z",
+         "=Temp_Zone1|°C",
+         "~H1Z Pre[ _]?Heat",
+         "~H1Z Low",
+         "~H1Z Hi"
+        ],
+        [
+         "H2Z",
+         "=Temp_Zone2|°C",
+         "~H2Z Pre[ _]?Heat",
+         "~H2Z Low",
+         "~H2Z Hi"
+        ],
+        [
+         "H3Z",
+         "=Temp_Zone3|°C",
+         "~H3Z Pre[ _]?Heat",
+         "~H3Z Low",
+         "~H3Z Hi"
+        ],
+        [
+         "H4Z",
+         "=Temp_Zone4|°C",
+         "~H4Z Pre[ _]?Heat",
+         "~H4Z Low",
+         "~H4Z Hi"
+        ],
+        [
+         "H5Z",
+         "=Temp_Zone5|°C",
+         "~H5Z Pre[ _]?Heat",
+         "~H5Z Low",
+         "~H5Z Hi"
+        ],
+        [
+         "H6Z",
+         "=Temp_Zone6|°C",
+         "~H6Z Pre[ _]?Heat",
+         "~H6Z Low",
+         "~H6Z Hi"
+        ],
+        [
+         "H7Z",
+         "=Temp_Zone7|°C",
+         "~H7Z Pre[ _]?Heat",
+         "~H7Z Low",
+         "~H7Z Hi"
+        ]
+       ]
+      },
+      {
+       "t": "Selection",
+       "span": 4,
+       "rows": [
+        [
+         "Heat Sel",
+         "~Heat Sel"
+        ],
+        [
+         "Pre_HeatSel",
+         "~Pre[ _]?HeatSel|PRE HEAT SEL"
+        ],
+        [
+         "Temp_ALM",
+         "~Temp_ALM"
+        ],
+        [
+         "V/V Out",
+         "~V/V Out"
+        ],
+        [
+         "Operation Dly",
+         "~Op(e)?ar?tion Dly|s"
+        ],
+        [
+         "Screw Cold Prev.",
+         "~Screw Cold"
+        ],
+        [
+         "Nozzle (DME)",
+         "~NOZZLE DME"
+        ],
+        [
+         "Nozzle (M/C)",
+         "~NOZZLE M/C"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Temperature|Heating|Barrel) >"
+    },
+    {
+     "tab": "FUNCTION\nSELECTION",
+     "title": "[Function Selection]",
+     "blocks": [
+      {
+       "t": "Function / Other select",
+       "span": 12,
+       "ms": "^(Function|Other select|PC Monitor >|Nozzle)"
+      }
+     ]
+    }
+   ]
+  },
+  "Batt2": {
+   "theme": "batt",
+   "brand": "BATTENFELD 2",
+   "pages": [
+    {
+     "tab": "F1\nTemp",
+     "title": "01  BARREL TEMPERATURE",
+     "blocks": [
+      {
+       "t": "Heaters  (left = nozzle, zone 1 next to the nozzle)",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#Noz.",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6",
+         "#7",
+         "#8"
+        ],
+        [
+         "Tolerance +",
+         "~Tolerance \\+",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Setp [C]",
+         "=Temp_Nozzle",
+         "=Temp_Zone1",
+         "=Temp_Zone2",
+         "=Temp_Zone3",
+         "=Temp_Zone4",
+         "=Temp_Zone5",
+         "=Temp_Zone6",
+         "=Temp_Zone7",
+         "=Temp_Zone8"
+        ],
+        [
+         "Tolerance -",
+         "~Tolerance -",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Cone",
+         "~Cone",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Oil temperature [C]",
+       "span": 12,
+       "rows": [
+        [
+         "-Tol.",
+         "~Oil temperature > -Tol",
+         "Setp",
+         "~Oil temperature > Setp",
+         "+Tol.",
+         "~Oil temperature > \\+Tol"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Barrel|Oil)"
+    },
+    {
+     "tab": "F3\nClamp",
+     "title": "03  CLAMP UNIT",
+     "blocks": [
+      {
+       "t": "closing",
+       "span": 6,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3",
+         "#4"
+        ],
+        [
+         "stroke [mm]",
+         "=ClsHiSpd1_ENDPOS",
+         "=ClsHiSpd2_ENDPOS",
+         "=MoldProt_ENDPOS",
+         "~closing (stage )?4 stroke|column 4 STROKE|CLOSING STROKE \\(col 4"
+        ],
+        [
+         "speed [%]",
+         "=ClsHiSpd1_SPD",
+         "=ClsHiSpd2_SPD",
+         "=MoldProt_SPD",
+         "~closing (stage )?4 speed|column 4 SPEED|CLOSING SPEED \\(col 4"
+        ],
+        [
+         "press.[bar]",
+         "=ClsHiSpd1_PRES",
+         "=ClsHiSpd2_PRES",
+         "=MoldProt_PRES",
+         "~closing (stage )?4 press|column 4 PRESS|CLOSING PRESS \\(col 4"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector fwd.",
+       "span": 3,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2"
+        ],
+        [
+         "stroke",
+         "=Ejec1FWD_POS",
+         "=Ejec2FWD_POS"
+        ],
+        [
+         "speed",
+         "=Ejec1FWD_SPD",
+         "=Ejec2FWD_SPD"
+        ],
+        [
+         "press.",
+         "=Ejec1FWD_PRES",
+         "=Ejec2FWD_PRES"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector retract",
+       "span": 3,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2"
+        ],
+        [
+         "stroke",
+         "~retract stage 2 stroke",
+         "=EjecBwd_POS"
+        ],
+        [
+         "speed",
+         "~retract stage 2 speed",
+         "=EjecBwd_SPD"
+        ],
+        [
+         "press.",
+         "~retract stage 2 press",
+         "=EjecBwd_PRES"
+        ]
+       ]
+      },
+      {
+       "t": "opening",
+       "span": 6,
+       "rows": [
+        [
+         "",
+         "#4",
+         "#3",
+         "#2",
+         "#1"
+        ],
+        [
+         "stroke [mm]",
+         "=EndSlow_ENDPOS",
+         "=HiSpd3rd_ENDPOS",
+         "=HiSpd2nd_ENDPOS",
+         "=StartSlow_ENDPOS"
+        ],
+        [
+         "speed [%]",
+         "=EndSlow_SPD",
+         "=HiSpd3rd_SPD",
+         "=HiSpd2nd_SPD",
+         "=StartSlow_SPD"
+        ],
+        [
+         "press.[bar]",
+         "=EndSlow_PRES",
+         "=HiSpd3rd_PRES",
+         "=HiSpd2nd_PRES",
+         "=StartSlow_PRES"
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 6,
+       "rows": [
+        [
+         "Clamp force [kN]",
+         "=ClampForce"
+        ],
+        [
+         "Clamp open time [s]",
+         "~Clamp open time"
+        ],
+        [
+         "Safety gate open [s]",
+         "~Safety gate open|SFTY GATE"
+        ],
+        [
+         "Ej.dwell [s]",
+         "~Ej\\.? ?dwell"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Clamp|Ejector)"
+    },
+    {
+     "tab": "F4\nInj. unit",
+     "title": "04  INJECTION UNIT",
+     "blocks": [
+      {
+       "t": "Injection unit fwd.",
+       "span": 6,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "stroke [mm]",
+         "~fwd stroke 1",
+         "~fwd stroke 2",
+         "~fwd stroke 3"
+        ],
+        [
+         "speed [%]",
+         "~fwd speed 1",
+         "~fwd speed 2",
+         "~fwd speed 3"
+        ],
+        [
+         "press. [bar]",
+         "~fwd press",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Injection unit retract",
+       "span": 6,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2"
+        ],
+        [
+         "stroke [mm]",
+         "~retract stroke 1",
+         "~retract stroke 2"
+        ],
+        [
+         "speed [%]",
+         "~retract speed 1",
+         "~retract speed 2"
+        ],
+        [
+         "press. [bar]",
+         "~retract press",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 12,
+       "rows": [
+        [
+         "Injection unit forward delayed [s]",
+         "~forward delayed"
+        ],
+        [
+         "Injection unit retract delayed [s]",
+         "~retract delayed"
+        ]
+       ]
+      }
+     ],
+     "more": "^Injection unit"
+    },
+    {
+     "tab": "F5\nInjection",
+     "title": "05  INJECTION",
+     "blocks": [
+      {
+       "t": "Injection",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6",
+         "#7"
+        ],
+        [
+         "s [mm]",
+         "=Inj1_ENDPOS",
+         "=Inj2_ENDPOS",
+         "=Inj3_ENDPOS",
+         "=Inj4_ENDPOS",
+         "=Inj5_ENDPOS",
+         "=Inj6_ENDPOS",
+         "=Inj7_ENDPOS"
+        ],
+        [
+         "v [mm/s]",
+         "=Inj1_SPD",
+         "=Inj2_SPD",
+         "=Inj3_SPD",
+         "=Inj4_SPD",
+         "=Inj5_SPD",
+         "=Inj6_SPD",
+         "=Inj7_SPD"
+        ],
+        [
+         "p(max) [bar]",
+         "=Inj1_PRES",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Holding pressure",
+       "span": 8,
+       "rows": [
+        [
+         "",
+         "#mode",
+         "#1",
+         "#2",
+         "#3",
+         "#4"
+        ],
+        [
+         "t [s]",
+         "~Holding pressure > profile mode",
+         "=Hold1_TIME",
+         "=Hold2_TIME",
+         "=Hold3_TIME",
+         "=Hold4_TIME"
+        ],
+        [
+         "p [bar]",
+         "",
+         "=Hold1_PRES",
+         "=Hold2_PRES",
+         "=Hold3_PRES",
+         "=Hold4_PRES"
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 4,
+       "rows": [
+        [
+         "Start strokedependent [mm]",
+         "=VP_Pos"
+        ],
+        [
+         "Cooling time [s]",
+         "=Cooling"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Injection|Holding)"
+    },
+    {
+     "tab": "F6\nMetering",
+     "title": "06  METERING",
+     "blocks": [
+      {
+       "t": "Metering",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#mode",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6"
+        ],
+        [
+         "stroke [mm]",
+         "~Metering > profile mode",
+         "=Charge1_EndPos",
+         "=Charge2_EndPos",
+         "=Charge3_EndPos",
+         "~column 4 stroke|stroke mm \\(col 4",
+         "~column 5 stroke|stroke mm \\(col 5",
+         "~column 6 stroke|stroke mm \\(col 6"
+        ],
+        [
+         "scr.speed [rpm]",
+         "",
+         "=Charge1_SPD",
+         "=Charge2_SPD",
+         "=Charge3_SPD",
+         "~column 4 sc|sc/spd rpm \\(col 4",
+         "~column 5 sc|sc/spd rpm \\(col 5",
+         "~column 6 sc|sc/spd rpm \\(col 6"
+        ],
+        [
+         "backpress. [bar]",
+         "",
+         "=BackPres1",
+         "=BackPres2",
+         "=BackPres3",
+         "~column 4 bp|bp \\(col 4",
+         "~column 5 bp|bp \\(col 5",
+         "~column 6 bp|bp \\(col 6"
+        ],
+        [
+         "max.press. [bar]",
+         "~max\\.? ?press",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Decompression",
+       "span": 12,
+       "rows": [
+        [
+         "stroke [mm]",
+         "=Suckback",
+         "speed",
+         "~decompression speed"
+        ]
+       ]
+      }
+     ],
+     "more": "^Metering"
+    },
+    {
+     "tab": "F7\nCore pull",
+     "title": "07  CORE PULL",
+     "blocks": [
+      {
+       "t": "Core",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "",
+         "#Press [bar]",
+         "#Speed [%]",
+         "#Start [mm]",
+         "#delay [s]",
+         "#Stop [mm]",
+         "#Timer [s]"
+        ],
+        [
+         "1",
+         "set",
+         "=Core1_In_PRES",
+         "=Core1_In_SPD",
+         "~Core 1 > set Start|CORE 1 SET START",
+         "~Core 1 > set delay",
+         "=Core1_In_POS,~CORE 1 SET STOP",
+         "=Core1_In_TIME,~CORE 1 SET TIMER"
+        ],
+        [
+         "",
+         "pull",
+         "=Core1_Out_PRES",
+         "=Core1_Out_SPD",
+         "~Core 1 > pull Start|CORE 1 PULL START",
+         "~Core 1 > pull delay",
+         "=Core1_Out_POS,~CORE 1 PULL STOP",
+         "=Core1_Out_TIME,~CORE 1 PULL TIMER"
+        ],
+        [
+         "2",
+         "set",
+         "=Core2_In_PRES",
+         "=Core2_In_SPD",
+         "~Core 2 > set Start|CORE 2 SET START",
+         "~Core 2 > set delay",
+         "=Core2_In_POS,~CORE 2 SET STOP",
+         "=Core2_In_TIME,~CORE 2 SET TIMER"
+        ],
+        [
+         "",
+         "pull",
+         "=Core2_Out_PRES",
+         "=Core2_Out_SPD",
+         "~Core 2 > pull Start|CORE 2 PULL START",
+         "~Core 2 > pull delay",
+         "=Core2_Out_POS,~CORE 2 PULL STOP",
+         "=Core2_Out_TIME,~CORE 2 PULL TIMER"
+        ],
+        [
+         "Cycle",
+         "~Core > Cycle",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Core"
+    }
+   ]
+  },
+  "550T": {
+   "theme": "meiki",
+   "brand": "MEIKI 550T",
+   "pages": [
+    {
+     "tab": "Injection\nControl 1",
+     "title": "Injection Control 1",
+     "blocks": [
+      {
+       "t": "Hold  |  Fill (stage 1 = right)",
+       "span": 12,
+       "meiki": 1
+      },
+      {
+       "t": "Segment / V-P",
+       "span": 12,
+       "rows": [
+        [
+         "Hold Pres. seg",
+         "~Hold Pres\\. seg",
+         "Fill. Speed seg",
+         "~Fill\\. Speed seg",
+         "V-P Change",
+         "~V-P Change mode"
+        ],
+        [
+         "V-P Posn.",
+         "=VP_Pos|mm",
+         "Size",
+         "=Charge1_EndPos|mm",
+         "Inject. Delay",
+         "~Inject\\. Delay|s"
+        ],
+        [
+         "Injection Start",
+         "~Injection Start",
+         "Pres. Change",
+         "~Pres\\. Change",
+         "Revision Control",
+         "~Revision Control"
+        ]
+       ]
+      }
+     ],
+     "more": "^Injection Control"
+    },
+    {
+     "tab": "Plasticizing",
+     "title": "Plasticizing",
+     "blocks": [
+      {
+       "t": "Screw rotation / back pressure",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Screw Rotation min-1",
+         "=Charge1_SPD",
+         "=Charge2_SPD",
+         "=Charge3_SPD"
+        ],
+        [
+         "Back Pressure MPa",
+         "=BackPres1",
+         "=BackPres2",
+         "=BackPres3"
+        ],
+        [
+         "Shot Size mm",
+         "=Charge1_EndPos",
+         "=Charge2_EndPos",
+         "=Charge3_EndPos"
+        ]
+       ]
+      },
+      {
+       "t": "Decompression / delay",
+       "span": 5,
+       "rows": [
+        [
+         "Charging Delay",
+         "~Charging Delay|s"
+        ],
+        [
+         "Soft Start Time",
+         "~Soft Start Time|s"
+        ],
+        [
+         "Sprue Decomp. Speed",
+         "~Sprue Decomp\\. Speed|%"
+        ],
+        [
+         "Sprue Decomp. Stroke",
+         "~Sprue Decomp\\. Stroke|mm"
+        ],
+        [
+         "Melt Decomp. Speed",
+         "~Melt Decomp\\. Speed|%"
+        ],
+        [
+         "Melt Decomp. Stroke",
+         "=Suckback|mm"
+        ],
+        [
+         "Plasti. Stop Control",
+         "~Plasti\\. Stop"
+        ],
+        [
+         "Cooling Time",
+         "=Cooling|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^Plasticizing"
+    },
+    {
+     "tab": "Mold\nOperation",
+     "title": "Mold Operation",
+     "blocks": [
+      {
+       "t": "Mold Closing",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#Fast 1",
+         "#Fast 2",
+         "#Fast 3",
+         "#Slow"
+        ],
+        [
+         "Posn. mm",
+         "=ClsHiSpd1_ENDPOS",
+         "=ClsHiSpd2_ENDPOS",
+         "~Fast 3 end posn",
+         "=MoldProt_ENDPOS"
+        ],
+        [
+         "Speed %",
+         "=ClsHiSpd1_SPD",
+         "=ClsHiSpd2_SPD",
+         "~Fast 3 speed",
+         "=MoldProt_SPD"
+        ],
+        [
+         "Pres. kN",
+         "=ClsHiSpd1_PRES",
+         "=ClsHiSpd2_PRES",
+         "~Fast 3 pres",
+         "~Closing Slow pres"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Protection",
+       "span": 5,
+       "rows": [
+        [
+         "Mold Protection",
+         "~Mold Protection$"
+        ],
+        [
+         "Monitor Time",
+         "~Protection Monitor Time|s"
+        ],
+        [
+         "Protection Pres.",
+         "=MoldProt_PRES|kN"
+        ],
+        [
+         "Mold Thickness",
+         "~Mold Thickness$|mm"
+        ],
+        [
+         "Cycle Delay Time",
+         "~Cycle Delay|s"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Opening  (first stroke box = Opening End)",
+       "span": 12,
+       "rows": [
+        [
+         "Stroke mm",
+         "=EndSlow_ENDPOS",
+         "=HiSpd3rd_ENDPOS",
+         "=HiSpd2nd_ENDPOS",
+         "=StartSlow_ENDPOS",
+         "~Opening Force end"
+        ],
+        [
+         "",
+         "#Slow 2",
+         "#Fast 2",
+         "#Fast 1",
+         "#Slow 1",
+         "#Force"
+        ],
+        [
+         "Speed %",
+         "=EndSlow_SPD",
+         "=HiSpd3rd_SPD",
+         "=HiSpd2nd_SPD",
+         "=StartSlow_SPD",
+         "~Opening Force speed"
+        ],
+        [
+         "Pres. kN",
+         "=EndSlow_PRES",
+         "=HiSpd3rd_PRES",
+         "=HiSpd2nd_PRES",
+         "=StartSlow_PRES",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Mold Operation"
+    },
+    {
+     "tab": "Clamp Pres.\nControl",
+     "title": "Clamp. Pres. Control",
+     "blocks": [
+      {
+       "t": "Clamping",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6"
+        ],
+        [
+         "Clamp. Pres. kN",
+         "=ClampForce",
+         "~Pres\\. step 2",
+         "~Pres\\. step 3",
+         "~Pres\\. step 4",
+         "~Pres\\. step 5",
+         "~Pres\\. step 6"
+        ],
+        [
+         "Clamp. Time s",
+         "~Time step 1",
+         "~Time step 2",
+         "~Time step 3",
+         "~Time step 4",
+         "~Time step 5",
+         "~Time step 6"
+        ],
+        [
+         "Clamping Change",
+         "~Clamping Change$",
+         "Trigger",
+         "~Change Trigger",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Clamp"
+    },
+    {
+     "tab": "Barrel\nTemperature",
+     "title": "Barrel Temperature",
+     "blocks": [
+      {
+       "t": "Setting °C",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#H1",
+         "#H2",
+         "#H3",
+         "#H4",
+         "#H5",
+         "#H6",
+         "#H7",
+         "#H8",
+         "#Throat"
+        ],
+        [
+         "Setting",
+         "=Temp_Zone1",
+         "=Temp_Zone2",
+         "=Temp_Zone3",
+         "=Temp_Zone4",
+         "=Temp_Zone5",
+         "=Temp_Zone6",
+         "=Temp_Zone7",
+         "=Temp_Zone8",
+         "~Throat$"
+        ],
+        [
+         "Monitor ±",
+         "~H1 monitor",
+         "",
+         "~H3-H6 monitor",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "~Throat monitor"
+        ]
+       ]
+      },
+      {
+       "t": "Other",
+       "span": 12,
+       "rows": [
+        [
+         "Nozzle (from paper sheet: check which H zone)",
+         "=Temp_Nozzle|°C",
+         "Screw Protect Time",
+         "~Screw Protect Time|min",
+         "Barrel Warmth",
+         "~Barrel Warmth$"
+        ]
+       ]
+      }
+     ],
+     "more": "^Barrel"
+    },
+    {
+     "tab": "Core 1 ·\nCore 2",
+     "title": "Core 1 · Core 2",
+     "blocks": [
+      {
+       "t": "Core 1",
+       "span": 6,
+       "rows": [
+        [
+         "CORE 1",
+         "~CORE 1$|core 1 select"
+        ],
+        [
+         "CORE-IN POSN.",
+         "~Core 1 CORE-IN POSN"
+        ],
+        [
+         "Core-in Time",
+         "=Core1_In_TIME,~Core 1 Core-in Time|s"
+        ],
+        [
+         "Core-in Mold Posn.",
+         "=Core1_In_POS,~Core 1 Core-in Mold|mm"
+        ],
+        [
+         "CORE-OUT POSN.",
+         "~Core 1 CORE-OUT POSN"
+        ],
+        [
+         "Core-out Time",
+         "=Core1_Out_TIME,~Core 1 Core-out Time|s"
+        ],
+        [
+         "Core-out Mold Posn.",
+         "=Core1_Out_POS,~Core 1 Core-out Mold|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Core 2",
+       "span": 6,
+       "rows": [
+        [
+         "CORE 2",
+         "~CORE 2$|core 2 select"
+        ],
+        [
+         "CORE-IN POSN.",
+         "~Core 2 CORE-IN POSN"
+        ],
+        [
+         "Core-in Time",
+         "=Core2_In_TIME,~Core 2 Core-in Time|s"
+        ],
+        [
+         "Core-in Mold Posn.",
+         "=Core2_In_POS,~Core 2 Core-in Mold|mm"
+        ],
+        [
+         "CORE-OUT POSN.",
+         "~Core 2 CORE-OUT POSN"
+        ],
+        [
+         "Core-out Time",
+         "=Core2_Out_TIME,~Core 2 Core-out Time|s"
+        ],
+        [
+         "Core-out Mold Posn.",
+         "=Core2_Out_POS,~Core 2 Core-out Mold|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Sequence / Over Flow",
+       "span": 12,
+       "rows": [
+        [
+         "Core sequence",
+         "~core sequence",
+         "Over Flow Delay",
+         "~Over Flow Delay|s",
+         "Over Flow Dwell",
+         "~Over Flow Dwell|s",
+         "CORE ACTION",
+         "~CORE ACTION"
+        ]
+       ]
+      }
+     ],
+     "more": "^Core"
+    },
+    {
+     "tab": "Ejector ·\nAir Blow",
+     "title": "Ejector · Air Blow",
+     "blocks": [
+      {
+       "t": "Ejector",
+       "span": 6,
+       "rows": [
+        [
+         "EJECTOR",
+         "~EJECTOR( ON| OFF|$)|Ejector > on/off",
+         "Delay Time",
+         "=Ejec1FWD_DELAY|s"
+        ],
+        [
+         "Return Position",
+         "=EjecBwd_POS|mm",
+         "Soft Start Position",
+         "=Ejec1FWD_POS|mm"
+        ],
+        [
+         "Forward Pres.",
+         "=Ejec1FWD_PRES|%",
+         "Start Speed",
+         "=Ejec1FWD_SPD|%"
+        ],
+        [
+         "Return Pres.",
+         "=EjecBwd_PRES|%",
+         "Return Speed",
+         "=EjecBwd_SPD|%"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector forward",
+       "span": 6,
+       "rows": [
+        [
+         "Fwd. Hold",
+         "~Fwd\\. Hold|s",
+         "Time",
+         "=EjectorCount"
+        ],
+        [
+         "Forward Position",
+         "=Ejec2FWD_POS|mm",
+         "Tip Position",
+         "~Tip Position|TIP POS|mm"
+        ],
+        [
+         "Soft Start",
+         "~Soft Start$",
+         "Forward Speed",
+         "=Ejec2FWD_SPD|%"
+        ]
+       ]
+      },
+      {
+       "t": "Air Blow",
+       "span": 12,
+       "rows": [
+        [
+         "AIR BLOW 1",
+         "~AIR BLOW 1",
+         "Blow Delay",
+         "=AirDelay|s",
+         "Blow Time",
+         "=AirTime|s",
+         "AIR BLOW 2",
+         "~AIR BLOW 2"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Ejector|Air)"
+    }
+   ]
+  },
+  "850T": {
+   "theme": "meiki",
+   "brand": "MEIKI 850T",
+   "pages": [
+    {
+     "tab": "Injection\nControl 1",
+     "title": "Injection Control 1",
+     "blocks": [
+      {
+       "t": "Hold  |  Fill (stage 1 = right)",
+       "span": 12,
+       "meiki": 1
+      },
+      {
+       "t": "Segment / V-P",
+       "span": 12,
+       "rows": [
+        [
+         "Hold Pres. seg",
+         "~Hold Pres\\. seg",
+         "Fill. Speed seg",
+         "~Fill\\. Speed seg",
+         "V-P Change",
+         "~V-P Change mode"
+        ],
+        [
+         "V-P Posn.",
+         "=VP_Pos|mm",
+         "Size",
+         "=Charge1_EndPos|mm",
+         "Inject. Delay",
+         "~Inject\\. Delay|s"
+        ],
+        [
+         "Injection Start",
+         "~Injection Start",
+         "Pres. Change",
+         "~Pres\\. Change",
+         "Revision Control",
+         "~Revision Control"
+        ]
+       ]
+      }
+     ],
+     "more": "^Injection Control"
+    },
+    {
+     "tab": "Plasticizing",
+     "title": "Plasticizing",
+     "blocks": [
+      {
+       "t": "Screw rotation / back pressure",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Screw Rotation min-1",
+         "=Charge1_SPD",
+         "=Charge2_SPD",
+         "=Charge3_SPD"
+        ],
+        [
+         "Back Pressure MPa",
+         "=BackPres1",
+         "=BackPres2",
+         "=BackPres3"
+        ],
+        [
+         "Shot Size mm",
+         "=Charge1_EndPos",
+         "=Charge2_EndPos",
+         "=Charge3_EndPos"
+        ]
+       ]
+      },
+      {
+       "t": "Decompression / delay",
+       "span": 5,
+       "rows": [
+        [
+         "Charging Delay",
+         "~Charging Delay|s"
+        ],
+        [
+         "Soft Start Time",
+         "~Soft Start Time|s"
+        ],
+        [
+         "Sprue Decomp. Speed",
+         "~Sprue Decomp\\. Speed|%"
+        ],
+        [
+         "Sprue Decomp. Stroke",
+         "~Sprue Decomp\\. Stroke|mm"
+        ],
+        [
+         "Melt Decomp. Speed",
+         "~Melt Decomp\\. Speed|%"
+        ],
+        [
+         "Melt Decomp. Stroke",
+         "=Suckback|mm"
+        ],
+        [
+         "Plasti. Stop Control",
+         "~Plasti\\. Stop"
+        ],
+        [
+         "Cooling Time",
+         "=Cooling|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^Plasticizing"
+    },
+    {
+     "tab": "Mold\nOperation",
+     "title": "Mold Operation",
+     "blocks": [
+      {
+       "t": "Mold Closing",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#Fast 1",
+         "#Fast 2",
+         "#Fast 3",
+         "#Slow"
+        ],
+        [
+         "Posn. mm",
+         "=ClsHiSpd1_ENDPOS",
+         "=ClsHiSpd2_ENDPOS",
+         "~Fast 3 end posn",
+         "=MoldProt_ENDPOS"
+        ],
+        [
+         "Speed %",
+         "=ClsHiSpd1_SPD",
+         "=ClsHiSpd2_SPD",
+         "~Fast 3 speed",
+         "=MoldProt_SPD"
+        ],
+        [
+         "Pres. kN",
+         "=ClsHiSpd1_PRES",
+         "=ClsHiSpd2_PRES",
+         "~Fast 3 pres",
+         "~Closing Slow pres"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Protection",
+       "span": 5,
+       "rows": [
+        [
+         "Mold Protection",
+         "~Mold Protection$"
+        ],
+        [
+         "Monitor Time",
+         "~Protection Monitor Time|s"
+        ],
+        [
+         "Protection Pres.",
+         "=MoldProt_PRES|kN"
+        ],
+        [
+         "Mold Thickness",
+         "~Mold Thickness$|mm"
+        ],
+        [
+         "Cycle Delay Time",
+         "~Cycle Delay|s"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Opening  (first stroke box = Opening End)",
+       "span": 12,
+       "rows": [
+        [
+         "Stroke mm",
+         "=EndSlow_ENDPOS",
+         "=HiSpd3rd_ENDPOS",
+         "=HiSpd2nd_ENDPOS",
+         "=StartSlow_ENDPOS",
+         "~Opening Force end"
+        ],
+        [
+         "",
+         "#Slow 2",
+         "#Fast 2",
+         "#Fast 1",
+         "#Slow 1",
+         "#Force"
+        ],
+        [
+         "Speed %",
+         "=EndSlow_SPD",
+         "=HiSpd3rd_SPD",
+         "=HiSpd2nd_SPD",
+         "=StartSlow_SPD",
+         "~Opening Force speed"
+        ],
+        [
+         "Pres. kN",
+         "=EndSlow_PRES",
+         "=HiSpd3rd_PRES",
+         "=HiSpd2nd_PRES",
+         "=StartSlow_PRES",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Mold Operation"
+    },
+    {
+     "tab": "Clamp Pres.\nControl",
+     "title": "Clamp. Pres. Control",
+     "blocks": [
+      {
+       "t": "Clamping",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6"
+        ],
+        [
+         "Clamp. Pres. kN",
+         "=ClampForce",
+         "~Pres\\. step 2",
+         "~Pres\\. step 3",
+         "~Pres\\. step 4",
+         "~Pres\\. step 5",
+         "~Pres\\. step 6"
+        ],
+        [
+         "Clamp. Time s",
+         "~Time step 1",
+         "~Time step 2",
+         "~Time step 3",
+         "~Time step 4",
+         "~Time step 5",
+         "~Time step 6"
+        ],
+        [
+         "Clamping Change",
+         "~Clamping Change$",
+         "Trigger",
+         "~Change Trigger",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Clamp"
+    },
+    {
+     "tab": "Barrel\nTemperature",
+     "title": "Barrel Temperature",
+     "blocks": [
+      {
+       "t": "Setting °C",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#H1",
+         "#H2",
+         "#H3",
+         "#H4",
+         "#H5",
+         "#H6",
+         "#H7",
+         "#H8",
+         "#Throat"
+        ],
+        [
+         "Setting",
+         "=Temp_Zone1",
+         "=Temp_Zone2",
+         "=Temp_Zone3",
+         "=Temp_Zone4",
+         "=Temp_Zone5",
+         "=Temp_Zone6",
+         "=Temp_Zone7",
+         "=Temp_Zone8",
+         "~Throat$"
+        ],
+        [
+         "Monitor ±",
+         "~H1 monitor",
+         "",
+         "~H3-H6 monitor",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "~Throat monitor"
+        ]
+       ]
+      },
+      {
+       "t": "Other",
+       "span": 12,
+       "rows": [
+        [
+         "Nozzle (from paper sheet: check which H zone)",
+         "=Temp_Nozzle|°C",
+         "Screw Protect Time",
+         "~Screw Protect Time|min",
+         "Barrel Warmth",
+         "~Barrel Warmth$"
+        ]
+       ]
+      }
+     ],
+     "more": "^Barrel"
+    },
+    {
+     "tab": "Core 1 ·\nCore 2",
+     "title": "Core 1 · Core 2",
+     "blocks": [
+      {
+       "t": "Core 1",
+       "span": 6,
+       "rows": [
+        [
+         "CORE 1",
+         "~CORE 1$|core 1 select"
+        ],
+        [
+         "CORE-IN POSN.",
+         "~Core 1 CORE-IN POSN"
+        ],
+        [
+         "Core-in Time",
+         "=Core1_In_TIME,~Core 1 Core-in Time|s"
+        ],
+        [
+         "Core-in Mold Posn.",
+         "=Core1_In_POS,~Core 1 Core-in Mold|mm"
+        ],
+        [
+         "CORE-OUT POSN.",
+         "~Core 1 CORE-OUT POSN"
+        ],
+        [
+         "Core-out Time",
+         "=Core1_Out_TIME,~Core 1 Core-out Time|s"
+        ],
+        [
+         "Core-out Mold Posn.",
+         "=Core1_Out_POS,~Core 1 Core-out Mold|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Core 2",
+       "span": 6,
+       "rows": [
+        [
+         "CORE 2",
+         "~CORE 2$|core 2 select"
+        ],
+        [
+         "CORE-IN POSN.",
+         "~Core 2 CORE-IN POSN"
+        ],
+        [
+         "Core-in Time",
+         "=Core2_In_TIME,~Core 2 Core-in Time|s"
+        ],
+        [
+         "Core-in Mold Posn.",
+         "=Core2_In_POS,~Core 2 Core-in Mold|mm"
+        ],
+        [
+         "CORE-OUT POSN.",
+         "~Core 2 CORE-OUT POSN"
+        ],
+        [
+         "Core-out Time",
+         "=Core2_Out_TIME,~Core 2 Core-out Time|s"
+        ],
+        [
+         "Core-out Mold Posn.",
+         "=Core2_Out_POS,~Core 2 Core-out Mold|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Sequence / Over Flow",
+       "span": 12,
+       "rows": [
+        [
+         "Core sequence",
+         "~core sequence",
+         "Over Flow Delay",
+         "~Over Flow Delay|s",
+         "Over Flow Dwell",
+         "~Over Flow Dwell|s",
+         "CORE ACTION",
+         "~CORE ACTION"
+        ]
+       ]
+      }
+     ],
+     "more": "^Core"
+    },
+    {
+     "tab": "Ejector ·\nAir Blow",
+     "title": "Ejector · Air Blow",
+     "blocks": [
+      {
+       "t": "Ejector",
+       "span": 6,
+       "rows": [
+        [
+         "EJECTOR",
+         "~EJECTOR( ON| OFF|$)|Ejector > on/off",
+         "Delay Time",
+         "=Ejec1FWD_DELAY|s"
+        ],
+        [
+         "Return Position",
+         "=EjecBwd_POS|mm",
+         "Soft Start Position",
+         "=Ejec1FWD_POS|mm"
+        ],
+        [
+         "Forward Pres.",
+         "=Ejec1FWD_PRES|%",
+         "Start Speed",
+         "=Ejec1FWD_SPD|%"
+        ],
+        [
+         "Return Pres.",
+         "=EjecBwd_PRES|%",
+         "Return Speed",
+         "=EjecBwd_SPD|%"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector forward",
+       "span": 6,
+       "rows": [
+        [
+         "Fwd. Hold",
+         "~Fwd\\. Hold|s",
+         "Time",
+         "=EjectorCount"
+        ],
+        [
+         "Forward Position",
+         "=Ejec2FWD_POS|mm",
+         "Tip Position",
+         "~Tip Position|TIP POS|mm"
+        ],
+        [
+         "Soft Start",
+         "~Soft Start$",
+         "Forward Speed",
+         "=Ejec2FWD_SPD|%"
+        ]
+       ]
+      },
+      {
+       "t": "Air Blow",
+       "span": 12,
+       "rows": [
+        [
+         "AIR BLOW 1",
+         "~AIR BLOW 1",
+         "Blow Delay",
+         "=AirDelay|s",
+         "Blow Time",
+         "=AirTime|s",
+         "AIR BLOW 2",
+         "~AIR BLOW 2"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Ejector|Air)"
+    }
+   ]
+  },
+  "650T": {
+   "theme": "meiki",
+   "brand": "650T (retired, Meiki layout)",
+   "pages": [
+    {
+     "tab": "Injection\nControl 1",
+     "title": "Injection Control 1",
+     "blocks": [
+      {
+       "t": "Hold  |  Fill (stage 1 = right)",
+       "span": 12,
+       "meiki": 1
+      },
+      {
+       "t": "Segment / V-P",
+       "span": 12,
+       "rows": [
+        [
+         "Hold Pres. seg",
+         "~Hold Pres\\. seg",
+         "Fill. Speed seg",
+         "~Fill\\. Speed seg",
+         "V-P Change",
+         "~V-P Change mode"
+        ],
+        [
+         "V-P Posn.",
+         "=VP_Pos|mm",
+         "Size",
+         "=Charge1_EndPos|mm",
+         "Inject. Delay",
+         "~Inject\\. Delay|s"
+        ],
+        [
+         "Injection Start",
+         "~Injection Start",
+         "Pres. Change",
+         "~Pres\\. Change",
+         "Revision Control",
+         "~Revision Control"
+        ]
+       ]
+      }
+     ],
+     "more": "^Injection Control"
+    },
+    {
+     "tab": "Plasticizing",
+     "title": "Plasticizing",
+     "blocks": [
+      {
+       "t": "Screw rotation / back pressure",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Screw Rotation min-1",
+         "=Charge1_SPD",
+         "=Charge2_SPD",
+         "=Charge3_SPD"
+        ],
+        [
+         "Back Pressure MPa",
+         "=BackPres1",
+         "=BackPres2",
+         "=BackPres3"
+        ],
+        [
+         "Shot Size mm",
+         "=Charge1_EndPos",
+         "=Charge2_EndPos",
+         "=Charge3_EndPos"
+        ]
+       ]
+      },
+      {
+       "t": "Decompression / delay",
+       "span": 5,
+       "rows": [
+        [
+         "Charging Delay",
+         "~Charging Delay|s"
+        ],
+        [
+         "Soft Start Time",
+         "~Soft Start Time|s"
+        ],
+        [
+         "Sprue Decomp. Speed",
+         "~Sprue Decomp\\. Speed|%"
+        ],
+        [
+         "Sprue Decomp. Stroke",
+         "~Sprue Decomp\\. Stroke|mm"
+        ],
+        [
+         "Melt Decomp. Speed",
+         "~Melt Decomp\\. Speed|%"
+        ],
+        [
+         "Melt Decomp. Stroke",
+         "=Suckback|mm"
+        ],
+        [
+         "Plasti. Stop Control",
+         "~Plasti\\. Stop"
+        ],
+        [
+         "Cooling Time",
+         "=Cooling|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^Plasticizing"
+    },
+    {
+     "tab": "Mold\nOperation",
+     "title": "Mold Operation",
+     "blocks": [
+      {
+       "t": "Mold Closing",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#Fast 1",
+         "#Fast 2",
+         "#Fast 3",
+         "#Slow"
+        ],
+        [
+         "Posn. mm",
+         "=ClsHiSpd1_ENDPOS",
+         "=ClsHiSpd2_ENDPOS",
+         "~Fast 3 end posn",
+         "=MoldProt_ENDPOS"
+        ],
+        [
+         "Speed %",
+         "=ClsHiSpd1_SPD",
+         "=ClsHiSpd2_SPD",
+         "~Fast 3 speed",
+         "=MoldProt_SPD"
+        ],
+        [
+         "Pres. kN",
+         "=ClsHiSpd1_PRES",
+         "=ClsHiSpd2_PRES",
+         "~Fast 3 pres",
+         "~Closing Slow pres"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Protection",
+       "span": 5,
+       "rows": [
+        [
+         "Mold Protection",
+         "~Mold Protection$"
+        ],
+        [
+         "Monitor Time",
+         "~Protection Monitor Time|s"
+        ],
+        [
+         "Protection Pres.",
+         "=MoldProt_PRES|kN"
+        ],
+        [
+         "Mold Thickness",
+         "~Mold Thickness$|mm"
+        ],
+        [
+         "Cycle Delay Time",
+         "~Cycle Delay|s"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Opening  (first stroke box = Opening End)",
+       "span": 12,
+       "rows": [
+        [
+         "Stroke mm",
+         "=EndSlow_ENDPOS",
+         "=HiSpd3rd_ENDPOS",
+         "=HiSpd2nd_ENDPOS",
+         "=StartSlow_ENDPOS",
+         "~Opening Force end"
+        ],
+        [
+         "",
+         "#Slow 2",
+         "#Fast 2",
+         "#Fast 1",
+         "#Slow 1",
+         "#Force"
+        ],
+        [
+         "Speed %",
+         "=EndSlow_SPD",
+         "=HiSpd3rd_SPD",
+         "=HiSpd2nd_SPD",
+         "=StartSlow_SPD",
+         "~Opening Force speed"
+        ],
+        [
+         "Pres. kN",
+         "=EndSlow_PRES",
+         "=HiSpd3rd_PRES",
+         "=HiSpd2nd_PRES",
+         "=StartSlow_PRES",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Mold Operation"
+    },
+    {
+     "tab": "Clamp Pres.\nControl",
+     "title": "Clamp. Pres. Control",
+     "blocks": [
+      {
+       "t": "Clamping",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6"
+        ],
+        [
+         "Clamp. Pres. kN",
+         "=ClampForce",
+         "~Pres\\. step 2",
+         "~Pres\\. step 3",
+         "~Pres\\. step 4",
+         "~Pres\\. step 5",
+         "~Pres\\. step 6"
+        ],
+        [
+         "Clamp. Time s",
+         "~Time step 1",
+         "~Time step 2",
+         "~Time step 3",
+         "~Time step 4",
+         "~Time step 5",
+         "~Time step 6"
+        ],
+        [
+         "Clamping Change",
+         "~Clamping Change$",
+         "Trigger",
+         "~Change Trigger",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Clamp"
+    },
+    {
+     "tab": "Barrel\nTemperature",
+     "title": "Barrel Temperature",
+     "blocks": [
+      {
+       "t": "Setting °C",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#H1",
+         "#H2",
+         "#H3",
+         "#H4",
+         "#H5",
+         "#H6",
+         "#H7",
+         "#H8",
+         "#Throat"
+        ],
+        [
+         "Setting",
+         "=Temp_Zone1",
+         "=Temp_Zone2",
+         "=Temp_Zone3",
+         "=Temp_Zone4",
+         "=Temp_Zone5",
+         "=Temp_Zone6",
+         "=Temp_Zone7",
+         "=Temp_Zone8",
+         "~Throat$"
+        ],
+        [
+         "Monitor ±",
+         "~H1 monitor",
+         "",
+         "~H3-H6 monitor",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "~Throat monitor"
+        ]
+       ]
+      },
+      {
+       "t": "Other",
+       "span": 12,
+       "rows": [
+        [
+         "Nozzle (from paper sheet: check which H zone)",
+         "=Temp_Nozzle|°C",
+         "Screw Protect Time",
+         "~Screw Protect Time|min",
+         "Barrel Warmth",
+         "~Barrel Warmth$"
+        ]
+       ]
+      }
+     ],
+     "more": "^Barrel"
+    },
+    {
+     "tab": "Core 1 ·\nCore 2",
+     "title": "Core 1 · Core 2",
+     "blocks": [
+      {
+       "t": "Core 1",
+       "span": 6,
+       "rows": [
+        [
+         "CORE 1",
+         "~CORE 1$|core 1 select"
+        ],
+        [
+         "CORE-IN POSN.",
+         "~Core 1 CORE-IN POSN"
+        ],
+        [
+         "Core-in Time",
+         "=Core1_In_TIME,~Core 1 Core-in Time|s"
+        ],
+        [
+         "Core-in Mold Posn.",
+         "=Core1_In_POS,~Core 1 Core-in Mold|mm"
+        ],
+        [
+         "CORE-OUT POSN.",
+         "~Core 1 CORE-OUT POSN"
+        ],
+        [
+         "Core-out Time",
+         "=Core1_Out_TIME,~Core 1 Core-out Time|s"
+        ],
+        [
+         "Core-out Mold Posn.",
+         "=Core1_Out_POS,~Core 1 Core-out Mold|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Core 2",
+       "span": 6,
+       "rows": [
+        [
+         "CORE 2",
+         "~CORE 2$|core 2 select"
+        ],
+        [
+         "CORE-IN POSN.",
+         "~Core 2 CORE-IN POSN"
+        ],
+        [
+         "Core-in Time",
+         "=Core2_In_TIME,~Core 2 Core-in Time|s"
+        ],
+        [
+         "Core-in Mold Posn.",
+         "=Core2_In_POS,~Core 2 Core-in Mold|mm"
+        ],
+        [
+         "CORE-OUT POSN.",
+         "~Core 2 CORE-OUT POSN"
+        ],
+        [
+         "Core-out Time",
+         "=Core2_Out_TIME,~Core 2 Core-out Time|s"
+        ],
+        [
+         "Core-out Mold Posn.",
+         "=Core2_Out_POS,~Core 2 Core-out Mold|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Sequence / Over Flow",
+       "span": 12,
+       "rows": [
+        [
+         "Core sequence",
+         "~core sequence",
+         "Over Flow Delay",
+         "~Over Flow Delay|s",
+         "Over Flow Dwell",
+         "~Over Flow Dwell|s",
+         "CORE ACTION",
+         "~CORE ACTION"
+        ]
+       ]
+      }
+     ],
+     "more": "^Core"
+    },
+    {
+     "tab": "Ejector ·\nAir Blow",
+     "title": "Ejector · Air Blow",
+     "blocks": [
+      {
+       "t": "Ejector",
+       "span": 6,
+       "rows": [
+        [
+         "EJECTOR",
+         "~EJECTOR( ON| OFF|$)|Ejector > on/off",
+         "Delay Time",
+         "=Ejec1FWD_DELAY|s"
+        ],
+        [
+         "Return Position",
+         "=EjecBwd_POS|mm",
+         "Soft Start Position",
+         "=Ejec1FWD_POS|mm"
+        ],
+        [
+         "Forward Pres.",
+         "=Ejec1FWD_PRES|%",
+         "Start Speed",
+         "=Ejec1FWD_SPD|%"
+        ],
+        [
+         "Return Pres.",
+         "=EjecBwd_PRES|%",
+         "Return Speed",
+         "=EjecBwd_SPD|%"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector forward",
+       "span": 6,
+       "rows": [
+        [
+         "Fwd. Hold",
+         "~Fwd\\. Hold|s",
+         "Time",
+         "=EjectorCount"
+        ],
+        [
+         "Forward Position",
+         "=Ejec2FWD_POS|mm",
+         "Tip Position",
+         "~Tip Position|TIP POS|mm"
+        ],
+        [
+         "Soft Start",
+         "~Soft Start$",
+         "Forward Speed",
+         "=Ejec2FWD_SPD|%"
+        ]
+       ]
+      },
+      {
+       "t": "Air Blow",
+       "span": 12,
+       "rows": [
+        [
+         "AIR BLOW 1",
+         "~AIR BLOW 1",
+         "Blow Delay",
+         "=AirDelay|s",
+         "Blow Time",
+         "=AirTime|s",
+         "AIR BLOW 2",
+         "~AIR BLOW 2"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Ejector|Air)"
+    }
+   ],
+   "assumed": true,
+   "retired": true
+  },
+  "1300T": {
+   "theme": "ls",
+   "brand": "LS Mtron 1300T",
+   "pages": [
+    {
+     "tab": "Mold",
+     "title": "1) Mold",
+     "blocks": [
+      {
+       "t": "Mold Close",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#Protect",
+         "#High p."
+        ],
+        [
+         "bar",
+         "=ClsHiSpd1_PRES",
+         "=ClsHiSpd2_PRES",
+         "=MoldProt_PRES",
+         "=ClsHiPres_PRES"
+        ],
+        [
+         "mm/s",
+         "=ClsHiSpd1_SPD",
+         "=ClsHiSpd2_SPD",
+         "=MoldProt_SPD",
+         "=ClsHiPres_SPD"
+        ],
+        [
+         "mm",
+         "=ClsHiSpd1_ENDPOS",
+         "=ClsHiSpd2_ENDPOS",
+         "=MoldProt_ENDPOS",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 5,
+       "rows": [
+        [
+         "Clamp force",
+         "=ClampForce|t"
+        ],
+        [
+         "Mold protect time",
+         "~Mold protect time|s"
+        ],
+        [
+         "Close stages",
+         "~Mold Close Stages"
+        ]
+       ]
+      },
+      {
+       "t": "Mold Open",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#End",
+         "#2",
+         "#1",
+         "#Release"
+        ],
+        [
+         "bar",
+         "=EndSlow_PRES",
+         "=HiSpd3rd_PRES",
+         "=HiSpd2nd_PRES",
+         "=StartSlow_PRES"
+        ],
+        [
+         "mm/s",
+         "=EndSlow_SPD",
+         "=HiSpd3rd_SPD",
+         "=HiSpd2nd_SPD",
+         "=StartSlow_SPD"
+        ],
+        [
+         "mm",
+         "=EndSlow_ENDPOS",
+         "=HiSpd3rd_ENDPOS",
+         "=HiSpd2nd_ENDPOS",
+         "=StartSlow_ENDPOS"
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 5,
+       "rows": [
+        [
+         "Max. cycle time",
+         "~Max\\.? cycle|s"
+        ],
+        [
+         "Cycle delay",
+         "~Cycle delay|s"
+        ],
+        [
+         "Open stages",
+         "~Mold Open Stages"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector forward",
+       "span": 6,
+       "rows": [
+        [
+         "End bar",
+         "=Ejec1FWD_PRES,~forward End pres|bar"
+        ],
+        [
+         "End mm/s",
+         "=Ejec1FWD_SPD,~forward End velocity|mm/s"
+        ],
+        [
+         "End mm",
+         "=Ejec1FWD_POS,~forward End position|mm"
+        ],
+        [
+         "Ejector mode",
+         "~Ejector mode"
+        ],
+        [
+         "Shake counter",
+         "=EjectorCount,~Shake counter"
+        ],
+        [
+         "Forward delay",
+         "=Ejec1FWD_DELAY,~Forward delay|s"
+        ]
+       ]
+      },
+      {
+       "t": "Ejector backward",
+       "span": 6,
+       "rows": [
+        [
+         "End bar",
+         "=EjecBwd_PRES|bar"
+        ],
+        [
+         "End mm/s",
+         "=EjecBwd_SPD|mm/s"
+        ],
+        [
+         "End mm",
+         "=EjecBwd_POS|mm"
+        ],
+        [
+         "Backward delay",
+         "=EjecBwd_DELAY,~Backward delay|s"
+        ],
+        [
+         "StepFwdDelay",
+         "~StepFwdDelay|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Mold|Ejector) >"
+    },
+    {
+     "tab": "Core",
+     "title": "2) Core12345678",
+     "blocks": [
+      {
+       "t": "Core control",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#Core Mode",
+         "#In mode (Forward)",
+         "#Act. pos",
+         "#Mon. pos",
+         "#Out mode (Backward)",
+         "#Act. pos",
+         "#Mon. pos"
+        ],
+        [
+         "Core 1",
+         "~Core 1 Core Mode",
+         "~Core 1 In mode",
+         "=Core1_In_POS|mm",
+         "~Core 1 In Mon.? ?pos|mm",
+         "~Core 1 Out mode",
+         "=Core1_Out_POS|mm",
+         "~Core 1 Out Mon.? ?pos|mm"
+        ],
+        [
+         "Core 2",
+         "~Core 2 Core Mode",
+         "~Core 2 In mode",
+         "=Core2_In_POS|mm",
+         "~Core 2 In Mon.? ?pos|mm",
+         "~Core 2 Out mode",
+         "=Core2_Out_POS|mm",
+         "~Core 2 Out Mon.? ?pos|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Core settings",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "",
+         "#Mode",
+         "#Pres. bar",
+         "#Velo. %",
+         "#Delay Time s",
+         "#Act Time s",
+         "#Screw count"
+        ],
+        [
+         "Core 1",
+         "In",
+         "~Core 1 In settings mode",
+         "=Core1_In_PRES",
+         "=Core1_In_SPD",
+         "~Core 1 In Delay Time|s",
+         "=Core1_In_TIME|s",
+         "=Core1_In_COUNT"
+        ],
+        [
+         "",
+         "Out",
+         "~Core 1 Out settings mode",
+         "=Core1_Out_PRES",
+         "=Core1_Out_SPD",
+         "~Core 1 Out Delay Time|s",
+         "=Core1_Out_TIME|s",
+         "=Core1_Out_COUNT"
+        ],
+        [
+         "Core 2",
+         "In",
+         "~Core 2 In settings mode",
+         "=Core2_In_PRES",
+         "=Core2_In_SPD",
+         "~Core 2 In Delay Time|s",
+         "=Core2_In_TIME|s",
+         "=Core2_In_COUNT"
+        ],
+        [
+         "",
+         "Out",
+         "~Core 2 Out settings mode",
+         "=Core2_Out_PRES",
+         "=Core2_Out_SPD",
+         "~Core 2 Out Delay Time|s",
+         "=Core2_Out_TIME|s",
+         "=Core2_Out_COUNT"
+        ]
+       ]
+      },
+      {
+       "t": "Core 1 - In",
+       "span": 6,
+       "rows": [
+        [
+         "Stages",
+         "~Core 1 In stages",
+         "",
+         ""
+        ],
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Pres bar",
+         "~Core 1 In Pres stage 1$",
+         "~Core 1 In Pres stage 2$",
+         "~Core 1 In Pres stage 3$"
+        ],
+        [
+         "Vel %",
+         "~Core 1 In Vel stage 1$",
+         "~Core 1 In Vel stage 2$",
+         "~Core 1 In Vel stage 3$"
+        ],
+        [
+         "To count",
+         "~Core 1 In Count stage 1$",
+         "~Core 1 In Count stage 2$",
+         "~Core 1 In Count stage 3$"
+        ],
+        [
+         "To s",
+         "~Core 1 In Time stage 1$",
+         "~Core 1 In Time stage 2$",
+         "~Core 1 In Time stage 3$"
+        ]
+       ]
+      },
+      {
+       "t": "Core 1 - Out",
+       "span": 6,
+       "rows": [
+        [
+         "Stages",
+         "~Core 1 Out stages",
+         "",
+         ""
+        ],
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Pres bar",
+         "~Core 1 Out Pres stage 1$",
+         "~Core 1 Out Pres stage 2$",
+         "~Core 1 Out Pres stage 3$"
+        ],
+        [
+         "Vel %",
+         "~Core 1 Out Vel stage 1$",
+         "~Core 1 Out Vel stage 2$",
+         "~Core 1 Out Vel stage 3$"
+        ],
+        [
+         "To count",
+         "~Core 1 Out Count stage 1$",
+         "~Core 1 Out Count stage 2$",
+         "~Core 1 Out Count stage 3$"
+        ],
+        [
+         "To s",
+         "~Core 1 Out Time stage 1$",
+         "~Core 1 Out Time stage 2$",
+         "~Core 1 Out Time stage 3$"
+        ]
+       ]
+      },
+      {
+       "t": "Core 2 - In",
+       "span": 6,
+       "rows": [
+        [
+         "Stages",
+         "~Core 2 In stages",
+         "",
+         ""
+        ],
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Pres bar",
+         "~Core 2 In Pres stage 1$",
+         "~Core 2 In Pres stage 2$",
+         "~Core 2 In Pres stage 3$"
+        ],
+        [
+         "Vel %",
+         "~Core 2 In Vel stage 1$",
+         "~Core 2 In Vel stage 2$",
+         "~Core 2 In Vel stage 3$"
+        ],
+        [
+         "To count",
+         "~Core 2 In Count stage 1$",
+         "~Core 2 In Count stage 2$",
+         "~Core 2 In Count stage 3$"
+        ],
+        [
+         "To s",
+         "~Core 2 In Time stage 1$",
+         "~Core 2 In Time stage 2$",
+         "~Core 2 In Time stage 3$"
+        ]
+       ]
+      },
+      {
+       "t": "Core 2 - Out",
+       "span": 6,
+       "rows": [
+        [
+         "Stages",
+         "~Core 2 Out stages",
+         "",
+         ""
+        ],
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Pres bar",
+         "~Core 2 Out Pres stage 1$",
+         "~Core 2 Out Pres stage 2$",
+         "~Core 2 Out Pres stage 3$"
+        ],
+        [
+         "Vel %",
+         "~Core 2 Out Vel stage 1$",
+         "~Core 2 Out Vel stage 2$",
+         "~Core 2 Out Vel stage 3$"
+        ],
+        [
+         "To count",
+         "~Core 2 Out Count stage 1$",
+         "~Core 2 Out Count stage 2$",
+         "~Core 2 Out Count stage 3$"
+        ],
+        [
+         "To s",
+         "~Core 2 Out Time stage 1$",
+         "~Core 2 Out Time stage 2$",
+         "~Core 2 Out Time stage 3$"
+        ]
+       ]
+      },
+      {
+       "t": "Core12Profile",
+       "span": 12,
+       "ms": "^Core12Profile"
+      }
+     ],
+     "more": "^Core"
+    },
+    {
+     "tab": "Injection",
+     "title": "3) Injection",
+     "blocks": [
+      {
+       "t": "Inject",
+       "span": 8,
+       "dyn": {
+        "pre": "Inj",
+        "max": 7,
+        "endLabel": "End",
+        "rows": [
+         [
+          "bar",
+          "PRES"
+         ],
+         [
+          "mm/s",
+          "SPD"
+         ],
+         [
+          "mm",
+          "ENDPOS"
+         ]
+        ]
+       }
+      },
+      {
+       "t": "",
+       "span": 4,
+       "rows": [
+        [
+         "Inject Stages",
+         "~Inject Stages"
+        ],
+        [
+         "Delay Inject",
+         "~Delay Inject|s"
+        ],
+        [
+         "Inject Time",
+         "~Inject Time|s"
+        ],
+        [
+         "V/P Position",
+         "=VP_Pos|mm"
+        ],
+        [
+         "Screw Diameter",
+         "~Screw Diameter|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Hold",
+       "span": 8,
+       "dyn": {
+        "pre": "Hold",
+        "max": 4,
+        "endLabel": "End",
+        "rows": [
+         [
+          "bar",
+          "PRES"
+         ],
+         [
+          "mm/s",
+          "SPD"
+         ],
+         [
+          "s",
+          "TIME"
+         ]
+        ]
+       }
+      },
+      {
+       "t": "",
+       "span": 4,
+       "rows": [
+        [
+         "Hold Stages",
+         "~Hold Stages"
+        ]
+       ]
+      },
+      {
+       "t": "Plast & Decomp",
+       "span": 8,
+       "rows": [
+        [
+         "",
+         "#Decomp1",
+         "#End",
+         "#Decomp2"
+        ],
+        [
+         "mm/s",
+         "~Decomp1 velocity",
+         "",
+         "~Decomp2 velocity"
+        ],
+        [
+         "rpm",
+         "",
+         "=Charge1_SPD",
+         ""
+        ],
+        [
+         "bar",
+         "",
+         "=BackPres1",
+         ""
+        ],
+        [
+         "mm",
+         "~Decomp1 position",
+         "=Charge1_EndPos",
+         "~Decomp2 position"
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 4,
+       "rows": [
+        [
+         "Cooling time",
+         "=Cooling|s"
+        ],
+        [
+         "Plast Delay",
+         "~Plast Delay|s"
+        ],
+        [
+         "Suckback",
+         "=Suckback|mm"
+        ],
+        [
+         "Zero BackPress",
+         "~Zero BackPress"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Injection|Inject|Hold|Plast) >"
+    },
+    {
+     "tab": "Heating",
+     "title": "Heating",
+     "blocks": [
+      {
+       "t": "Heater",
+       "span": 12,
+       "rows": [
+        [
+         "Zone",
+         "#HEN",
+         "#HN",
+         "#H1",
+         "#H2",
+         "#H3",
+         "#H4",
+         "#H5"
+        ],
+        [
+         "Set °C",
+         "~HEN Set",
+         "=Temp_Nozzle",
+         "=Temp_Zone1",
+         "=Temp_Zone2",
+         "=Temp_Zone3",
+         "=Temp_Zone4",
+         "=Temp_Zone5"
+        ],
+        [
+         "Tol. high",
+         "~Tol\\. high",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Tol. low",
+         "~Tol\\. low",
+         "",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Hot Runner (channels 1-8)",
+       "span": 12,
+       "rows": [
+        [
+         "Chan.",
+         "#1",
+         "#2",
+         "#3",
+         "#4",
+         "#5",
+         "#6",
+         "#7",
+         "#8"
+        ],
+        [
+         "On",
+         "~channel 1 On",
+         "~channel 2 On",
+         "~channel 3 On",
+         "~channel 4 On",
+         "~channel 5 On",
+         "~channel 6 On",
+         "~channel 7 On",
+         "~channel 8 On"
+        ],
+        [
+         "Set °C",
+         "=HR_Zone1",
+         "=HR_Zone2",
+         "=HR_Zone3",
+         "=HR_Zone4",
+         "=HR_Zone5",
+         "=HR_Zone6",
+         "=HR_Zone7",
+         "=HR_Zone8"
+        ],
+        [
+         "Tol +",
+         "~Tol \\+ ch 1-4",
+         "",
+         "",
+         "",
+         "~Tol \\+ ch 5-8",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Heater settings / Hopper cooler",
+       "span": 12,
+       "ms": "^(Heating|Hopper Cooler) >"
+      }
+     ]
+    },
+    {
+     "tab": "Nozzle",
+     "title": "4) Nozzle",
+     "blocks": [
+      {
+       "t": "Nozzle",
+       "span": 12,
+       "ms": "^Nozzle >"
+      }
+     ]
+    },
+    {
+     "tab": "Option",
+     "title": "Option",
+     "blocks": [
+      {
+       "t": "Settings",
+       "span": 12,
+       "ms": "^(Option|Inject Setting|Decomp Setting|Plast) >"
+      }
+     ]
+    }
+   ]
+  },
+  "320T": {
+   "theme": "mac",
+   "brand": "Macosys 320T",
+   "pages": [
+    {
+     "tab": "1Clmp",
+     "title": "Clamp Open/Cls",
+     "blocks": [
+      {
+       "t": "",
+       "span": 9,
+       "rows": [
+        [
+         "",
+         "#Pres",
+         "#Spd.",
+         "#End-Posn"
+        ],
+        [
+         "ClsHiSpd1:",
+         "=ClsHiSpd1_PRES",
+         "=ClsHiSpd1_SPD",
+         "=ClsHiSpd1_ENDPOS"
+        ],
+        [
+         "ClsHiSpd2:",
+         "=ClsHiSpd2_PRES",
+         "=ClsHiSpd2_SPD",
+         "=ClsHiSpd2_ENDPOS"
+        ],
+        [
+         "Mold Prot:",
+         "=MoldProt_PRES",
+         "=MoldProt_SPD",
+         "=MoldProt_ENDPOS"
+        ],
+        [
+         "Cls HiPrs:",
+         "=ClsHiPres_PRES",
+         "=ClsHiPres_SPD",
+         ""
+        ],
+        [
+         "Strt Slow:",
+         "=StartSlow_PRES",
+         "=StartSlow_SPD",
+         "=StartSlow_ENDPOS"
+        ],
+        [
+         "2ndHiSped:",
+         "=HiSpd2nd_PRES",
+         "=HiSpd2nd_SPD",
+         "=HiSpd2nd_ENDPOS"
+        ],
+        [
+         "3rdHiSped:",
+         "=HiSpd3rd_PRES",
+         "=HiSpd3rd_SPD",
+         "=HiSpd3rd_ENDPOS"
+        ],
+        [
+         "End  Slow:",
+         "=EndSlow_PRES",
+         "=EndSlow_SPD",
+         "=EndSlow_ENDPOS"
+        ],
+        [
+         "Fast Cls :",
+         "~Fast ?Cl(o)?s(e)?",
+         "0=Off 1=On",
+         ""
+        ],
+        [
+         "Interval :",
+         "~Interval",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Clamp"
+    },
+    {
+     "tab": "2Ejte",
+     "title": "Ejt/Noz/AirBlast/Adj",
+     "blocks": [
+      {
+       "t": "",
+       "span": 12,
+       "rows": [
+        [
+         "Eject Md:",
+         "=EjectorSet",
+         "0=Hold 1=Cnt-Nb 2=Vib",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Ejt.Cnt.:",
+         "=EjectorCount",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "",
+         "#Pres",
+         "#Spd.",
+         "#Dly.",
+         "#Time",
+         "#End-Posn"
+        ],
+        [
+         "Ejt1Fwd.:",
+         "=Ejec1FWD_PRES",
+         "=Ejec1FWD_SPD",
+         "=Ejec1FWD_DELAY",
+         "=Ejec1FWD_TIME",
+         "=Ejec1FWD_POS"
+        ],
+        [
+         "Ejt2Fwd.:",
+         "=Ejec2FWD_PRES",
+         "=Ejec2FWD_SPD",
+         "=Ejec2FWD_DELAY",
+         "=Ejec2FWD_TIME",
+         "=Ejec2FWD_POS"
+        ],
+        [
+         "Ejt.Bwd.:",
+         "=EjecBwd_PRES",
+         "=EjecBwd_SPD",
+         "=EjecBwd_DELAY",
+         "=EjecBwd_TIME",
+         "=EjecBwd_POS"
+        ],
+        [
+         "Noz Fwd :",
+         "~NOZ FWD PRES",
+         "~NOZ FWD SPD",
+         "",
+         "",
+         "~Noz Fwd END-POSN"
+        ],
+        [
+         "Noz Bwd :",
+         "~NOZ ?BWD PRES",
+         "~NOZ ?BWD SPD",
+         "",
+         "~NOZ ?BWD TIME",
+         "~NOZ ?BWD END-POSN"
+        ],
+        [
+         "Adjust  :",
+         "~Adjust Pres",
+         "~Adjust Spd",
+         "",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "Air blast",
+       "span": 12,
+       "rows": [
+        [
+         "MP AirBlst",
+         "~MPAirBlst",
+         "SP AirBlst Delay",
+         "=AirDelay,~SPAirBlst Delay|s",
+         "SP AirBlst Time",
+         "=AirTime,~SPAirBlst Time|s"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Ejector|Nozzle|Air|Adjust)"
+    },
+    {
+     "tab": "3Inje",
+     "title": "Inject  /  Charge/S.Bk/Cooling",
+     "blocks": [
+      {
+       "t": "1Inje",
+       "span": 7,
+       "rows": [
+        [
+         "",
+         "#Pres",
+         "#Spd.",
+         "#Time",
+         "#End-Posn"
+        ],
+        [
+         "Inject#1:",
+         "=Inj1_PRES",
+         "=Inj1_SPD",
+         "",
+         "=Inj1_ENDPOS"
+        ],
+        [
+         "Inject#2:",
+         "=Inj2_PRES",
+         "=Inj2_SPD",
+         "",
+         "=Inj2_ENDPOS"
+        ],
+        [
+         "Inject#3:",
+         "=Inj3_PRES",
+         "=Inj3_SPD",
+         "",
+         "=Inj3_ENDPOS"
+        ],
+        [
+         "Inject#4:",
+         "=Inj4_PRES",
+         "=Inj4_SPD",
+         "",
+         "=Inj4_ENDPOS"
+        ],
+        [
+         "Hold #1 :",
+         "=Hold1_PRES",
+         "=Hold1_SPD",
+         "=Hold1_TIME",
+         ""
+        ],
+        [
+         "Hold #2 :",
+         "=Hold2_PRES",
+         "=Hold2_SPD",
+         "=Hold2_TIME",
+         ""
+        ],
+        [
+         "Hold #3 :",
+         "=Hold3_PRES",
+         "=Hold3_SPD",
+         "=Hold3_TIME",
+         ""
+        ],
+        [
+         "Hld Prs Tran:",
+         "~Hld Prs Tran",
+         "0=Pos 1=Time 2=Pos+Time",
+         "",
+         ""
+        ],
+        [
+         "Inj Hi.Spd :",
+         "~Inj Hi\\.Spd",
+         "0=Off 1=On",
+         "",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "2Chrg",
+       "span": 5,
+       "rows": [
+        [
+         "Cooling   :",
+         "=Cooling",
+         "",
+         ""
+        ],
+        [
+         "Cool Bef.Chg:",
+         "~COOL BEF",
+         "",
+         ""
+        ],
+        [
+         "SuckBack  :",
+         "~SUCK ?BACK( mode)?$",
+         "0=Charge 1=Cool",
+         ""
+        ],
+        [
+         "",
+         "#Back",
+         "#Pres",
+         "#Spd.",
+         "#End-Posn"
+        ],
+        [
+         "Charge 1 :",
+         "=BackPres1",
+         "=Charge1_PRES",
+         "=Charge1_SPD",
+         "=Charge1_EndPos"
+        ],
+        [
+         "Charge 2 :",
+         "=BackPres2",
+         "=Charge2_PRES",
+         "=Charge2_SPD",
+         "=Charge2_EndPos"
+        ],
+        [
+         "Charge 3 :",
+         "=BackPres3",
+         "=Charge3_PRES",
+         "=Charge3_SPD",
+         "=Charge3_EndPos"
+        ],
+        [
+         "SuckBack :",
+         "",
+         "~Skbck PRS|SuckBack Pres",
+         "~Skbck SPD|SuckBack Spd",
+         "~Skbck EndPsn|SuckBack End-Posn"
+        ],
+        [
+         "Auto Pur.Cnt:",
+         "~Auto Pur\\.?Cnt",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Auto Pur.Tim:",
+         "~Auto Pur\\.?Tim",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^(Inject|Charge|Hold)"
+    },
+    {
+     "tab": "4Core",
+     "title": "Core",
+     "blocks": [
+      {
+       "t": "",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#Pres",
+         "#Spd.",
+         "#Time",
+         "#Count",
+         "#Posn"
+        ],
+        [
+         "Core A In",
+         "=Core1_In_PRES",
+         "=Core1_In_SPD",
+         "=Core1_In_TIME",
+         "=Core1_In_COUNT",
+         "=Core1_In_POS"
+        ],
+        [
+         "Core A Out",
+         "=Core1_Out_PRES",
+         "=Core1_Out_SPD",
+         "=Core1_Out_TIME",
+         "=Core1_Out_COUNT",
+         "=Core1_Out_POS"
+        ],
+        [
+         "Core B In",
+         "=Core2_In_PRES",
+         "=Core2_In_SPD",
+         "=Core2_In_TIME",
+         "=Core2_In_COUNT",
+         "=Core2_In_POS"
+        ],
+        [
+         "Core B Out",
+         "=Core2_Out_PRES",
+         "=Core2_Out_SPD",
+         "=Core2_Out_TIME",
+         "=Core2_Out_COUNT",
+         "=Core2_Out_POS"
+        ],
+        [
+         "Core A control",
+         "~Core A > CONTROL",
+         "Core/Screw",
+         "~Core A > CORE/SCREW",
+         "",
+         ""
+        ],
+        [
+         "Core B control",
+         "~Core B > CONTROL",
+         "Core/Screw",
+         "~Core B > CORE/SCREW",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Core"
+    },
+    {
+     "tab": "5Temp",
+     "title": "Temperature",
+     "blocks": [
+      {
+       "t": "",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#Nozzle",
+         "#Zone 1",
+         "#Zone 2",
+         "#Zone 3",
+         "#Zone 4",
+         "#Zone 5"
+        ],
+        [
+         "Set",
+         "=Temp_Nozzle",
+         "=Temp_Zone1",
+         "=Temp_Zone2",
+         "=Temp_Zone3",
+         "=Temp_Zone4",
+         "=Temp_Zone5"
+        ],
+        [
+         "Nozzle %",
+         "~NOZZLE %",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ]
+       ]
+      }
+     ],
+     "more": "^Temp"
+    },
+    {
+     "tab": "6Othr",
+     "title": "Other",
+     "blocks": [
+      {
+       "t": "",
+       "span": 12,
+       "rows": [
+        [
+         "Robot Mode",
+         "~ROBOT MODE",
+         "Accumulator",
+         "~ACCUMULATOR",
+         "Sprue Back",
+         "~SPRUE BACK"
+        ]
+       ]
+      }
+     ],
+     "more": "^(Other|Robot)"
+    }
+   ]
+  },
+  "150T": {
+   "theme": "paper",
+   "brand": "150T",
+   "pages": [],
+   "assumed": true
+  },
+  "125T": {
+   "theme": "paper",
+   "brand": "125T",
+   "pages": [],
+   "assumed": true
+  }
+ },
+ "sheet": {
+  "tab": "SHEET",
+  "title": "Setting sheet (all values)",
+  "blocks": [
+   {
+    "t": "Injection",
+    "span": 7,
+    "rows": [
+     [
+      "",
+      "#1",
+      "#2",
+      "#3",
+      "#4",
+      "#5",
+      "#6",
+      "#7"
+     ],
+     [
+      "Pres",
+      "=Inj1_PRES",
+      "=Inj2_PRES",
+      "=Inj3_PRES",
+      "=Inj4_PRES",
+      "=Inj5_PRES",
+      "=Inj6_PRES",
+      "=Inj7_PRES"
+     ],
+     [
+      "Speed",
+      "=Inj1_SPD",
+      "=Inj2_SPD",
+      "=Inj3_SPD",
+      "=Inj4_SPD",
+      "=Inj5_SPD",
+      "=Inj6_SPD",
+      "=Inj7_SPD"
+     ],
+     [
+      "Time",
+      "=Inj1_TIME",
+      "=Inj2_TIME",
+      "=Inj3_TIME",
+      "=Inj4_TIME",
+      "=Inj5_TIME",
+      "=Inj6_TIME",
+      "=Inj7_TIME"
+     ],
+     [
+      "End pos",
+      "=Inj1_ENDPOS",
+      "=Inj2_ENDPOS",
+      "=Inj3_ENDPOS",
+      "=Inj4_ENDPOS",
+      "=Inj5_ENDPOS",
+      "=Inj6_ENDPOS",
+      "=Inj7_ENDPOS"
+     ]
+    ]
+   },
+   {
+    "t": "Hold",
+    "span": 5,
+    "rows": [
+     [
+      "",
+      "#1",
+      "#2",
+      "#3",
+      "#4"
+     ],
+     [
+      "Pres",
+      "=Hold1_PRES",
+      "=Hold2_PRES",
+      "=Hold3_PRES",
+      "=Hold4_PRES"
+     ],
+     [
+      "Speed",
+      "=Hold1_SPD",
+      "=Hold2_SPD",
+      "=Hold3_SPD",
+      "=Hold4_SPD"
+     ],
+     [
+      "Time",
+      "=Hold1_TIME",
+      "=Hold2_TIME",
+      "=Hold3_TIME",
+      "=Hold4_TIME"
+     ],
+     [
+      "V-P pos",
+      "=VP_Pos",
+      "Cooling",
+      "=Cooling",
+      ""
+     ]
+    ]
+   },
+   {
+    "t": "Charge",
+    "span": 6,
+    "rows": [
+     [
+      "",
+      "#1",
+      "#2",
+      "#3"
+     ],
+     [
+      "Pres",
+      "=Charge1_PRES",
+      "=Charge2_PRES",
+      "=Charge3_PRES"
+     ],
+     [
+      "Speed",
+      "=Charge1_SPD",
+      "=Charge2_SPD",
+      "=Charge3_SPD"
+     ],
+     [
+      "Back pres",
+      "=BackPres1",
+      "=BackPres2",
+      "=BackPres3"
+     ],
+     [
+      "End pos",
+      "=Charge1_EndPos",
+      "=Charge2_EndPos",
+      "=Charge3_EndPos"
+     ],
+     [
+      "Suckback",
+      "=Suckback",
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "t": "Clamp",
+    "span": 6,
+    "rows": [
+     [
+      "",
+      "#Pres",
+      "#Speed",
+      "#End pos"
+     ],
+     [
+      "Close fast 1",
+      "=ClsHiSpd1_PRES",
+      "=ClsHiSpd1_SPD",
+      "=ClsHiSpd1_ENDPOS"
+     ],
+     [
+      "Close fast 2",
+      "=ClsHiSpd2_PRES",
+      "=ClsHiSpd2_SPD",
+      "=ClsHiSpd2_ENDPOS"
+     ],
+     [
+      "Mould protect",
+      "=MoldProt_PRES",
+      "=MoldProt_SPD",
+      "=MoldProt_ENDPOS"
+     ],
+     [
+      "High pressure",
+      "=ClsHiPres_PRES",
+      "=ClsHiPres_SPD",
+      ""
+     ],
+     [
+      "Open start slow",
+      "=StartSlow_PRES",
+      "=StartSlow_SPD",
+      "=StartSlow_ENDPOS"
+     ],
+     [
+      "Open fast 2nd",
+      "=HiSpd2nd_PRES",
+      "=HiSpd2nd_SPD",
+      "=HiSpd2nd_ENDPOS"
+     ],
+     [
+      "Open fast 3rd",
+      "=HiSpd3rd_PRES",
+      "=HiSpd3rd_SPD",
+      "=HiSpd3rd_ENDPOS"
+     ],
+     [
+      "Open end slow",
+      "=EndSlow_PRES",
+      "=EndSlow_SPD",
+      "=EndSlow_ENDPOS"
+     ],
+     [
+      "Clamp force",
+      "=ClampForce",
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "t": "Ejector",
+    "span": 6,
+    "rows": [
+     [
+      "",
+      "#Pres",
+      "#Speed",
+      "#Delay",
+      "#Time",
+      "#Pos"
+     ],
+     [
+      "Fwd 1",
+      "=Ejec1FWD_PRES",
+      "=Ejec1FWD_SPD",
+      "=Ejec1FWD_DELAY",
+      "=Ejec1FWD_TIME",
+      "=Ejec1FWD_POS"
+     ],
+     [
+      "Fwd 2",
+      "=Ejec2FWD_PRES",
+      "=Ejec2FWD_SPD",
+      "=Ejec2FWD_DELAY",
+      "=Ejec2FWD_TIME",
+      "=Ejec2FWD_POS"
+     ],
+     [
+      "Back",
+      "=EjecBwd_PRES",
+      "=EjecBwd_SPD",
+      "=EjecBwd_DELAY",
+      "=EjecBwd_TIME",
+      "=EjecBwd_POS"
+     ],
+     [
+      "Mode / count",
+      "=EjectorSet",
+      "=EjectorCount",
+      "Air delay",
+      "=AirDelay",
+      "=AirTime"
+     ]
+    ]
+   },
+   {
+    "t": "Cores",
+    "span": 6,
+    "rows": [
+     [
+      "",
+      "#Pres",
+      "#Speed",
+      "#Time",
+      "#Count",
+      "#Pos"
+     ],
+     [
+      "Core 1 In",
+      "=Core1_In_PRES",
+      "=Core1_In_SPD",
+      "=Core1_In_TIME",
+      "=Core1_In_COUNT",
+      "=Core1_In_POS"
+     ],
+     [
+      "Core 1 Out",
+      "=Core1_Out_PRES",
+      "=Core1_Out_SPD",
+      "=Core1_Out_TIME",
+      "=Core1_Out_COUNT",
+      "=Core1_Out_POS"
+     ],
+     [
+      "Core 2 In",
+      "=Core2_In_PRES",
+      "=Core2_In_SPD",
+      "=Core2_In_TIME",
+      "=Core2_In_COUNT",
+      "=Core2_In_POS"
+     ],
+     [
+      "Core 2 Out",
+      "=Core2_Out_PRES",
+      "=Core2_Out_SPD",
+      "=Core2_Out_TIME",
+      "=Core2_Out_COUNT",
+      "=Core2_Out_POS"
+     ]
+    ]
+   },
+   {
+    "t": "Barrel temperature",
+    "span": 12,
+    "rows": [
+     [
+      "",
+      "#Nozzle",
+      "#Z1",
+      "#Z2",
+      "#Z3",
+      "#Z4",
+      "#Z5",
+      "#Z6",
+      "#Z7",
+      "#Z8",
+      "#Z9"
+     ],
+     [
+      "°C",
+      "=Temp_Nozzle",
+      "=Temp_Zone1",
+      "=Temp_Zone2",
+      "=Temp_Zone3",
+      "=Temp_Zone4",
+      "=Temp_Zone5",
+      "=Temp_Zone6",
+      "=Temp_Zone7",
+      "=Temp_Zone8",
+      "=Temp_Zone9"
+     ],
+     [
+      "Nozzle ext.",
+      "=NozzleExt1",
+      "=NozzleExt2",
+      "=NozzleExt3",
+      "",
+      "Tool cooling",
+      "=Cool_FixedHalf",
+      "=Cool_MovingHalf",
+      "=Cool_Core",
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "t": "General",
+    "span": 12,
+    "rows": [
+     [
+      "Cycle s",
+      "=Cycle_s",
+      "Weight g",
+      "=Weight_g",
+      "Material",
+      "=Material",
+      "Colour",
+      "=Colour"
+     ]
+    ]
+   }
+  ]
+ },
+ "aux": {
+  "dme": "HOT RUNNER\n(DME)",
+  "gas": "AIR MOULD\n(gas)",
+  "vg": "VALVE GATE\nCONTROLLER",
+  "heat": "NOZZLE\nHEATERS",
+  "robot": "ROBOT\nCELL"
+ },
+ "machines": {
+  "1600T": {
+   "name": "1600T Toshiba Injection Molding Machine",
+   "nav": [
+    "MOLD EJECTOR",
+    "CORE AIR BLOW",
+    "CHARGE INJECTION",
+    "TEMP MONITOR",
+    "FUNCTION SELECTION"
+   ]
+  },
+  "Batt1": {
+   "name": "Batt-1 Battenfeld Injection Molding Machine (1000T)",
+   "nav": [
+    "INJECTION & CHARGE",
+    "MOLD EJECTOR",
+    "CORE",
+    "TEMP MONITOR",
+    "FUNCTION SELECTION"
+   ]
+  },
+  "Batt2": {
+   "name": "Batt-2 Battenfeld Injection Molding Machine (1000T modified)",
+   "nav": [
+    "01",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07"
+   ]
+  },
+  "850T": {
+   "name": "850T Meiki Injection Molding Machine",
+   "nav": [
+    "Injection Control 1",
+    "Plasticizing",
+    "Mold Operation",
+    "Clamp Pres. Control",
+    "Barrel Temperature",
+    "Core 1 · Core 2",
+    "Ejector · Air Blow"
+   ]
+  },
+  "550T": {
+   "name": "550T Meiki Injection Molding Machine",
+   "nav": [
+    "Injection Control 1",
+    "Plasticizing",
+    "Mold Operation",
+    "Clamp Pres. Control",
+    "Barrel Temperature",
+    "Core 1 · Core 2",
+    "Ejector · Air Blow"
+   ]
+  },
+  "650T": {
+   "name": "650T (scrapped) — Meiki layout",
+   "nav": [
+    "Injection Control 1",
+    "Plasticizing",
+    "Mold Operation",
+    "Clamp Pres. Control",
+    "Barrel Temperature",
+    "Core 1 · Core 2",
+    "Ejector · Air Blow"
+   ]
+  },
+  "1300T": {
+   "name": "1300T LS Mtron Injection Molding Machine",
+   "nav": [
+    "Mold",
+    "Core",
+    "Injection",
+    "Heating",
+    "Nozzle",
+    "Option"
+   ]
+  },
+  "320T": {
+   "name": "320T Macosys Injection Molding Machine",
+   "nav": [
+    "1Clmp",
+    "2Ejte",
+    "3Inje",
+    "4Core",
+    "5Temp",
+    "6Othr"
+   ]
+  },
+  "150T": {
+   "name": "150T Borche Injection Molding Machine",
+   "nav": []
+  },
+  "125T": {
+   "name": "125T",
+   "nav": []
+  }
+ },
+ "robot": {
+  "_note": "Presses with a robot cell. 'from' = the robot page shows from that date (or earlier when a record already has robot values).",
+  "1600T": {
+   "panel": "Robot cell (PanelView)"
+  },
+  "Batt1": {
+   "panel": "Robot cell"
+  },
+  "Batt2": {
+   "panel": "Robot cell (PanelView Plus 600)"
+  },
+  "1300T": {
+   "panel": "Robot cell",
+   "from": "2027-01-01"
+  }
+ },
+ "hr_slots": 6
+}
