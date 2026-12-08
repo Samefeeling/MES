@@ -1941,6 +1941,10 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .soc-eq{padding:4px 0}
 .soc-eq-ok{margin-left:8px;color:#475569}
 .soc-eq-chk{margin-left:8px;color:#334155;font-style:italic}
+.soc-eqt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f1f5f9}
+.soc-eqt button{min-height:44px;min-width:110px;padding:6px 14px;border-radius:8px;border:1px solid #94a3b8;background:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.soc-eqt button.on{background:#1e293b;color:#fff;border-color:#1e293b}
+.soc-chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#eef0f3;color:#475569;margin-left:4px}
 .soc-empty{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px}
 .soc-empty button{margin:6px 8px 0 0}
 /* press screens: look of the SOC History Viewer (bezel, title bar, the press's page buttons) */

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyChanges,
+  equipKey,
+  labelOf,
+  pressRank,
+  recordDevices,
   checkSave,
   dewPoint,
   historyRows,
@@ -263,5 +267,36 @@ describe('operator photo folder', () => {
     expect(operatorPhotoFolder({ die: 'DIE-0212', press: '850T', shiftId: '2026-12-08-Night', jobNumber: 'SFM5068/01' })).toBe('Photos/212/850T/2026-12-08 Night SFM506801');
     expect(operatorPhotoFolder({ die: '', press: 'Batt1', shiftId: '2026-12-08-Day', jobNumber: 'J1' })).toBe('Photos/no-die/Batt1/2026-12-08 Day J1');
     expect(operatorBatchId('850T', '2026-12-08-Day', 'SFM 1')).toBe('OP-2026-12-08-Day-850T-SFM_1');
+  });
+});
+
+describe('SOC equipment added or removed by hand', () => {
+  it('records adding and removing a device as a change and applies it', () => {
+    const base = std({ equip: { gas: { state: 'press', presses: ['850T'] } as never } });
+    const draft = applyChanges(base, [
+      { key: equipKey('robot'), from: null, to: 'Yes' },
+      { key: equipKey('gas'), from: null, to: 'No' },
+    ]);
+    expect(draft.equip.on).toEqual({ robot: true, gas: false });
+    expect(base.equip.on).toBeUndefined();
+    const ch = socDiff(base, draft);
+    expect(ch).toEqual([
+      { key: 'equip:gas', from: null, to: 'No' },
+      { key: 'equip:robot', from: null, to: 'Yes' },
+    ]);
+    expect(labelOf('equip:robot')).toBe('Equipment: Robot cell');
+    expect(historyRows({ id: 'E1', socTitle: base.title, die: '212', press: '850T', partNum: '', at: '', setBy: '', reason: '' }, ch).map((r) => r.newValue)).toEqual(['No', 'Yes']);
+  });
+});
+
+describe('SOC record chips and press order', () => {
+  it('shows DME / Gas / Robot / VG from what the record holds', () => {
+    expect(recordDevices({ values: { HR_Zone2: 230, Gas_Delay: 1.2 }, ms: {} })).toEqual(['dme', 'gas']);
+    expect(recordDevices({ values: { HR_Zone1: 0 }, ms: { 'Robot cell > Hot Gun': ['On'], 'Valve gate > Gate 1 DEL': ['0.5'] } })).toEqual(['robot', 'vg']);
+    expect(recordDevices({ values: {}, ms: {} })).toEqual([]);
+  });
+  it('orders presses 1600T, 1300T, Batt1, Batt2, 850T, 550T, 320T, 150T, 125T', () => {
+    const order = ['125T', '850T', 'Batt2', '1600T', '150T', '320T', 'Batt1', '550T', '1300T'].sort((a, b) => pressRank(a) - pressRank(b));
+    expect(order).toEqual(['1600T', '1300T', 'Batt1', 'Batt2', '850T', '550T', '320T', '150T', '125T']);
   });
 });

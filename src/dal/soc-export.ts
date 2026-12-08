@@ -345,7 +345,7 @@ export function readFromRow(r: Row): SocRead {
     reviewedBy: s(r.ReviewedBy),
     reviewedAt: s(r.ReviewedAt),
     eventId: s(r.EventId),
-    source: s(r.Source) === 'operator' ? 'operator' : 'soc',
+    source: s(r.Source) === 'operator' ? 'operator' : s(r.Source) === 'manual' ? 'manual' : 'soc',
   };
 }
 

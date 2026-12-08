@@ -100,6 +100,15 @@ describe('SOC devices beside the press', () => {
     expect(cells(heat.blocks).map((c) => c.key)).toEqual(['NozzleExt1']);
   });
 
+  it('follows devices added or removed by hand', () => {
+    const view = { values: { Gas_Delay: 1.5 }, ms: {} };
+    const kinds = (on: object) => auxPages(layouts, '850T', view, { equip: { on } as never, today }).map((a) => a.aux);
+    expect(kinds({})).toContain('gas');
+    expect(kinds({ gas: false })).not.toContain('gas');
+    expect(kinds({ robot: true })).toContain('robot');
+    expect(kinds({ dme: true })).toContain('dme');
+  });
+
   it('lists the values no screen or device shows', () => {
     const view = { values: { HR_Zone1: 210, Cool_FixedHalf: 25, Product: 'X' }, ms: {} };
     const { pages } = pagesFor(layouts, '550T');

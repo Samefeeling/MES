@@ -58,6 +58,16 @@ in. The goal is one standard SOC per part number.
 - Reading marks (uncertain, filled from history) stay in the tooltip; the
   screens show values only.
 
+- **Press order** everywhere: 1600T, 1300T, Batt1, Batt2, 850T, 550T, 320T,
+  150T, 125T (`SOC_PRESS_ORDER`). 650T is retired and only found by search.
+- **Record chips** show what the die uses — DME / Gas / Robot / VG
+  (`recordDevices`) — not whether the record came from a SOC-T or a sheet.
+- **Equipment added or removed by hand**: while editing, "Equipment for this
+  die on <press>" has an In use / Not used button per device (hot runner, gas
+  (Airmould), valve gates, nozzle heaters, robot cell). The choice is saved in
+  `EquipJson.on` and goes to History as `equip:<device>` (Yes / No), like any
+  value. A removed device's page disappears; an added one shows "Added by hand".
+
 **Why the layouts are a JSON file and not TypeScript**: the layouts are data,
 not code. The SOC skill (Python) builds them from the press photos and uses
 the same file for the offline lookup page; it writes them to
@@ -141,6 +151,20 @@ Photos reach PMDSOC two ways:
 4. **Later (after IT approval)**: a scheduled task on the office PC calls the
    Claude API directly and writes the same `read.json`. Nothing in the MES
    changes.
+
+### Typed in on the lookup page (test bench)
+
+`SOC_HMI_Lookup.html` (offline lookup) has **＋ Add record** / **＋ New die**:
+the die setter types values straight onto the press screens (and the device
+pages), adds or removes equipment, and takes photos with the tablet camera
+(compressed to 2200 px). Save keeps the record in the browser and writes it to
+`PMDSOC/Photos/<die>/<press>/<date> <job> <setter>/` (`M01.jpg`…,
+`manual.json`, then `job.json` with `"source": "manual"`); a browser that
+cannot write folders downloads one `.soc.json` file instead (drop it in
+`_new_photos`). On the office PC `intake.py import` turns `manual.json` into a
+record (`soct_manual`) and a `read.json` (`source: manual`, to review). These
+reach the MES as records through the export and import below; the lookup page
+writes no SharePoint list rows itself.
 
 ## Importing the SOC data
 

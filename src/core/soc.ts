@@ -42,11 +42,32 @@ export interface SocEquipItem {
   VG_Controller?: SocValue;
   VG_Sequence?: SocValue;
 }
+/** Devices beside the press that a die may use. */
+export const SOC_DEVICES = ['dme', 'gas', 'vg', 'heat', 'robot'] as const;
+export type SocDeviceKey = (typeof SOC_DEVICES)[number];
+export const SOC_DEVICE_NAMES: Record<SocDeviceKey, string> = {
+  dme: 'Hot runner (DME)',
+  gas: 'Gas assist (Airmould)',
+  vg: 'Valve gates',
+  heat: 'Nozzle heaters',
+  robot: 'Robot cell',
+};
+
+/** Presses in the order of the shop floor (650T is scrapped: search only). */
+export const SOC_PRESS_ORDER = ['1600T', '1300T', 'Batt1', 'Batt2', '850T', '550T', '320T', '150T', '125T'];
+export function pressRank(press: string): number {
+  const i = SOC_PRESS_ORDER.indexOf(press);
+  return i < 0 ? SOC_PRESS_ORDER.length + (isRetiredPress(press) ? 1 : 0) : i;
+}
+
 export interface SocEquip {
   dme?: SocEquipItem;
   gas?: SocEquipItem;
   vg?: SocEquipItem;
   derived?: Record<string, SocValue>;
+  /** Devices added (true) or removed (false) by hand for this die on this
+   *  press; a device not listed follows the records. */
+  on?: Partial<Record<SocDeviceKey, boolean>>;
 }
 
 export interface SocStandard {
@@ -225,7 +246,7 @@ export interface SocRead {
   /** Who took the photos: the SOC page's photo checklist ('soc') or the
    *  operator sheet's 📷 button during the shift ('operator' — may also be
    *  defect photos; the reader reads only the setting screens). */
-  source?: 'soc' | 'operator';
+  source?: 'soc' | 'operator' | 'manual';
 }
 
 /** read.json as the local reader writes it (intake.py readback). */
@@ -389,6 +410,16 @@ function structuredCloneSafe<T>(v: T): T {
 }
 
 const MS = 'ms:';
+const EQ = 'equip:';
+
+/** Edit key of a device added or removed by hand. */
+export function equipKey(dev: SocDeviceKey): string {
+  return EQ + dev;
+}
+
+export function isEquipKey(key: string): boolean {
+  return key.startsWith(EQ);
+}
 
 export function msKey(label: string): string {
   return MS + label;
@@ -410,8 +441,8 @@ function same(a: SocValue | null | undefined, b: SocValue | null | undefined): b
 
 /** What changed between two states of a standard, values and screen values. */
 export function socDiff(
-  before: Pick<SocStandard, 'values' | 'ms'>,
-  after: Pick<SocStandard, 'values' | 'ms'>,
+  before: Pick<SocStandard, 'values' | 'ms'> & { equip?: SocEquip },
+  after: Pick<SocStandard, 'values' | 'ms'> & { equip?: SocEquip },
 ): SocChange[] {
   const out: SocChange[] = [];
   const keys = new Set([...Object.keys(before.values), ...Object.keys(after.values)]);
@@ -426,6 +457,12 @@ export function socDiff(
     const b = after.ms[k]?.[0];
     if (!same(a, b)) out.push({ key: msKey(k), from: a ?? null, to: b ?? null });
   }
+  const yn = (v: boolean | undefined): string | null => (v === undefined ? null : v ? 'Yes' : 'No');
+  for (const d of SOC_DEVICES) {
+    const a = yn(before.equip?.on?.[d]);
+    const b = yn(after.equip?.on?.[d]);
+    if (a !== b) out.push({ key: equipKey(d), from: a, to: b });
+  }
   return out;
 }
 
@@ -433,7 +470,13 @@ export function socDiff(
 export function applyChanges(std: SocStandard, changes: readonly SocChange[]): SocStandard {
   const next = structuredCloneSafe(std);
   for (const c of changes) {
-    if (isMsKey(c.key)) {
+    if (isEquipKey(c.key)) {
+      const d = c.key.slice(EQ.length) as SocDeviceKey;
+      const on = { ...(next.equip?.on ?? {}) };
+      if (c.to === null || c.to === '') delete on[d];
+      else on[d] = c.to === 'Yes';
+      next.equip = { ...(next.equip ?? {}), on };
+    } else if (isMsKey(c.key)) {
       const label = c.key.slice(MS.length);
       if (c.to === null || c.to === '') delete next.ms[label];
       else {
@@ -558,7 +601,23 @@ export function checkSave(o: {
 }
 
 export function labelOf(key: string): string {
+  if (isEquipKey(key)) return `Equipment: ${SOC_DEVICE_NAMES[key.slice(EQ.length) as SocDeviceKey] ?? key.slice(EQ.length)}`;
   return isMsKey(key) ? key.slice(MS.length) : key;
+}
+
+/** The devices a record shows settings for (DME, gas, robot, valve gates). */
+export function recordDevices(r: Pick<SocRecord, 'values' | 'ms'>): SocDeviceKey[] {
+  const num = (k: string): boolean => {
+    const v = r.values[k];
+    return v !== undefined && v !== null && v !== '' && Number(v) !== 0;
+  };
+  const ms = Object.keys(r.ms).filter((k) => !/^Monitor/i.test(k));
+  const out: SocDeviceKey[] = [];
+  if ([1, 2, 3, 4, 5, 6, 7, 8].some((i) => num(`HR_Zone${i}`)) || ms.some((k) => /^(DME|Hot runner)/i.test(k))) out.push('dme');
+  if (['Gas_Delay', 'Gas_T1', 'Gas_P1'].some(num) || ms.some((k) => /^(Air ?mou?ld|Gas) /i.test(k) && /[1-9]/.test(r.ms[k][0] ?? ''))) out.push('gas');
+  if (ms.some((k) => /robot cell|KUKA/i.test(k))) out.push('robot');
+  if (ms.some((k) => /valve gate|Gate \d|YUDO|sequence (injection )?controller/i.test(k))) out.push('vg');
+  return out;
 }
 
 /** One history row per changed value (unchanged values are never written). */
@@ -704,7 +763,7 @@ export function otherPressCounts(
     if (r.date > e.latest) e.latest = r.date;
     m.set(r.press, e);
   }
-  return [...m.values()].sort((a, b) => Number(a.retired) - Number(b.retired) || b.count - a.count);
+  return [...m.values()].sort((a, b) => Number(a.retired) - Number(b.retired) || pressRank(a.press) - pressRank(b.press));
 }
 
 /**

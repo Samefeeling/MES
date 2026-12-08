@@ -22,7 +22,12 @@ import {
   emptyOutcome,
   historyRows,
   instructionsFor,
+  equipKey,
   isMsKey,
+  recordDevices,
+  SOC_DEVICE_NAMES,
+  SOC_DEVICES,
+  type SocDeviceKey,
   isRetiredPress,
   labelOf,
   localIso,
@@ -290,14 +295,27 @@ function settingTab(): string {
       <button type="button" class="btn-ghost-big" data-photos>Take SOC photos</button>
     </section>`;
   }
-  return `${insHtml}${equipPanel(s.base)}${screens(s.draft ?? s.base, s.route.press, true)}${actions()}`;
+  return `${insHtml}${equipPanel(s.draft ?? s.base)}${screens(s.draft ?? s.base, s.route.press, true)}${actions()}`;
 }
 
 function equipPanel(std: SocStandard): string {
+  const s = S!;
   const e = std.equip ?? {};
+  const on = e.on ?? {};
+  if (s.draft && !s.viewRecord) {
+    // adding or removing a device is a change like any value: it goes to History
+    const rows = SOC_DEVICES.map((d) => {
+      const auto = d === 'robot' ? !!s.layouts && robotOn(s.layouts, s.route.press, localIso(new Date()).slice(0, 10)) : d === 'heat' ? false : !!e[d as 'dme' | 'gas' | 'vg'];
+      const inUse = on[d] ?? auto;
+      return `<div class="soc-eqt"><span><b>${escapeHtml(SOC_DEVICE_NAMES[d])}</b>${on[d] !== undefined ? ' <span class="soc-mu">(set by hand)</span>' : ''}</span>
+        <button type="button" data-eqdev="${d}" data-on="${inUse ? 1 : 0}" class="${inUse ? 'on' : ''}">${inUse ? 'In use' : 'Not used'}</button></div>`;
+    }).join('');
+    return `<section class="soc-equip"><div class="soc-h">Equipment for this die on ${escapeHtml(s.route.press)} — tap to add or remove</div>${rows}</section>`;
+  }
   const item = (key: 'dme' | 'gas' | 'vg', name: string): string => {
     const it = e[key];
-    if (!it) return '';
+    if (on[key] === false) return '';
+    if (!it) return on[key] ? `<div class="soc-eq"><b>${name}</b> <span class="soc-eq-ok">Added by hand</span></div>` : '';
     const extra = key === 'vg' && it.VG_Count ? ` · ${escapeHtml(String(it.VG_Count))} gates` : '';
     const ctl = key === 'vg' && it.VG_Controller ? ` · ${escapeHtml(String(it.VG_Controller))}` : '';
     const state =
@@ -308,8 +326,17 @@ function equipPanel(std: SocStandard): string {
           : `<span class="soc-eq-chk">Tooling list says the die has it — check</span>`;
     return `<div class="soc-eq"><b>${name}</b>${extra}${ctl} ${state}</div>`;
   };
-  const html = item('dme', 'Hot runner (DME)') + item('gas', 'Gas assist (Airmould)') + item('vg', 'Valve gates');
+  const hand = (d: 'heat' | 'robot'): string => (on[d] ? `<div class="soc-eq"><b>${SOC_DEVICE_NAMES[d]}</b> <span class="soc-eq-ok">Added by hand</span></div>` : '');
+  const html = item('dme', 'Hot runner (DME)') + item('gas', 'Gas assist (Airmould)') + item('vg', 'Valve gates') + hand('heat') + hand('robot');
   return html ? `<section class="soc-equip"><div class="soc-h">Connect before start-up</div>${html}</section>` : '';
+}
+
+/** DME / Gas / Robot / VG chips of a record (what the die uses), instead of the record's source. */
+function devChips(r: SocRecord): string {
+  const names: Record<string, string> = { dme: 'DME', gas: 'Gas', robot: 'Robot', vg: 'VG' };
+  return recordDevices(r)
+    .map((d) => `<span class="soc-chip">${names[d]}</span>`)
+    .join('');
 }
 
 function viewOf(std: SocStandard | SocRecord): SocView {
@@ -490,7 +517,7 @@ function historyTab(): string {
     ? `<details class="soc-legacy"><summary>Older SOC notes (Die page) — ${s.legacyNotes.length}</summary><ul>${s.legacyNotes.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></details>`
     : '';
   const recs = s.bundle!.records
-    .map((r) => `<li><button type="button" class="soc-link" data-open-rec="${escapeHtml(r.recordId)}">${escapeHtml(r.date || '—')} · ${escapeHtml(r.kind)}${r.setBy ? ` · ${escapeHtml(r.setBy)}` : ''}</button></li>`)
+    .map((r) => `<li><button type="button" class="soc-link" data-open-rec="${escapeHtml(r.recordId)}">${escapeHtml(r.date || '—')}${r.setBy ? ` · ${escapeHtml(r.setBy)}` : ''} ${devChips(r)}</button></li>`)
     .join('');
   return `<section class="soc-hist">${rows || '<p class="soc-mu">No changes recorded in the MES yet.</p>'}${legacy}
     <div class="soc-h">Digitised records on ${escapeHtml(s.route.press)}</div><ul class="soc-recs">${recs || '<li class="soc-mu">none</li>'}</ul></section>`;
@@ -502,7 +529,7 @@ function searchTab(): string {
     .map(
       (r) => `<li><button type="button" class="soc-link" data-open-rec="${escapeHtml(r.recordId)}"><b>${escapeHtml(r.die)}</b> · ${escapeHtml(r.press)}${
         r.retired ? ' <span class="soc-ret-chip">scrapped</span>' : ''
-      } · ${escapeHtml(r.date || '—')} · ${escapeHtml(r.product)}${r.kind === 'SOC-T' ? ' · SOC-T' : ''}</button></li>`,
+      } · ${escapeHtml(r.date || '—')} · ${escapeHtml(r.product)} ${devChips(r)}</button></li>`,
     )
     .join('');
   return `<section class="soc-search"><form data-search-form><input type="search" name="q" value="${escapeHtml(s.search.q)}" placeholder="Die no., product, press…" autocomplete="off">
@@ -555,6 +582,15 @@ function wire(): void {
     }),
   );
   all('.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!)));
+  all('[data-eqdev]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const d = b.dataset.eqdev as SocDeviceKey;
+      const was = s.draft!.equip?.on?.[d];
+      const to = b.dataset.on === '1' ? 'No' : 'Yes';
+      s.draft = applyChanges(s.draft!, [{ key: equipKey(d), from: was === undefined ? null : was ? 'Yes' : 'No', to }]);
+      paint();
+    }),
+  );
   q('[data-edit]')?.addEventListener('click', () => {
     startEdit();
     paint();
@@ -814,11 +850,11 @@ async function doSave(form: HTMLFormElement, changes0: SocChange[]): Promise<voi
   let target: SocStandard;
   if (saveAs === 'part' && part) {
     const ex = b.standards.find((x) => x.partNum === part && x.status !== 'Superseded');
-    target = ex ? { ...ex, values: draft.values, ms: draft.ms, basisRecord: draft.basisRecord || ex.basisRecord } : standardForPart(draft, part);
+    target = ex ? { ...ex, values: draft.values, ms: draft.ms, equip: { ...ex.equip, on: draft.equip?.on }, basisRecord: draft.basisRecord || ex.basisRecord } : standardForPart(draft, part);
   } else {
     const ex = b.standards.find((x) => x.partNum === '' && x.status !== 'Legacy' && x.status !== 'Superseded');
     target = ex
-      ? { ...ex, values: draft.values, ms: draft.ms, basisRecord: draft.basisRecord || ex.basisRecord }
+      ? { ...ex, values: draft.values, ms: draft.ms, equip: { ...ex.equip, on: draft.equip?.on }, basisRecord: draft.basisRecord || ex.basisRecord }
       : { ...draft, title: socTitle(s.route.die, s.route.press), partNum: '', id: undefined, etag: undefined, status: 'Provisional', revision: 0, lastEventId: '' };
   }
   if (draft.fromPress) target.fromPress = draft.fromPress;

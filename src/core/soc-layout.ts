@@ -6,7 +6,7 @@
 //   "#Header"        a header cell; plain text is a label
 // Blocks: rows, ms (every screen value matching a regex not shown yet),
 // meiki (Meiki hold + fill table), dyn (stage table ending in "End").
-import type { SocFlags, SocMs, SocValue } from './soc';
+import type { SocDeviceKey, SocEquip, SocFlags, SocMs, SocValue } from './soc';
 import { msKey } from './soc';
 
 export interface SocLayoutBlock {
@@ -77,7 +77,7 @@ export interface SocBlock {
 }
 
 /** Controllers beside the press, each with a page after the press screens. */
-export type SocDevice = 'dme' | 'gas' | 'vg' | 'heat' | 'robot';
+export type SocDevice = SocDeviceKey;
 
 const UNITS = /^(s|mm|%|kgf|k|mm\/s|°C|bar|t|kN|min|MPa|rpm)$/;
 const okU = (x: string | undefined): string => (x && !/no unit|^\(|unclear|\?/i.test(x) ? x : '');
@@ -323,18 +323,20 @@ export function auxPages(
   layouts: SocLayouts,
   press: string,
   view: SocView,
-  opts: { equip?: Partial<Record<'dme' | 'gas' | 'vg', unknown>>; today: string },
+  opts: { equip?: SocEquip; today: string },
 ): SocAuxPage[] {
   const r = new Resolver(view);
   const tab = (k: SocDevice, d: string): string => (layouts.aux?.[k] ?? d).replace(/\n/g, ' ');
   const out: SocAuxPage[] = [];
   const eq = opts.equip ?? {};
+  // a device added by hand always shows; one removed by hand never does
+  const show = (d: SocDevice, auto: boolean): boolean => eq.on?.[d] === true || (eq.on?.[d] !== false && auto);
   // hot runner
   let top = 0;
   for (let i = 1; i <= 12; i++) {
     if (has(view, `HR_Zone${i}`) || r.peekMs(ZONE_MS(i).slice(1).replace(/\|°C$/, ''))) top = i;
   }
-  if (eq.dme || top) {
+  if (show('dme', !!eq.dme || top > 0)) {
     const n = Math.max(layouts.hr_slots ?? 6, top);
     const rows: SocCell[][] = [];
     for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
@@ -342,24 +344,24 @@ export function auxPages(
   }
   // gas
   const gasCols = Object.keys(view.values).filter((k) => /^Gas2?_(Delay|T\d|P\d)$/.test(k) && has(view, k));
-  if (eq.gas || gasCols.length) {
+  if (show('gas', !!eq.gas || gasCols.length > 0)) {
     const rows: SocCell[][] = [[{ kind: 'empty' }, { kind: 'head', text: 'MOD 1' }, { kind: 'head', text: 'MOD 2' }]];
     for (const [lab, c, u] of GAS_ROWS) rows.push([{ kind: 'label', text: `${lab} ${u}` }, r.cell(`=Gas_${c}|${u}`), r.cell(`=Gas2_${c}|${u}`)]);
     out.push({ aux: 'gas', tab: tab('gas', 'AIR MOULD (gas)'), blocks: [{ title: 'Gas assist (Airmould)', span: 12, rows, dev: 'gas' }] });
   }
   // valve gates
   const vgRows = r.msRows('valve gate|Gate \\d|YUDO|TCT|sequence (injection )?controller');
-  if (eq.vg || vgRows.length) {
+  if (show('vg', !!eq.vg || vgRows.length > 0)) {
     out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks: [{ title: 'Valve gate controller', span: 12, rows: vgRows.map((row) => row.map((c) => r.cell(c))), dev: 'vg' }] });
   }
   // nozzle heaters (not the dryer's Eurotherm)
   const heat: SocCell[][] = [];
   for (let i = 1; i <= 3; i++) if (has(view, `NozzleExt${i}`)) heat.push([{ kind: 'label', text: `Nozzle ext. ${i}` }, r.cell(`=NozzleExt${i}|°C`)]);
   for (const row of r.msRows('Eurotherm|External controllers|third nozzle')) if (!/Dryer/i.test(row[1])) heat.push(row.map((c) => r.cell(c)));
-  if (heat.length) out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters', span: 12, rows: heat, dev: 'heat' }] });
+  if (show('heat', heat.length > 0)) out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters', span: 12, rows: heat, dev: 'heat' }] });
   // robot cell
-  if (robotOn(layouts, press, opts.today, view)) {
-    const c = layouts.robot![press] as { panel?: string };
+  if (show('robot', robotOn(layouts, press, opts.today, view))) {
+    const c = (typeof layouts.robot?.[press] === 'object' ? layouts.robot[press] : {}) as { panel?: string };
     const rows: SocCell[][] = ROBOT_ITEMS.map(([lab, rx]) => [{ kind: 'label', text: lab }, r.cell('~' + rx)]);
     out.push({ aux: 'robot', tab: tab('robot', 'ROBOT CELL'), blocks: [{ title: `${c.panel ?? 'Robot cell'} — Setup`, span: 12, rows, dev: 'robot' }] });
   }

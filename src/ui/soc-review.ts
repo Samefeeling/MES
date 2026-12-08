@@ -38,7 +38,7 @@ async function paintList(dal: PmdDataLayer, host: HTMLElement): Promise<void> {
       `<li><button type="button" class="soc-link" data-batch="${escapeHtml(r.batchId)}">${escapeHtml(r.takenAt.replace('T', ' ').slice(0, 16))} · Die <b>${escapeHtml(r.die)}</b> · ${escapeHtml(r.press)}${
         r.partNum ? ' · ' + escapeHtml(r.partNum) : ''
       }${r.jobNumber ? ' · ' + escapeHtml(r.jobNumber) : ''} · ${r.photoCount} photos${r.setter ? ' · ' + escapeHtml(r.setter) : ''}${
-        r.source === 'operator' ? ' · <i>operator sheet</i>' : ''
+        r.source === 'operator' ? ' · <i>operator sheet</i>' : r.source === 'manual' ? ' · <i>typed in</i>' : ''
       }</button> <b>${escapeHtml(r.status)}</b></li>`;
     el.innerHTML = `${open.length ? `<ul class="soc-results">${open.map(row).join('')}</ul>` : '<p class="soc-mu">Nothing waiting.</p>'}${
       done.length ? `<details><summary>Done (${done.length})</summary><ul class="soc-results">${done.map(row).join('')}</ul></details>` : ''
