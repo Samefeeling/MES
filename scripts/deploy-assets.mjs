@@ -57,7 +57,8 @@ function builtFiles(dir = 'dist') {
   });
 }
 if (!existsSync('dist/assembly/assets/assembly.js')) throw new Error('Build Assembly before deploying MES.');
-const files = builtFiles().filter(path => !path.endsWith('.map'));
+// soc-seed.js is the memory backend's demo SOC data (real values): never uploaded.
+const files = builtFiles().filter(path => !path.endsWith('.map') && !path.endsWith('/soc-seed.js'));
 const version = 'dist/assets/version.json';
 const FILES = [...files.filter(path => path !== version), version]
   .map(path => [path, 'SiteAssets/pmd' + dirname(path).slice(4)]);

@@ -58,7 +58,77 @@ export const LISTS = {
    *  Assembly board (assembly/src/data/sharepoint/factoryCalendar.list.ts):
    *  Date, and Name ("RDO" or the holiday's name). Read-only here. */
   factoryCalendar: 'FactoryCalendar',
+  /** SOC module (docs/SOC.md). All auto-provisioned on first use; columns in
+   *  SOC_COLUMNS below. PMD_SOC / PMD_SOCHistory may already exist from the
+   *  SOC spreadsheet era — missing columns are added, nothing is removed. */
+  socStandard: 'PMD_SOC',
+  socEvent: 'PMD_SOCEvent',
+  socHistory: 'PMD_SOCHistory',
+  socRecord: 'PMD_SOCRecord',
+  socRead: 'PMD_SOCRead',
+  socInstruction: 'PMD_SpecialInstructions',
 } as const;
+
+/** SharePoint FieldTypeKind values the SOC lists use. */
+export const FIELD_KIND = { text: 2, note: 3, number: 9, bool: 8 } as const;
+
+export interface SocColumn {
+  name: string;
+  kind: (typeof FIELD_KIND)[keyof typeof FIELD_KIND];
+  indexed?: boolean;
+}
+
+const t = (name: string, indexed = false): SocColumn => ({ name, kind: FIELD_KIND.text, indexed });
+const note = (name: string): SocColumn => ({ name, kind: FIELD_KIND.note });
+const nr = (name: string): SocColumn => ({ name, kind: FIELD_KIND.number });
+const yn = (name: string): SocColumn => ({ name, kind: FIELD_KIND.bool });
+
+/**
+ * The columns the SOC lists need (besides Title), created by name so the
+ * internal name is the name. They match the keys of the SOC export files
+ * (PMDSOC/Export, sp_export.py) and of src/dal/soc-export.ts. PMD_SOC's
+ * value columns (Inj1_SPD, …) are NOT created by the app: a value is always
+ * kept in ValuesJson, and also written to its own column where the list has
+ * one (for Power BI).
+ */
+export const SOC_COLUMNS: Record<
+  'socStandard' | 'socEvent' | 'socHistory' | 'socRecord' | 'socRead' | 'socInstruction',
+  SocColumn[]
+> = {
+  socStandard: [
+    t('ToolNum', true), t('Machine', true), t('Variant'), t('PartNum'), t('Product'), t('Status'), nr('Revision'),
+    t('SheetDate'), t('SetBy'), t('VerifiedBy'), t('VerifiedDate'), t('SourceDoc'), t('SourceType'), t('BasisRecord'),
+    note('ValuesJson'), note('MSJson'), note('EquipJson'), note('ToConfirm'), note('Notes'), t('LastEventId'),
+    t('FromPress'),
+  ],
+  socEvent: [
+    t('Type'), t('Die', true), t('Press'), t('PartNum'), t('JobNumber'), t('Product'), t('SOCTitle'), nr('RevFrom'),
+    nr('RevTo'), t('Shift'), t('ShiftId'), t('Crew'), t('SetBy'), t('Supervisor'), t('SPUser'), t('At', true),
+    t('ReasonCode'), note('Reason'), note('Note'), t('SourceRecord'), nr('AirTemp'), nr('RH'), nr('DewPoint'),
+    nr('TowerWaterTemp'), nr('ChillerWaterTemp'), t('Material'), t('MaterialLot'), nr('MBPct'), nr('RegrindPct'),
+    nr('DryerTemp'), nr('DryerTime'), nr('CycleActual'), nr('WeightActual'), t('FirstOff'), note('Defects'),
+    nr('ScrapQty'), nr('ChangeoverMin'), t('PhotosFolder'), note('ChangesJson'), note('SnapshotJson'), t('State'),
+    t('NeedsApproval'),
+  ],
+  socHistory: [
+    t('EventId', true), t('SOCTitle'), t('Die', true), t('Press'), t('PartNum'), t('Scope'), t('Field'),
+    t('OldValue'), t('NewValue'), t('ChangedAt'), t('ChangedBy'), note('Reason'),
+  ],
+  socRecord: [
+    t('RecordId'), t('Die', true), t('Press', true), yn('Retired'), t('Date'), t('Kind'), t('SetBy'), t('Product'),
+    t('Material'), t('SourceLink'), t('Template'), note('ValuesJson'), note('UnitsJson'), note('MSJson'),
+    note('FlagsJson'), note('Notes'),
+  ],
+  socRead: [
+    t('BatchId', true), t('Die', true), t('Press'), t('PartNum'), t('JobNumber'), t('Setter'), t('Shift'),
+    t('TakenAt'), t('PhotosFolder'), nr('PhotoCount'), t('Status', true), t('ReviewedBy'), t('ReviewedAt'),
+    t('EventId'), t('Source'),
+  ],
+  socInstruction: [
+    t('Die', true), t('Press'), t('PartNum'), t('Priority'), t('Category'), note('Instruction'), t('Source'),
+    t('Date'), yn('Active'),
+  ],
+};
 
 // SharePoint's internal column names are baked in at creation time. These
 // are my best guess based on the column titles in the screenshot —
@@ -431,6 +501,11 @@ export interface SharePointOptions {
    * Feeds Maint → Machine (next service) and Maint → Team (PM due).
    */
   machinePmCsvPath?: string;
+  /**
+   * Server-relative path of the SOC folder (PMDSOC: Photos/, Export/,
+   * Archive/). Default: PMDSOC beside the Planning CSV.
+   */
+  socFolderPath?: string;
   /** Override any list/field internal name without editing this file. */
   fieldMap?: PartialFieldMap;
   /**

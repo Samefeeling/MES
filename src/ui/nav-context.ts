@@ -19,6 +19,25 @@ export interface DieNoteContext {
 
 let pending: DieNoteContext | null = null;
 
+/** What the operator sheet hands the SOC page (tap SOC after Die#): the
+ *  order and the people on it, so a saved change is stamped with them. */
+export interface SocContext extends DieNoteContext {
+  supervisor: string;
+  jobNumber: string;
+  partNumber: string;
+  product: string;
+}
+
+let socPending: SocContext | null = null;
+
+export function setSocContext(ctx: SocContext): void {
+  socPending = ctx;
+}
+
+export function peekSocContext(): SocContext | null {
+  return socPending;
+}
+
 /** Remember the operator context for the next die drilldown. Overwrites any
  *  previous value; the context is a prefill hint, not authoritative state. */
 export function setDieNoteContext(ctx: DieNoteContext): void {

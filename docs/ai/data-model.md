@@ -94,6 +94,10 @@ Gotchas baked into the adapter:
 - `Title = machine code` is the deliberate, consistent convention across
   Production / Rejects / BreakDownlog (confirmed by the user).
 
+## SOC lists (created by the app on first use)
+
+`PMD_SOC` (standard, Title `Die|Press|BASE` or `Die|Press|PartNum`; ETag on save), `PMD_SOCEvent` (one save/approval/note, with conditions and outcome), `PMD_SOCHistory` (one value change, `EventId`), `PMD_SOCRecord` (digitised sheets; 650T rows `Retired`), `PMD_SOCRead` (photo batches), `PMD_SpecialInstructions`. Columns: `SOC_COLUMNS` in `src/dal/sharepoint/schema.ts`. Photos and the import files are in the `PMDSOC` folder beside the Planning CSV. Full description: `/docs/SOC.md`. 650T is scrapped: no standard, records searchable only.
+
 ## Hot stamp batches (`core/hs-batch.ts`, `ui/operator/batch.ts`)
 
 On the hot stamp press (`Hstamp` in the register, `HS` in Planning.csv) an

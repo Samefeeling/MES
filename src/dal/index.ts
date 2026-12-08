@@ -28,6 +28,11 @@ export function resolveMachinePmCsvPath(env: Record<string, string | undefined>)
   return env.VITE_MACHINE_PM_CSV_PATH || siblingOf(env.VITE_PLANNING_CSV_PATH, 'MachinePM.csv');
 }
 
+/** The SOC folder (PMDSOC) — VITE_SOC_FOLDER_PATH, else beside the Planning CSV. */
+export function resolveSocFolderPath(env: Record<string, string | undefined>): string {
+  return env.VITE_SOC_FOLDER_PATH || siblingOf(env.VITE_PLANNING_CSV_PATH, 'PMDSOC');
+}
+
 /** Resolve the Mango work-order CSV path from the environment, tolerating
  *  the few names it's been configured under in the field
  *  (VITE_MANGO_CSV_PATH / VITE_MANGOWORKORDERS_CSV_PATH / VITE_MANGO_WORKORDERS_CSV_PATH).
@@ -118,6 +123,8 @@ export function createDataLayer(env: Record<string, string | undefined> = {}): P
         // Mango's equipment register + PM events, same folder (Maint →
         // Machine / Team).
         machinePmCsvPath: resolveMachinePmCsvPath(env),
+        // SOC photos, the SOC export and the source PDFs (docs/SOC.md).
+        socFolderPath: resolveSocFolderPath(env),
         // Device-class write rule: iPad writes freely; anything else is
         // read-only unless a supervisor is signed in. Replaces the old
         // per-device OwnerDevice claim arbitration that caused fights

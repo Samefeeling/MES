@@ -10,10 +10,11 @@ import {
   confirmCurrentTuple,
   upsertSlot,
 } from './data';
-import { sid, parseRejects, slotRec, shiftOrders, isPastShift } from './sheet';
+import { sid, parseRejects, slotRec, shiftOrders, isPastShift, selectedOrder } from './sheet';
 import { dropSummaryCache } from './summary';
 import { openAddOrderModal } from './add-order';
-import { setDieNoteContext } from '../nav-context';
+import { setDieNoteContext, setSocContext } from '../nav-context';
+import { socHref } from '../soc';
 import { dateKey, currentShift, parseShiftId } from '../../core/shifts';
 import { rejectEntryBlocked } from './lock';
 import { toast } from '../toast';
@@ -112,6 +113,24 @@ export function wire(): void {
       operator: S!.selOperator,
     });
     window.location.hash = `#/tool/die/${encodeURIComponent(die)}`;
+  });
+  // SOC button (after Die#) — the die's setting on this press, with the
+  // order and the people on it handed over for the change record.
+  app.querySelector<HTMLButtonElement>('[data-soc-open]')?.addEventListener('click', () => {
+    const die = app.querySelector<HTMLButtonElement>('[data-die-jump]')?.dataset.dieJump;
+    if (!die) return;
+    const o = selectedOrder();
+    setSocContext({
+      date: dateKey(S!.viewDate),
+      shift: S!.shiftCode,
+      machine: S!.mc,
+      operator: S!.selOperator,
+      supervisor: S!.selSupervisor ?? '',
+      jobNumber: S!.selJob,
+      partNumber: o?.partNumber ?? '',
+      product: o?.partDescription ?? '',
+    });
+    window.location.hash = socHref(S!.mc, die, o?.partNumber ?? '', S!.selJob);
   });
   app
     .querySelector<HTMLTextAreaElement>('textarea[data-meta="comments"]')
@@ -243,7 +262,7 @@ export function wire(): void {
       toggleDictation(b.dataset.mic!, b);
     }),
   );
-  // 📷 defect photos → PMD_Production attachments.
+  // 📷 shift photos → PMDSOC/Photos (operator/photos.ts).
   const photoInput = app.querySelector<HTMLInputElement>('[data-photo-file]');
   app.querySelector<HTMLButtonElement>('[data-photo-take]')?.addEventListener('click', () => {
     if (!S!.selJob) {

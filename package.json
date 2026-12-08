@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:node18": "node assembly/node_modules/vitest/vitest.mjs run --config vitest.node18.config.mjs",
     "test:watch": "vitest",
     "test:e2e": "node tests/e2e/operator.e2e.mjs",
     "deploy": "npm run build && node scripts/deploy-assets.mjs",

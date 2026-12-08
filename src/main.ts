@@ -10,6 +10,8 @@ import { createAssemblyDataLayer } from './dal/assembly';
 import { showAssembly } from './ui/assembly';
 import { renderKpi, unmountKpi } from './ui/kpi';
 import { mountDieTab, type MaintTab } from './ui/die';
+import { parseSocRoute, renderSoc, unmountSoc, type SocRoute } from './ui/soc';
+import { renderSocReview } from './ui/soc-review';
 import { closeModal, openModal } from './ui/modal';
 import {
   clearSupervisor,
@@ -171,7 +173,9 @@ function updateMirrorBadge(): void {
 updateMirrorBadge();
 
 interface Route {
-  view: 'operator' | 'tool' | 'kpi' | 'assembly' | 'dispatch';
+  view: 'operator' | 'tool' | 'kpi' | 'assembly' | 'dispatch' | 'soc' | 'soc-review';
+  /** #/soc/<press>/<die>?part=&job= — the SOC page of one die on one press. */
+  soc?: SocRoute;
   machineCode?: string;
   /** Which page of Maint: the die board, the machine board or the team. */
   maintTab?: MaintTab;
@@ -193,6 +197,11 @@ function parseRoute(): Route {
     const d = /^#\/(?:tool|maint\/tool)\/die\/(.+)$/.exec(h);
     const tab = /^#\/maint\/(machine|team)\b/.exec(h)?.[1] as MaintTab | undefined;
     return { view: 'tool', maintTab: tab ?? 'tool', openDie: d ? decodeURIComponent(d[1]) : undefined };
+  }
+  if (h.startsWith('#/soc/review')) return { view: 'soc-review' };
+  if (h.startsWith('#/soc/')) {
+    const soc = parseSocRoute(h);
+    if (soc) return { view: 'soc', soc };
   }
   if (h.startsWith('#/assembly')) return { view: 'assembly' };
   if (h.startsWith('#/dispatch')) return { view: 'dispatch' };
@@ -340,6 +349,7 @@ async function route(): Promise<void> {
   // mount a fresh panel if the destination is #/kpi/live.
   unmountTracePanel();
   unmountKpi();
+  unmountSoc();
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = undefined;
@@ -354,7 +364,12 @@ async function route(): Promise<void> {
       document.body.className = 'shift-day';
       return;
     }
-    if (r.view === 'tool') {
+    if (r.view === 'soc' || r.view === 'soc-review') {
+      document.body.className = 'shift-day';
+      const app = document.getElementById('app')!;
+      if (r.view === 'soc') await renderSoc(dal, app, r.soc!);
+      else await renderSocReview(dal, app);
+    } else if (r.view === 'tool') {
       document.body.className = 'shift-day';
       const app = document.getElementById('app')!;
       app.innerHTML = '<div class="die-host"></div>';

@@ -36,6 +36,8 @@ export class SharePointRest {
   protected readonly mangoCsvPath?: string;
 
   protected readonly machinePmCsvPath?: string;
+  /** PMDSOC folder, server-relative ('' = SOC photos/export unavailable). */
+  protected readonly socFolderPath: string;
 
   protected readonly canWriteHook: () => boolean;
 
@@ -57,6 +59,7 @@ export class SharePointRest {
     this.planning1CsvPath = o.planning1CsvPath;
     this.mangoCsvPath = o.mangoCsvPath;
     this.machinePmCsvPath = o.machinePmCsvPath;
+    this.socFolderPath = o.socFolderPath ?? '';
     this.canWriteHook = o.canWrite ?? ((): boolean => true);
     // Merge user overrides into the defaults.
     this.F = mergeFieldMap(DEFAULT_FIELDS, o.fieldMap);

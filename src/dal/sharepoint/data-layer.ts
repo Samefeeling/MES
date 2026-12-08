@@ -18,9 +18,9 @@ import { dieLookup } from '../../core/schedule';
 import { sumGoodStartedBefore } from '../../core/jobgood';
 import { orderFactsFromHistory } from '../../core/order-history';
 import { shiftTargetFor, hoursUnavailableFor } from '../../core/targets';
-import { SharePointRecords } from './records';
+import { SharePointSoc } from './soc';
 
-export class SharePointDataLayer extends SharePointRecords implements PmdDataLayer {
+export class SharePointDataLayer extends SharePointSoc implements PmdDataLayer {
   /** Live-mirror gate (setLiveGate) — pushLiveSnapshot skips any tuple
    *  the hook rejects. null = no gate (mirror everything dirty). */
   protected liveGate: ((machineCode: string, shiftId: string, jobNumber: string) => boolean) | null =

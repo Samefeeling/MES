@@ -35,6 +35,14 @@ export class FakeSharePoint {
   /** Columns given a type by a test (`columnType`): `list|name` → type and default. */
   private typed = new Map<string, { type: string; defaultValue: string | null }>();
   private nextId = 1;
+  /** Lists made through REST (POST /_api/web/lists): their items carry an
+   *  ETag, and a MERGE naming a stale one is refused with 412 — as
+   *  SharePoint does. Seeded lists keep the old untagged behaviour. */
+  private versioned = new Set<string>();
+  /** Columns added through POST /fields, per list. */
+  private declared = new Map<string, Set<string>>();
+  /** Folders made through POST /_api/web/folders. */
+  readonly folders = new Set<string>();
   /** Every request made, in order. */
   readonly calls: WireCall[] = [];
   /** Requests this site had no answer for. A test should end with none. */
@@ -114,6 +122,7 @@ export class FakeSharePoint {
     const method = verb === 'POST' ? (headers.get('X-HTTP-Method') ?? 'POST').toUpperCase() : verb;
     const url = decodeURIComponent(raw.slice(this.siteUrl.length));
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Row) : undefined;
+    const upload = init.body instanceof Blob ? await init.body.text() : undefined;
     this.calls.push({ method, url, ...(body ? { body } : {}) });
 
     if (url === '/_api/contextinfo') {
@@ -134,6 +143,29 @@ export class FakeSharePoint {
       return modified === undefined ? spError(404, 'File Not Found.') : json({ d: { TimeLastModified: modified } });
     }
 
+    if (url === '/_api/web/lists' && method === 'POST' && body) {
+      const made = String(body.Title);
+      if (!this.lists.has(made)) this.lists.set(made, []);
+      this.versioned.add(made);
+      return json({ d: { Title: made } }, 201);
+    }
+    if (url === '/_api/web/folders' && method === 'POST' && body) {
+      this.folders.add(String(body.ServerRelativeUrl).toLowerCase());
+      return json({ d: { ServerRelativeUrl: body.ServerRelativeUrl } }, 201);
+    }
+    const dir = /^\/_api\/web\/GetFolderByServerRelativeUrl\('([^']+)'\)\/Files(?:\?.*)?$/i.exec(url);
+    if (dir && method === 'GET') {
+      const base = dir[1].replace(/''/g, "'").toLowerCase() + '/';
+      const names = [...this.files.keys()].filter((k) => k.startsWith(base) && !k.slice(base.length).includes('/'));
+      if (!names.length && !this.folders.has(base.slice(0, -1))) return spError(404, 'File Not Found.');
+      return json({ d: { results: names.map((k) => ({ Name: k.slice(base.length), ServerRelativeUrl: k })) } });
+    }
+    const add = /^\/_api\/web\/GetFolderByServerRelativeUrl\('([^']+)'\)\/Files\/add\(url='([^']+)',overwrite=true\)$/i.exec(url);
+    if (add && method === 'POST') {
+      this.seedFile(`${add[1].replace(/''/g, "'")}/${add[2].replace(/''/g, "'")}`, upload ?? '');
+      return json({ d: { Name: add[2] } });
+    }
+
     const list = /^\/_api\/web\/lists\/getbytitle\('([^']+)'\)(.*)$/i.exec(url);
     if (!list) return this.miss(method, url);
     const [, title, rest] = list;
@@ -144,9 +176,19 @@ export class FakeSharePoint {
     if (path === '' && method === 'GET') {
       return json({ d: { Title: title, ListItemEntityTypeFullName: `SP.Data.${title.replace(/[^A-Za-z0-9]/g, '_')}ListItem` } });
     }
+    if (path === '/fields' && method === 'POST' && body) {
+      const set = this.declared.get(title) ?? new Set<string>();
+      set.add(String(body.Title));
+      this.declared.set(title, set);
+      return json({ d: { Title: body.Title, InternalName: body.Title } }, 201);
+    }
+    if (/^\/fields\/getbyinternalnameortitle\('[^']+'\)$/.test(path) && method === 'MERGE') {
+      return new Response(null, { status: 204 });
+    }
     if (path === '/fields' && method === 'GET') {
       const declared = [...this.typed.keys()].filter((k) => k.startsWith(`${title}|`)).map((k) => k.slice(title.length + 1));
-      const names = new Set([...rows.flatMap((row) => Object.keys(row)), ...declared]);
+      declared.push(...(this.declared.get(title) ?? []));
+      const names = new Set([...rows.flatMap((row) => Object.keys(row)).filter((k) => k !== '__v'), ...declared, 'Title']);
       // Typed the way SharePoint types them: a column holding true/false is
       // Yes/No (Boolean), one holding numbers is Number, the rest Text.
       const typeOf = (name: string): string => {
@@ -188,19 +230,19 @@ export class FakeSharePoint {
         return json({
           d: {
             results: kept.map((row) => {
-              const all: Row = { ...row, Id: row.ID };
+              const all: Row = this.out(title, row);
               return Object.fromEntries(asked.filter((name) => name in all).map((name) => [name, all[name]]));
             }),
           },
         });
       }
-      return json({ d: { results: kept.map((row) => ({ ...row, Id: row.ID })) } });
+      return json({ d: { results: kept.map((row) => this.out(title, row)) } });
     }
     if (path === '/items' && method === 'POST') {
       const { __metadata: _type, ...fields } = body ?? {};
-      const row: Row = { ID: this.nextId++, ...fields };
+      const row: Row = { ID: this.nextId++, ...fields, ...(this.versioned.has(title) ? { __v: 1 } : {}) };
       rows.push(row);
-      return json({ d: { ...row, Id: row.ID } }, 201);
+      return json({ d: this.out(title, row) }, 201);
     }
     const item = /^\/items\((\d+)\)(.*)$/.exec(path);
     if (item) {
@@ -208,6 +250,13 @@ export class FakeSharePoint {
       if (at === -1) return spError(404, 'Item does not exist. It may have been deleted by another user.');
       if (item[2] === '' && method === 'MERGE') {
         const { __metadata: _type, ...fields } = body ?? {};
+        if (this.versioned.has(title)) {
+          const tag = headers.get('IF-MATCH');
+          const v = Number(rows[at].__v ?? 1);
+          if (tag && tag !== '*' && tag !== `"${v}"`) return spError(412, 'The request ETag value does not match the ETag of the object.');
+          rows[at] = { ...rows[at], ...fields, __v: v + 1 };
+          return new Response(null, { status: 204, headers: { ETag: `"${v + 1}"` } });
+        }
         rows[at] = { ...rows[at], ...fields };
         return new Response(null, { status: 204 });
       }
@@ -219,6 +268,12 @@ export class FakeSharePoint {
       if (item[2] === '/AttachmentFiles' && method === 'GET') return json({ d: { results: [] } });
     }
     return this.miss(method, url);
+  }
+
+  /** A row as SharePoint answers it: Id, and the ETag on a versioned list. */
+  private out(title: string, row: Row): Row {
+    const { __v, ...rest } = row;
+    return { ...rest, Id: row.ID, ...(this.versioned.has(title) ? { __metadata: { etag: `"${__v ?? 1}"` } } : {}) };
   }
 
   private miss(method: string, url: string): Response {

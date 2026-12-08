@@ -39,6 +39,7 @@ import {
   jobLeftWarnTitle,
 } from './data';
 import { isSupervisor } from '../supervisor-auth';
+import { socAvailable } from '../soc';
 import { lockInfo, rejectEntryBlocked, isJobLocked } from './lock';
 import { STATUS_MAP, STATUSES } from '../../core/status';
 import { breakdownDetailFor } from '../../core/breakdown';
@@ -251,6 +252,12 @@ export function buildMeta(): string {
         dieNumber,
       )} in the Tool board — read its SOC notes or add one">Die# ${escapeHtml(dieNumber)}</button>`
     : ` <span class="m-die-num" title="Die # for this part (from PMD_ProductDieColor.DieNumber)">Die# —</span>`;
+  // SOC button: the die's machine setting on this press. Set apart from the
+  // Die# pill (margin + its own colour) so neither is tapped by mistake.
+  const socBtn =
+    dieNumber && S!.mc && socAvailable(dalRef)
+      ? `<button type="button" class="m-soc-btn" data-soc-open title="Machine setting (SOC) of die ${escapeHtml(dieNumber)} on ${escapeHtml(S!.mc)}">SOC</button>`
+      : '';
   // ⛓ Co-Run chips: jobs sharing this die that are both flagged CoRun=Yes in
   // PMD_ProductDieColor. They run simultaneously, so the floor needs to enter
   // each one's counts and sees their machine status mirrored. The chip is a
@@ -287,7 +294,7 @@ export function buildMeta(): string {
     <label class="m-job">Job# ${jobField}${addOrderBtn}${coRunBadge}${batchBadge()}${jobWarn}</label>
     <label class="m-orderqty">Order Qty <input type="text" disabled value="${escapeHtml(String(orderQty))}"></label>
     <label class="m-part"><span class="m-part-title">Part# ${swatch}</span><input type="text" disabled value="${escapeHtml(o?.partNumber ?? '')}"></label>
-    <label class="m-desc"><span class="m-desc-title">Product Description${dieNumberLabel}</span><input type="text" disabled value="${escapeHtml(o?.partDescription ?? '')}"></label>
+    <label class="m-desc"><span class="m-desc-title">Product Description${dieNumberLabel}${socBtn}</span><input type="text" disabled value="${escapeHtml(o?.partDescription ?? '')}"></label>
     <label class="m-op">Operator ${opField}</label>
     <label class="m-sup">Supervisor ${supField}</label>
   </div>`;

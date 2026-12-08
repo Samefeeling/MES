@@ -56,7 +56,7 @@ UI (src/ui/*)  ──depends-on──►  Core logic (src/core/*)   pure, tested
 | `src/dal/sharepoint/schema.ts` | List names and `DEFAULT_FIELDS` (the tenant's internal column names), options |
 | `src/dal/sharepoint/http.ts`, `values.ts`, `rows.ts` | Throttled fetch; reading a cell (`str/num/bool/dateOnly…`); a shift as one header row (`aggregateSlots`, OData filters, the live-mirror staleness rules) |
 | `src/dal/sharepoint/csv.ts`, `mango.ts`, `assembly.ts` | The Epicor planning extract; the Mango reports; the Assembly board's lists |
-| `src/dal/sharepoint/rest.ts` → `reference.ts` → `maintenance.ts` → `planning.ts` → `production.ts` → `records.ts` → `data-layer.ts` | The data layer itself: one object built as seven classes, each extending the one before and adding one concern (talking to the site; reference lists; dies and presses; planning; reading a shift; writing the record; edit, mirror, sign-off, unlock). **A layer calls down through `this`, never up** — a new method goes in the lowest layer that has everything it needs |
+| `src/dal/sharepoint/rest.ts` → `reference.ts` → `maintenance.ts` → `planning.ts` → `production.ts` → `records.ts` → `soc.ts` → `data-layer.ts` | The data layer itself: one object built as eight classes, each extending the one before and adding one concern (talking to the site; reference lists; dies and presses; planning; reading a shift; writing the record; edit, mirror, sign-off, unlock; SOC). **A layer calls down through `this`, never up** — a new method goes in the lowest layer that has everything it needs |
 | (same) reads that share a request | Two callers asking for the same URL at the same moment share one request (`shareRead`); a read of a span of days joins a wider one already in flight and is cut back to its own days (`headerRows`: Maint's 90 days of records inside its 400 days of counters). Neither is a cache — only while in flight, only if started after the last write. **A page asks for everything it needs at once**; a read that waits on another costs a round trip to SharePoint. **History names its columns**: a read of a span of days with no press, shift or order (Maint → Tool, Utilization, the signed-off search) asks with `$select` for the columns its field map names (`getColumnItems`) — asked for everything, each row carries every column and a dozen deferred links. A list that lacks one of them answers 400; the read is made again for every column and that list is read whole for the rest of the session. A read of one press and shift — the operator sheet's — is not touched (`tests/sharepoint-shared-reads.test.ts`) |
 | `src/dal/index.ts` | `createDataLayer(env)` factory (reads `VITE_BACKEND`) |
 | `src/ui/operator.ts` | The Excel-style operator sheet — the door: re-exports from `src/ui/operator/` |
@@ -65,12 +65,17 @@ UI (src/ui/*)  ──depends-on──►  Core logic (src/core/*)   pure, tested
 | `src/ui/breakdown.ts` | Two-tier breakdown cascade modal |
 | `src/ui/charts.ts` | Dependency-free SVG output/reject bar chart |
 | `src/ui/modal.ts`, `toast.ts` | Modal host + toast |
+| `src/core/soc.ts`, `src/core/soc-layout.ts` | SOC rules (lookup order, diff, usual range, history rows) and press screen layouts — see `/docs/SOC.md` |
+| `src/dal/sharepoint/soc.ts` | SOC layer (`SharePointSoc`, between `records.ts` and `data-layer.ts`): SOC lists, ETag saves, PMDSOC folder uploads, export import |
+| `src/dal/memory-soc.ts`, `soc-export.ts`, `weather.ts` | SOC demo backend; SOC row mapping; Open-Meteo |
+| `src/ui/soc.ts`, `src/ui/soc-review.ts` | SOC page (`#/soc/<press>/<die>?part=&job=`) and supervisor review/import (`#/soc/review`) |
 | `src/main.ts` | Boot, hash router, 60s poll, daily auto-sync |
 
 ## Routing (hash-based)
 
 - `#/` or `#/op/<MachineCode>` → operator sheet (default machine = first active)
 - `#/trace` → traceability search
+- `#/soc/<press>/<die>?part=&job=` → SOC page (from the SOC button after Die # on the operator sheet); `#/soc/review` → SOC review & import (supervisor)
 
 ## Views
 

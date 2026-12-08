@@ -1,0 +1,182 @@
+# SOC — machine settings per die, press and part
+
+The SOC module shows the die setter the setting of a die on a press, lets
+them adjust it and records every change with the conditions it was made
+in. The goal is one standard SOC per part number.
+
+## Where it is
+
+- **Operator sheet**: the teal **SOC** button after the Die # in the job
+  header (24 px away from Die #, so it is not tapped by mistake). Shown only
+  when the job has a die number and a press.
+- **Route**: `#/soc/<press>/<die>?part=<PartNum>&job=<JobNumber>`.
+- **Supervisor review and import**: `#/soc/review` (link on the SOC page).
+
+## Rules
+
+- A setting belongs to a **die on a press**. Values are never copied from
+  another press automatically.
+- **650T is scrapped.** Its products moved to 550T, 850T or Batt1. 650T has
+  no standard and appears in no press list; its digitised records are found
+  only by **Search**.
+- **Using another press's record** (650T included) needs a supervisor, a
+  ticked confirmation and a reason. It saves a Provisional standard on this
+  press, event type `CrossPress`, with a banner "from <press>" until a new
+  revision replaces it.
+- **Which setting is shown** (first that exists):
+  1. the part's standard `Die|Press|PartNum` (Approved before Provisional)
+  2. the die standard `Die|Press|BASE`
+  3. a Legacy row of PMD_SOC (the old 46 rows without the new key)
+  4. the newest digitised record on this press
+  5. nothing — with a count of records on other presses and a search button.
+- **Usual range** = 5th–95th percentile of this press's records (at least 3
+  readings). A value outside it needs a reason; saved without a supervisor
+  it is marked "needs approval".
+- **Status**: Provisional → Approved (supervisor) → Superseded. Every save is
+  a new revision; any earlier revision can be restored from History
+  (supervisor), which is itself a new revision (`Revert`).
+- **AI readings never change a standard by themselves.** A supervisor ticks
+  the values, they open on the SOC page as a draft, and only that save
+  (event type `AIRead`) changes the standard.
+- **Concurrency**: the standard is saved with its ETag. If another iPad saved
+  first, the save is refused ("someone else saved this SOC") and nothing is
+  overwritten.
+
+## SharePoint lists (created on first use)
+
+| List | One row = | Key |
+|---|---|---|
+| `PMD_SOC` | current standard | Title `Die\|Press\|BASE` or `Die\|Press\|PartNum`; values in the value columns and `ValuesJson`, screen-only values in `MSJson`, equipment in `EquipJson` |
+| `PMD_SOCEvent` | one save / approval / note / import | Title = event id `SOC-YYYYMMDD-HHMMSS-dev` |
+| `PMD_SOCHistory` | one value change | `EventId`, `Field`, `OldValue`, `NewValue` |
+| `PMD_SOCRecord` | one digitised sheet or SOC-T photo set | `RecordId`; 650T rows have `Retired` = yes |
+| `PMD_SOCRead` | one photo batch from an iPad | `BatchId`; Status Waiting → Read → Accepted / Rejected |
+| `PMD_SpecialInstructions` | one instruction | Die, Press, PartNum (optional), Priority MUST/INFO |
+
+Column definitions live only in `src/dal/sharepoint/schema.ts`
+(`SOC_COLUMNS`). Missing columns are added on first use; a device that is
+not writable never creates a list.
+
+**Each save writes, in this order**: event (`State` = Saving) → history rows
+→ standard (ETag) → event `Done` (or `Failed`). `ChangesJson` on the event
+can rebuild the history if a save stopped half-way; `SnapshotJson` is the
+whole standard after the save (used by Restore).
+
+**What an event records**: type, die, press, part, job, product, revision
+from/to, shift, crew, set by, supervisor, SharePoint user, time, reason,
+air temperature, humidity and dew point (Open-Meteo, Minto), tower and
+chiller water temperature (empty until the cooling tower is fitted with
+sensors), material, lot, masterbatch %, regrind %, dryer temperature and
+time, first-off pass/fail, cycle, part weight, scrap, defects, changeover
+minutes, photos folder.
+
+## PMDSOC folder
+
+Server path: `/sites/ReseroOperationsAU/Shared Documents/General/Planning/Data/PMDSOC`
+(the folder next to the Planning CSV; override with `VITE_SOC_FOLDER_PATH`).
+On the office PC it syncs to
+`%USERPROFILE%\Resero Global\Resero Operations AU - Data\PMDSOC`.
+
+```
+PMDSOC/
+  Export/      PMD_SOC.json, PMD_SOCRecord.json, PMD_SpecialInstructions.json,
+               layouts.json, manifest.json   (written by the SOC digitising)
+  Photos/<die>/<press>/<yyyy-mm-dd> <job> <setter>/
+               01.jpg …, job.json (written last), read.json (from the reader)
+  Archive/     original scans and SOC-T photos (SourceLink targets)
+```
+
+## Photo reading — now local, later automatic
+
+Photos reach PMDSOC two ways:
+
+- **Operator sheet 📷 Take photo** (during the shift): each photo uploads at
+  once — no Sign off needed — to
+  `PMDSOC/Photos/<die>/<press>/<yyyy-mm-dd> <Shift> <job>/`, with `job.json`
+  (`"source": "operator"`) and a `PMD_SOCRead` row. The photos are 2200 px.
+  They queue on the iPad while WiFi is down. A photo added after a reading
+  puts the batch back to Waiting. These may be defect photos too; the reader
+  reads only the setting screens. (Before 2026-12 these photos were
+  attachments of the PMD_Production row; old ones still show in the strip.)
+- **SOC page → Photos tab**: the screen checklist of the press, uploaded as
+  one batch to `<yyyy-mm-dd> <job> <setter>/` (`"source": "soc"`).
+
+1. The die setter takes the screens on the checklist (Photos tab). Photos
+   are compressed to 2200 px on the long side, uploaded, then `job.json` is
+   written and a `PMD_SOCRead` row is set to Waiting.
+2. **Now**: on the office PC, the `soc-sheet-digitizer` skill runs
+   `intake.py` (import → read → readback). It picks batches with `job.json`
+   whose photos no `read.json` covers yet (operator batches only after their
+   shift has ended), reads them with Claude in Claude Code and writes
+   `read.json` beside the photos. A batch with no setting screen gets
+   `intake.py nosettings "<folder>"` (read.json with `noSettings`).
+3. The supervisor opens the batch in `#/soc/review`, compares each value with
+   the current standard (yellow = the reader was unsure, unticked), and opens
+   the ticked values on the SOC page. Saving marks the batch Accepted.
+4. **Later (after IT approval)**: a scheduled task on the office PC calls the
+   Claude API directly and writes the same `read.json`. Nothing in the MES
+   changes.
+
+## Importing the SOC data
+
+`#/soc/review` → **Import SOC data** (supervisor). Reads `PMDSOC/Export`,
+creates the lists if needed and writes:
+
+- standards: created if new; replaced only if still untouched
+  (Provisional, revision ≤ 1, no MES event); otherwise kept.
+- records and instructions: created, or updated when a column changed.
+
+Running it twice changes nothing the second time. Keep the page open; ~1,000
+rows take a few minutes (rows are written one by one).
+
+## Power Automate (standard connectors)
+
+**Flow 1 — a photo batch has been read**
+1. Trigger: *SharePoint — When a file is created (properties only)*; site
+   Resero Operations AU, library Documents, folder
+   `/General/Planning/Data/PMDSOC/Photos` (include subfolders).
+2. Condition: *File name with extension* is equal to `read.json`.
+3. *Microsoft Teams — Post message in a chat or channel*, to the PMD
+   supervisors' chat: "SOC photos read: {Folder path}. Review in the MES →
+   SOC review" with a link to the PMD Operator page + `#/soc/review`.
+
+**Flow 2 — a SOC change needs approval**
+1. Trigger: *SharePoint — When an item is created*, list `PMD_SOCEvent`.
+2. Condition: `NeedsApproval` is equal to `Yes` and `State` is equal to
+   `Done`.
+3. Teams message: "SOC change on die {Die} / {Press} needs approval —
+   {SetBy}, {Reason}", with a link to `#/soc/{Press}/{Die}`.
+
+(If the item is created with State = Saving and set to Done a moment later,
+use *When an item is created or modified* and the same condition, plus a
+`trigger condition` on `NeedsApproval` to avoid repeats.)
+
+## External request
+
+The SOC page asks `api.open-meteo.com` for the current air temperature and
+humidity (no key, no personal data; cached 10 minutes, 6 s timeout). If it
+is blocked, the fields stay empty and can be typed in.
+
+## Tests (Node 18)
+
+The SharePoint Framework toolchain runs on Node 18; the root vitest 4 needs
+Node 20+, so `npm test` cannot start here. `npm run test:node18` runs the same
+suite with the vitest 3 that `assembly/` already installs
+(`vitest.node18.config.mjs`). On 2026-12-08: 1183 pass, 6 fail — none of them
+SOC: `tests/assembly-attendance.test.ts` (Node 18 has no `deflate-raw` in
+DecompressionStream) and two in `tests/maint.test.ts` (a 90-day window across
+a daylight-saving change is 0.5 h off).
+
+## Code map
+
+| File | What |
+|---|---|
+| `src/core/soc.ts` | pure rules: lookup order, diff, windows, history rows, event ids, search, photo checklist |
+| `src/core/soc-layout.ts` | renders a press's screen layout (`layouts.json` cell syntax) |
+| `src/dal/soc-export.ts` | row ↔ domain mapping, import rules |
+| `src/dal/sharepoint/soc.ts` | lists, ETag saves, folders, uploads, import |
+| `src/dal/memory-soc.ts` | demo backend (seed: dies 212/254/280/65, aliases 3597/689/1422) |
+| `src/dal/weather.ts` | Open-Meteo |
+| `src/ui/soc.ts`, `src/ui/soc-review.ts` | SOC page, supervisor review |
+| `src/ui/operator/photos.ts` | operator sheet 📷 → PMDSOC (`addSocPhoto`) |
+| `tests/soc*.test.ts` | core, layout, SharePoint (fake site) |

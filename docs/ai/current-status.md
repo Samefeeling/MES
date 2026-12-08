@@ -21,6 +21,10 @@ and the command to fix them (`npm install` / `npm run setup:assembly`).
 Deliberately not a `postinstall`: that would couple installing the
 dashboard to Assembly's registry being reachable.
 
+## SOC module (branch `claude/soc-module`, 2026-12-08, not committed)
+
+SOC button after Die # → `#/soc/<press>/<die>`; standards per die × press × part, history with conditions (Open-Meteo air temp/RH), photo batches to `PMDSOC/Photos`, supervisor review of AI readings, import of `PMDSOC/Export`. The operator sheet's 📷 photos now upload at once to `PMDSOC/Photos/<die>/<press>/<date> <Shift> <job>/` (job.json + PMD_SOCRead) instead of PMD_Production attachments, so the office PC can read them into PMD_SOCRecord. Tests on Node 18: `npm run test:node18` (vitest 3 from `assembly/`; root vitest 4 needs Node 20). See `/docs/SOC.md`. Verified on the memory backend in the browser (tablet size) and with `tests/soc*.test.ts` against the fake site. **Not yet done**: import into the real site, deploy, the two Power Automate flows, tower/chiller water temperature (waiting on sensors). The SOC page makes one external request (`api.open-meteo.com`).
+
 ## Done & working
 
 - Full operator sheet UI (Excel-style), trace view, breakdown cascade,

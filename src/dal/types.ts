@@ -2,6 +2,19 @@ import type { SavedShiftPlan } from '../core/kpi-attainment';
 import type { DieComponent } from '../core/die';
 import type { CalendarDay } from '../core/utilization';
 import type {
+  SocBundle,
+  SocEvent,
+  SocHistoryRow,
+  SocInstruction,
+  SocRead,
+  SocReadResult,
+  SocRecord,
+  SocSearch,
+  SocStandard,
+  SocWeather,
+} from '../core/soc';
+import type { SocLayouts } from '../core/soc-layout';
+import type {
   BdCode,
   BreakdownLogDetail,
   DieChangeLog,
@@ -285,8 +298,74 @@ export interface PmdDataLayer {
    *  (memory) can omit it. */
   getDeviceId?(): string;
 
+  // SOC — machine setting standards per die x press (x part). Optional as a
+  // group: a backend implements all of them or none (the SOC button is then
+  // hidden). See docs/SOC.md.
+  /** Standards, this press's records, instructions and recent events of one
+   *  die on one press. `partNum` picks the part standard when there is one. */
+  getSocBundle?(die: string, press: string, partNum?: string): Promise<SocBundle>;
+  /** Search every record (retired presses included unless told otherwise). */
+  searchSocRecords?(s: SocSearch): Promise<SocRecord[]>;
+  /** The press screen layouts (PMDSOC/Export/layouts.json, else the copy
+   *  bundled with the app). */
+  getSocLayouts?(): Promise<SocLayouts>;
+  /**
+   * Save one change: the event first (state Saving), then one history row per
+   * changed value, then the standard — refused with SocConflictError when the
+   * stored standard is no longer the one `expectedEtag` names (another iPad
+   * saved in between) — then the event is marked Done. A Note event has no
+   * standard. Returns the standard as stored (new etag) and the event.
+   */
+  saveSoc?(save: {
+    event: SocEvent;
+    history: SocHistoryRow[];
+    standard: SocStandard | null;
+  }): Promise<{ standard: SocStandard | null; event: SocEvent }>;
+  /** Recent events of a die (on every press), newest first. */
+  listSocEvents?(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]>;
+  /** Put a batch of SOC photos (compressed JPEGs) into PMDSOC/<folder> with
+   *  its job.json, and add the PMD_SOCRead row (Waiting). */
+  uploadSocPhotos?(read: SocRead, files: Array<{ name: string; data: Blob }>): Promise<SocRead>;
+  /** Add ONE photo to a batch folder (the operator sheet's 📷, during the
+   *  shift): the photo, then job.json with the folder's photo count, then the
+   *  PMD_SOCRead row — set back to Waiting, so photos added after a reading
+   *  are read too. Needs no signed-off row. */
+  addSocPhoto?(read: SocRead, file: { name: string; data: Blob }): Promise<SocRead>;
+  /** The photos in a folder of PMDSOC (relative path), for thumbnails. */
+  listSocPhotos?(folder: string): Promise<Array<{ name: string; url: string }>>;
+  /** Photo batches, newest first. */
+  listSocReads?(f?: { status?: SocRead['status'][]; die?: string }): Promise<SocRead[]>;
+  /** The batch's read.json once the reader has written it; null before. */
+  getSocReadResult?(read: SocRead): Promise<SocReadResult | null>;
+  /** Mark a batch Read / Accepted / Rejected. */
+  updateSocRead?(batchId: string, patch: Partial<Pick<SocRead, 'status' | 'reviewedBy' | 'reviewedAt' | 'eventId'>>): Promise<void>;
+  /** Air temperature / humidity now at the plant (Open-Meteo); null when it
+   *  cannot be had (offline, blocked). */
+  getWeatherNow?(): Promise<SocWeather | null>;
+  /** Supervisor: write PMDSOC/Export/*.json into the SOC lists. Never
+   *  overwrites a standard that has been edited or approved in the app. */
+  importSocExport?(onProgress?: (done: number, total: number, what: string) => void): Promise<SocImportResult>;
+  /** Special instructions of one die (every press). */
+  listSocInstructions?(die: string): Promise<SocInstruction[]>;
+
   // Identity
   whoAmI(): Promise<UserContext>;
+}
+
+export interface SocImportResult {
+  standards: { created: number; updated: number; kept: number };
+  records: { created: number; updated: number; same: number };
+  instructions: { created: number; updated: number; same: number };
+  built: string;
+  errors: string[];
+}
+
+/** Thrown by saveSoc when another device changed the standard first. */
+export class SocConflictError extends Error {
+  constructor(title: string) {
+    super(`${title} was changed on another device — reload it, then make your change again.`);
+    this.name = 'SocConflictError';
+  }
 }
 
 export type BackendKind = 'memory' | 'sharepoint';

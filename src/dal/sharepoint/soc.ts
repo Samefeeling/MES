@@ -1,0 +1,480 @@
+// SharePoint data layer — the SOC module: standards (PMD_SOC), events,
+// history, records, special instructions and photo batches, plus the PMDSOC
+// folder (photos, read.json, the export). Every list is created, and every
+// missing column added, the first time it is used. See docs/SOC.md.
+import { LISTS, SOC_COLUMNS, type SocColumn } from './schema';
+import { fetchThroughThrottle, toServerRelativePath } from './http';
+import { odataString } from './values';
+import { SharePointRecords } from './records';
+import { SocConflictError, type SocImportResult } from '../types';
+import type {
+  SocBundle,
+  SocEvent,
+  SocHistoryRow,
+  SocInstruction,
+  SocRead,
+  SocReadResult,
+  SocRecord,
+  SocSearch,
+  SocStandard,
+  SocWeather,
+} from '../../core/soc';
+import { isRetiredPress, otherPressCounts, searchRecords, socDieKey } from '../../core/soc';
+import type { SocLayouts } from '../../core/soc-layout';
+import bundledLayouts from '../soc-layouts.json';
+import {
+  SOC_VALUE_COLUMNS,
+  eventFromRow,
+  eventToRow,
+  importMayReplace,
+  instructionFromRow,
+  jobJson,
+  readFromRow,
+  readToRow,
+  recordFromRow,
+  standardFromRow,
+  standardToRow,
+} from '../soc-export';
+import { weatherNow } from '../weather';
+
+type SocList = keyof typeof SOC_COLUMNS;
+type Row = Record<string, unknown>;
+
+const DESCRIPTIONS: Record<SocList, string> = {
+  socStandard: 'SOC standards: one row per Die|Press|BASE or Die|Press|PartNum (MES SOC module).',
+  socEvent: 'SOC events: every save, note, approval, AI reading and import, with order, shift and weather.',
+  socHistory: 'SOC history: one row per changed value (EventId links the event).',
+  socRecord: 'SOC records: every digitised SOC sheet / SOC-T file (650T kept, Retired = Yes). Read-only.',
+  socRead: 'SOC photo batches waiting for / done with the reading (PMDSOC/Photos).',
+  socInstruction: 'Special instructions per die (and press / part).',
+};
+
+export class SharePointSoc extends SharePointRecords {
+  /** Per list: the columns it has, once it has been made ready. */
+  protected socLists = new Map<SocList, Promise<Set<string>>>();
+
+  /** Make a SOC list ready: create it when missing, add missing columns.
+   *  Resolves to every column name (title and internal) the list has. */
+  protected ensureSocList(key: SocList): Promise<Set<string>> {
+    const hit = this.socLists.get(key);
+    if (hit) return hit;
+    const p = this.provisionSocList(key).catch((e) => {
+      this.socLists.delete(key);
+      throw e;
+    });
+    this.socLists.set(key, p);
+    return p;
+  }
+
+  private async readFieldNames(list: string): Promise<Set<string> | null> {
+    try {
+      const env = await this.getJson<{ d: { results: Array<{ Title: string; InternalName: string }> } }>(
+        `${this.listUrl(list)}/fields?$filter=Hidden eq false&$select=Title,InternalName`,
+      );
+      return new Set(env.d.results.flatMap((f) => [f.Title, f.InternalName]));
+    } catch {
+      return null;
+    }
+  }
+
+  private async provisionSocList(key: SocList): Promise<Set<string>> {
+    const list = LISTS[key];
+    let present = await this.readFieldNames(list);
+    if (!present) {
+      if (!this.canWriteHook()) throw new Error(`${list} does not exist yet — open the SOC page on an iPad or as supervisor once to create it.`);
+      await this.post(`${this.siteUrl}/_api/web/lists`, {
+        __metadata: { type: 'SP.List' },
+        Title: list,
+        BaseTemplate: 100,
+        Description: DESCRIPTIONS[key],
+      });
+      console.info(`[pmd] ${list} list created (auto-provisioned)`);
+      present = (await this.readFieldNames(list)) ?? new Set(['Title']);
+    }
+    const missing = SOC_COLUMNS[key].filter((c) => !present!.has(c.name));
+    if (missing.length && this.canWriteHook()) {
+      for (const c of missing) await this.addSocColumn(list, c, present);
+    }
+    return present;
+  }
+
+  private async addSocColumn(list: string, c: SocColumn, present: Set<string>): Promise<void> {
+    const fieldsUrl = `${this.listUrl(list)}/fields`;
+    try {
+      await this.post(fieldsUrl, { __metadata: { type: 'SP.Field' }, Title: c.name, FieldTypeKind: c.kind });
+      present.add(c.name);
+      if (c.indexed) {
+        await this.post(
+          `${fieldsUrl}/getbyinternalnameortitle('${c.name}')`,
+          { __metadata: { type: 'SP.Field' }, Indexed: true },
+          '*',
+        ).catch((e) => console.warn(`[pmd] ${list}: could not index ${c.name}:`, e));
+      }
+    } catch (e) {
+      const again = await this.readFieldNames(list);
+      if (again?.has(c.name)) {
+        again.forEach((x) => present.add(x));
+        return;
+      }
+      console.warn(`[pmd] ${list}: could not add column ${c.name} — its values are not saved there`, e);
+    }
+  }
+
+  /** Only the columns the list has (a value for a missing one would fail the
+   *  whole write). */
+  private fit(row: Row, present: Set<string>): Row {
+    const out: Row = {};
+    for (const [k, v] of Object.entries(row)) {
+      if (k === 'Title' || present.has(k)) out[k] = v;
+    }
+    return out;
+  }
+
+  private async socItems(key: SocList, filter = ''): Promise<Row[]> {
+    await this.ensureSocList(key).catch(() => undefined);
+    try {
+      return await this.getAllItems<Row>(LISTS[key], filter ? `$filter=${encodeURIComponent(filter)}` : '');
+    } catch (e) {
+      if (/→ 404$/.test((e as Error).message)) return [];
+      throw e;
+    }
+  }
+
+  private async createSocItem(key: SocList, row: Row): Promise<Row> {
+    const present = await this.ensureSocList(key);
+    const list = LISTS[key];
+    const res = await this.post(`${this.listUrl(list)}/items`, {
+      __metadata: { type: await this.itemType(list) },
+      ...this.fit(row, present),
+    });
+    const j = (await res.json().catch(() => ({}))) as { d?: Row };
+    return j.d ?? {};
+  }
+
+  private async updateSocItem(key: SocList, id: number, row: Row, etag = '*'): Promise<string> {
+    const present = await this.ensureSocList(key);
+    const list = LISTS[key];
+    const res = await this.post(
+      `${this.listUrl(list)}/items(${id})`,
+      { __metadata: { type: await this.itemType(list) }, ...this.fit(row, present) },
+      etag,
+    );
+    return res.headers?.get?.('ETag') ?? '';
+  }
+
+  // ---- reads -------------------------------------------------------------
+
+  async getSocBundle(die: string, press: string, partNum = ''): Promise<SocBundle> {
+    const key = socDieKey(die);
+    const q = odataString(key);
+    const [stdRows, recRows, insRows, evRows] = await Promise.all([
+      this.socItems('socStandard', `ToolNum eq '${q}'`),
+      this.socItems('socRecord', `Die eq '${q}'`),
+      this.socItems('socInstruction', `Die eq '${q}'`),
+      this.socItems('socEvent', `Die eq '${q}'`),
+    ]);
+    const records = recRows.map(recordFromRow);
+    return {
+      die: key,
+      press,
+      partNum: partNum.trim().toUpperCase(),
+      standards: stdRows.map(standardFromRow).filter((s) => s.press === press),
+      records: records.filter((r) => r.press === press).sort((a, b) => b.date.localeCompare(a.date)),
+      otherPressRecords: otherPressCounts(records, press),
+      instructions: insRows.map(instructionFromRow),
+      events: evRows.map(eventFromRow).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50),
+    };
+  }
+
+  async searchSocRecords(s: SocSearch): Promise<SocRecord[]> {
+    // ~700 rows: read them all (columns that matter for the list) and search
+    // here — SharePoint's own text search is not reliable on these fields.
+    const words = s.q.trim().split(/\s+/);
+    const die = words.length === 1 && /^\d+[A-Za-z]?$/.test(words[0]) ? socDieKey(words[0]) : '';
+    const rows = await this.socItems('socRecord', die ? `Die eq '${odataString(die)}'` : '');
+    return searchRecords(rows.map(recordFromRow), s).slice(0, 200);
+  }
+
+  async listSocInstructions(die: string): Promise<SocInstruction[]> {
+    return (await this.socItems('socInstruction', `Die eq '${odataString(socDieKey(die))}'`)).map(instructionFromRow);
+  }
+
+  async listSocEvents(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]> {
+    const parts: string[] = [];
+    if (f.die) parts.push(`Die eq '${odataString(socDieKey(f.die))}'`);
+    if (f.press) parts.push(`Press eq '${odataString(f.press)}'`);
+    const rows = await this.socItems('socEvent', parts.join(' and '));
+    return rows.map(eventFromRow).sort((a, b) => b.at.localeCompare(a.at)).slice(0, f.limit ?? 100);
+  }
+
+  async getSocLayouts(): Promise<SocLayouts> {
+    if (this.socFolderPath) {
+      try {
+        const txt = await this.fetchSiteFile(`${this.socFolderPath}/Export/layouts.json`, 'SOC layouts');
+        const j = JSON.parse(txt) as SocLayouts;
+        if (j && j.layouts && j.sheet) return j;
+      } catch {
+        /* not exported yet — the bundled copy */
+      }
+    }
+    return bundledLayouts as unknown as SocLayouts;
+  }
+
+  async getWeatherNow(): Promise<SocWeather | null> {
+    return weatherNow();
+  }
+
+  // ---- save --------------------------------------------------------------
+
+  async saveSoc(save: { event: SocEvent; history: SocHistoryRow[]; standard: SocStandard | null }): Promise<{
+    standard: SocStandard | null;
+    event: SocEvent;
+  }> {
+    if (save.standard && isRetiredPress(save.standard.press)) {
+      throw new Error(`${save.standard.press} is retired — no standard can be saved for it.`);
+    }
+    const ev: SocEvent = { ...save.event, state: save.standard ? 'Saving' : 'Done' };
+    const created = await this.createSocItem('socEvent', eventToRow(ev));
+    const evId = Number(created.Id ?? created.ID);
+    for (const h of save.history) {
+      await this.createSocItem('socHistory', {
+        Title: `${h.eventId}|${h.field}`.slice(0, 255),
+        EventId: h.eventId,
+        SOCTitle: h.socTitle,
+        Die: h.die,
+        Press: h.press,
+        PartNum: h.partNum,
+        Scope: h.scope,
+        Field: h.field.slice(0, 255),
+        OldValue: h.oldValue.slice(0, 255),
+        NewValue: h.newValue.slice(0, 255),
+        ChangedAt: h.changedAt,
+        ChangedBy: h.changedBy.slice(0, 255),
+        Reason: h.reason,
+      });
+    }
+    let stored: SocStandard | null = null;
+    if (save.standard) {
+      const std = save.standard;
+      const present = await this.ensureSocList('socStandard');
+      const valueCols = new Set(SOC_VALUE_COLUMNS.filter((c) => present.has(c)));
+      const row = standardToRow(std, valueCols);
+      try {
+        if (std.id) {
+          const etag = await this.updateSocItem('socStandard', std.id, row, std.etag || '*');
+          stored = { ...std, etag: etag || undefined };
+          if (!etag) stored = await this.readStandard(std.title, std);
+        } else {
+          // A first save: refuse when another device stored the same title
+          // meanwhile (two iPads making the same part standard).
+          const exists = await this.socItems('socStandard', `Title eq '${odataString(std.title)}'`);
+          if (exists.length) throw new SocConflictError(std.title);
+          const d = await this.createSocItem('socStandard', row);
+          stored = { ...std, id: Number(d.Id ?? d.ID), etag: (d.__metadata as { etag?: string } | undefined)?.etag };
+        }
+      } catch (e) {
+        if (Number.isFinite(evId)) await this.updateSocItem('socEvent', evId, { State: 'Failed' }).catch(() => undefined);
+        if (e instanceof SocConflictError) throw e;
+        if (/POST 412/.test((e as Error).message)) throw new SocConflictError(std.title);
+        throw e;
+      }
+      if (Number.isFinite(evId)) await this.updateSocItem('socEvent', evId, { State: 'Done' });
+      ev.state = 'Done';
+    }
+    return { standard: stored, event: ev };
+  }
+
+  private async readStandard(title: string, fallback: SocStandard): Promise<SocStandard> {
+    const rows = await this.socItems('socStandard', `Title eq '${odataString(title)}'`);
+    return rows[0] ? standardFromRow(rows[0]) : fallback;
+  }
+
+  // ---- photos ------------------------------------------------------------
+
+  private encPath(p: string): string {
+    return toServerRelativePath(p)
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/')
+      .replace(/'/g, "''");
+  }
+
+  /** Make every folder of `rel` (relative to PMDSOC) exist. */
+  private async ensureSocFolder(rel: string): Promise<string> {
+    if (!this.socFolderPath) throw new Error('The SOC folder (PMDSOC) is not configured — set VITE_SOC_FOLDER_PATH or VITE_PLANNING_CSV_PATH.');
+    let path = toServerRelativePath(this.socFolderPath);
+    for (const seg of rel.split('/').filter(Boolean)) {
+      path += '/' + seg;
+      await this.post(`${this.siteUrl}/_api/web/folders`, { __metadata: { type: 'SP.Folder' }, ServerRelativeUrl: path }).catch(
+        (e) => {
+          // An existing folder answers OK on most tenants; anything else is
+          // left to the upload to report.
+          console.debug('[pmd] folder', path, (e as Error).message);
+        },
+      );
+    }
+    return path;
+  }
+
+  private async uploadFile(folder: string, name: string, data: Blob | string): Promise<void> {
+    this.writesStarted++;
+    const digest = await this.getDigest();
+    const url = `${this.siteUrl}/_api/web/GetFolderByServerRelativeUrl('${this.encPath(folder)}')/Files/add(url='${encodeURIComponent(name).replace(/'/g, "''")}',overwrite=true)`;
+    const res = await fetchThroughThrottle(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json;odata=verbose', 'X-RequestDigest': digest },
+      body: data,
+    });
+    if (!res.ok) throw new Error(`Upload of ${name} failed (${res.status})`);
+  }
+
+  async uploadSocPhotos(read: SocRead, files: Array<{ name: string; data: Blob }>): Promise<SocRead> {
+    const folder = await this.ensureSocFolder(read.photosFolder);
+    for (const f of files) await this.uploadFile(folder, f.name, f.data);
+    const r: SocRead = { ...read, photoCount: files.length, status: 'Waiting' };
+    // job.json last: the reader takes a batch only once it is there, so it
+    // never starts on half the photos.
+    await this.uploadFile(folder, 'job.json', new Blob([jobJson(r)], { type: 'application/json' }));
+    await this.upsertSocRead(r);
+    return r;
+  }
+
+  private async upsertSocRead(r: SocRead): Promise<void> {
+    const rows = await this.socItems('socRead', `BatchId eq '${odataString(r.batchId)}'`);
+    const id = Number(rows[0]?.Id ?? rows[0]?.ID);
+    if (Number.isFinite(id)) await this.updateSocItem('socRead', id, readToRow(r));
+    else await this.createSocItem('socRead', readToRow(r));
+  }
+
+  async addSocPhoto(read: SocRead, file: { name: string; data: Blob }): Promise<SocRead> {
+    const folder = await this.ensureSocFolder(read.photosFolder);
+    await this.uploadFile(folder, file.name, file.data);
+    const photos = await this.listSocPhotos(read.photosFolder).catch(() => []);
+    const r: SocRead = { ...read, photoCount: Math.max(photos.length, 1), status: 'Waiting', reviewedBy: '', reviewedAt: '', eventId: '' };
+    await this.uploadFile(folder, 'job.json', new Blob([jobJson(r)], { type: 'application/json' }));
+    await this.upsertSocRead(r);
+    return r;
+  }
+
+  async listSocPhotos(folder: string): Promise<Array<{ name: string; url: string }>> {
+    if (!this.socFolderPath) return [];
+    const path = `${toServerRelativePath(this.socFolderPath)}/${folder}`;
+    try {
+      const env = await this.getJson<{ d: { results: Array<{ Name: string; ServerRelativeUrl: string }> } }>(
+        `${this.siteUrl}/_api/web/GetFolderByServerRelativeUrl('${this.encPath(path)}')/Files?$select=Name,ServerRelativeUrl`,
+      );
+      return env.d.results
+        .filter((f) => /\.(jpe?g|png|heic|webp)$/i.test(f.Name))
+        .map((f) => ({ name: f.Name, url: f.ServerRelativeUrl }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      return []; // no folder yet
+    }
+  }
+
+  async listSocReads(f?: { status?: SocRead['status'][]; die?: string }): Promise<SocRead[]> {
+    const parts: string[] = [];
+    if (f?.die) parts.push(`Die eq '${odataString(socDieKey(f.die))}'`);
+    if (f?.status?.length) parts.push('(' + f.status.map((s) => `Status eq '${s}'`).join(' or ') + ')');
+    const rows = await this.socItems('socRead', parts.join(' and '));
+    return rows.map(readFromRow).sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+  }
+
+  async getSocReadResult(read: SocRead): Promise<SocReadResult | null> {
+    if (!this.socFolderPath) return null;
+    try {
+      const txt = await this.readSiteFile(`${this.socFolderPath}/${read.photosFolder}/read.json`, 'SOC reading');
+      return JSON.parse(txt) as SocReadResult;
+    } catch {
+      return null;
+    }
+  }
+
+  async updateSocRead(batchId: string, patch: Partial<Pick<SocRead, 'status' | 'reviewedBy' | 'reviewedAt' | 'eventId'>>): Promise<void> {
+    const rows = await this.socItems('socRead', `BatchId eq '${odataString(batchId)}'`);
+    const id = Number(rows[0]?.Id ?? rows[0]?.ID);
+    if (!Number.isFinite(id)) return;
+    const row: Row = {};
+    if (patch.status) row.Status = patch.status;
+    if (patch.reviewedBy !== undefined) row.ReviewedBy = patch.reviewedBy;
+    if (patch.reviewedAt !== undefined) row.ReviewedAt = patch.reviewedAt;
+    if (patch.eventId !== undefined) row.EventId = patch.eventId;
+    await this.updateSocItem('socRead', id, row);
+  }
+
+  // ---- import ------------------------------------------------------------
+
+  async importSocExport(onProgress?: (done: number, total: number, what: string) => void): Promise<SocImportResult> {
+    if (!this.socFolderPath) throw new Error('The SOC folder (PMDSOC) is not configured.');
+    const read = async <T>(name: string): Promise<T> =>
+      JSON.parse(await this.readSiteFile(`${this.socFolderPath}/Export/${name}`, `SOC export ${name}`)) as T;
+    const manifest = await read<{ schema: number; built: string; counts: Record<string, number> }>('manifest.json');
+    if (manifest.schema !== 1) throw new Error(`SOC export schema ${manifest.schema} is newer than this app understands.`);
+    const socRows = await read<Row[]>('PMD_SOC.json');
+    const recRows = await read<Row[]>('PMD_SOCRecord.json');
+    const insRows = await read<Row[]>('PMD_SpecialInstructions.json');
+    const total = socRows.length + recRows.length + insRows.length;
+    let done = 0;
+    const tick = (what: string): void => {
+      done++;
+      if (onProgress && (done % 10 === 0 || done === total)) onProgress(done, total, what);
+    };
+    const result: SocImportResult = {
+      standards: { created: 0, updated: 0, kept: 0 },
+      records: { created: 0, updated: 0, same: 0 },
+      instructions: { created: 0, updated: 0, same: 0 },
+      built: manifest.built,
+      errors: [],
+    };
+    const byTitle = (rows: Row[]): Map<string, Row> => new Map(rows.map((r) => [String(r.Title ?? ''), r]));
+
+    // Standards: create missing; replace only rows nobody has touched in the app.
+    const present = await this.ensureSocList('socStandard');
+    const valueCols = new Set(SOC_VALUE_COLUMNS.filter((c) => present.has(c)));
+    const stored = byTitle(await this.socItems('socStandard'));
+    for (const r of socRows) {
+      const title = String(r.Title);
+      try {
+        const incoming = standardFromRow(r);
+        if (isRetiredPress(incoming.press)) continue;
+        const cur = stored.get(title);
+        if (!cur) {
+          await this.createSocItem('socStandard', standardToRow(incoming, valueCols));
+          result.standards.created++;
+        } else if (importMayReplace(standardFromRow(cur))) {
+          await this.updateSocItem('socStandard', Number(cur.Id ?? cur.ID), standardToRow(incoming, valueCols));
+          result.standards.updated++;
+        } else result.standards.kept++;
+      } catch (e) {
+        result.errors.push(`${title}: ${(e as Error).message}`);
+      }
+      tick('standards');
+    }
+
+    // Records and instructions: create missing, update changed.
+    const sync = async (key: 'socRecord' | 'socInstruction', rows: Row[], bucket: { created: number; updated: number; same: number }): Promise<void> => {
+      const cols = await this.ensureSocList(key);
+      const have = byTitle(await this.socItems(key));
+      for (const r of rows) {
+        const title = String(r.Title);
+        try {
+          const cur = have.get(title);
+          if (!cur) {
+            await this.createSocItem(key, r);
+            bucket.created++;
+          } else if (Object.keys(r).some((k) => k !== 'Title' && cols.has(k) && String(cur[k] ?? '') !== String(r[k] ?? ''))) {
+            await this.updateSocItem(key, Number(cur.Id ?? cur.ID), r);
+            bucket.updated++;
+          } else bucket.same++;
+        } catch (e) {
+          result.errors.push(`${title}: ${(e as Error).message}`);
+        }
+        tick(key === 'socRecord' ? 'records' : 'instructions');
+      }
+    };
+    await sync('socRecord', recRows, result.records);
+    await sync('socInstruction', insRows, result.instructions);
+    return result;
+  }
+}

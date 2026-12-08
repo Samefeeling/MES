@@ -36,6 +36,7 @@ import type {
   UserContext,
 } from '../types';
 import type { PmdDataLayer } from './types';
+import { MemorySocStore } from './memory-soc';
 import {
   bdLabelFor,
   decodeBreakdownCauseMap,
@@ -90,6 +91,22 @@ export class MemoryDataLayer implements PmdDataLayer {
    *  SharePoint attachment URLs, so the 📷 flow is testable in dev. */
   private photos = new Map<string, Array<{ name: string; url: string }>>();
   private diePhotos = new Map<string, Array<{ name: string; url: string }>>();
+  /** SOC standards, records, events and photo batches (demo data). */
+  readonly soc = new MemorySocStore();
+  getSocBundle = this.soc.getSocBundle.bind(this.soc);
+  searchSocRecords = this.soc.searchSocRecords.bind(this.soc);
+  getSocLayouts = this.soc.getSocLayouts.bind(this.soc);
+  saveSoc = this.soc.saveSoc.bind(this.soc);
+  listSocEvents = this.soc.listSocEvents.bind(this.soc);
+  uploadSocPhotos = this.soc.uploadSocPhotos.bind(this.soc);
+  addSocPhoto = this.soc.addSocPhoto.bind(this.soc);
+  listSocPhotos = this.soc.listSocPhotos.bind(this.soc);
+  listSocReads = this.soc.listSocReads.bind(this.soc);
+  getSocReadResult = this.soc.getSocReadResult.bind(this.soc);
+  updateSocRead = this.soc.updateSocRead.bind(this.soc);
+  getWeatherNow = this.soc.getWeatherNow.bind(this.soc);
+  importSocExport = this.soc.importSocExport.bind(this.soc);
+  listSocInstructions = this.soc.listSocInstructions.bind(this.soc);
 
   constructor(now: Date = new Date()) {
     this.machines = seedMachines();
