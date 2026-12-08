@@ -19,7 +19,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../../core/soc';
-import { isRetiredPress, otherPressCounts, searchRecords, socDieKey } from '../../core/soc';
+import { isRetiredPress, otherPressCounts, otherRecordsOf, searchRecords, socDieKey } from '../../core/soc';
 import type { SocLayouts } from '../../core/soc-layout';
 import bundledLayouts from '../soc-layouts.json';
 import {
@@ -181,6 +181,7 @@ export class SharePointSoc extends SharePointRecords {
       standards: stdRows.map(standardFromRow).filter((s) => s.press === press),
       records: records.filter((r) => r.press === press).sort((a, b) => b.date.localeCompare(a.date)),
       otherPressRecords: otherPressCounts(records, press),
+      otherRecords: otherRecordsOf(records, press),
       instructions: insRows.map(instructionFromRow),
       events: evRows.map(eventFromRow).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50),
     };

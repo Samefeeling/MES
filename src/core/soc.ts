@@ -288,6 +288,8 @@ export interface SocBundle {
   records: SocRecord[];
   /** How many records this die has on other presses (650T included). */
   otherPressRecords: Array<{ press: string; count: number; latest: string; retired: boolean }>;
+  /** The die's records on the other presses (650T included), shop-floor press order, newest first — for "Copy from". */
+  otherRecords?: SocRecord[];
   instructions: SocInstruction[];
   events: SocEvent[];
 }
@@ -751,6 +753,11 @@ export function searchRecords(records: readonly SocRecord[], s: SocSearch): SocR
 }
 
 /** Count a die's records per press other than `press`. */
+/** Records of other presses, in shop-floor press order (650T last), newest first. */
+export function otherRecordsOf(records: readonly SocRecord[], press: string): SocRecord[] {
+  return records.filter((r) => r.press !== press).sort((a, b) => pressRank(a.press) - pressRank(b.press) || b.date.localeCompare(a.date));
+}
+
 export function otherPressCounts(
   records: readonly SocRecord[],
   press: string,

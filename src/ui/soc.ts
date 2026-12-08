@@ -291,7 +291,8 @@ function settingTab(): string {
               .join(' · ')}</p><p>A setting from another press can be used as a starting point — a supervisor confirms it, and the first shots are a trial.</p>`
           : ''
       }
-      <button type="button" class="btn-primary-big" data-go-search>Search SOC history</button>
+      ${others.length ? `<button type="button" class="btn-primary-big" data-basis>Copy from another press…</button>` : ''}
+      <button type="button" class="${others.length ? 'btn-ghost-big' : 'btn-primary-big'}" data-go-search>Search SOC history</button>
       <button type="button" class="btn-ghost-big" data-photos>Take SOC photos</button>
     </section>`;
   }
@@ -468,7 +469,7 @@ function actions(): string {
   const canApprove = sv && (std.status !== 'Approved' || !std.id);
   return `<div class="soc-actions">
     <button type="button" class="btn-primary-big" data-edit>Adjust / record setting</button>
-    <button type="button" class="btn-ghost-big" data-basis>Start from a record…</button>
+    <button type="button" class="btn-ghost-big" data-basis>Copy from…</button>
     ${canApprove ? `<button type="button" class="btn-ghost-big soc-approve" data-approve>Approve as standard</button>` : ''}
     <button type="button" class="btn-ghost-big" data-note>Add note</button>
   </div>`;
@@ -712,12 +713,17 @@ function useRecord(r: SocRecord): void {
   paint();
 }
 
+/** "Copy from…": any record of this die — this press first, then the other presses in shop-floor order
+ *  (a record of another press goes through the cross-press confirmation). */
 function openBasisDialog(): void {
   const s = S!;
-  const recs = s.bundle!.records;
-  const mc = openModal(`<div class="soc-modal"><h3>Start from a record of ${escapeHtml(s.route.press)}</h3>
-    ${recs.length ? `<ul class="soc-results">${recs.map((r) => `<li><button type="button" class="soc-link" data-pick="${escapeHtml(r.recordId)}">${escapeHtml(r.date || '—')} · ${escapeHtml(r.kind)}${r.setBy ? ' · ' + escapeHtml(r.setBy) : ''}${r.recordId === s.base?.basisRecord ? ' (current basis)' : ''}</button></li>`).join('')}</ul>` : '<p>No records on this press.</p>'}
-    <p class="soc-mu">For another press's records use Search.</p>
+  const others = s.bundle!.otherRecords ?? [];
+  const recs = [...s.bundle!.records, ...others];
+  const li = (r: SocRecord): string =>
+    `<li><button type="button" class="soc-link" data-pick="${escapeHtml(r.recordId)}">${r.press !== s.route.press ? `<b>${escapeHtml(r.press)}</b>${isRetiredPress(r.press) ? ' (scrapped)' : ''} · ` : ''}${escapeHtml(r.date || '—')}${r.setBy ? ' · ' + escapeHtml(r.setBy) : ''} ${devChips(r)}${r.recordId === s.base?.basisRecord ? ' (current basis)' : ''}</button></li>`;
+  const mc = openModal(`<div class="soc-modal"><h3>Copy from a record of die ${escapeHtml(s.route.die)}</h3>
+    ${s.bundle!.records.length ? `<div class="soc-h">${escapeHtml(s.route.press)}</div><ul class="soc-results">${s.bundle!.records.map(li).join('')}</ul>` : `<p>No records on ${escapeHtml(s.route.press)}.</p>`}
+    ${others.length ? `<div class="soc-h">Other presses — settings differ: confirm before use</div><ul class="soc-results">${others.map(li).join('')}</ul>` : ''}
     <div class="soc-modal-btns"><button type="button" class="btn-ghost-big" data-x>Close</button></div></div>`);
   mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
   mc.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) =>
@@ -793,7 +799,7 @@ function openSaveDialog(): void {
       <label>Shift<select name="shift">${['Day', 'Afternoon', 'Night'].map((x) => `<option${x === c.shift ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <label>Crew<input name="crew" value="${escapeHtml(c.crew)}"></label>
       <label>Reason<select name="reasonCode"><option></option>${REASONS.map((r) => `<option>${r}</option>`).join('')}</select></label>
-      <label class="soc-wide">Notes<input name="reason" placeholder="What and why"></label>
+      <label class="soc-wide">Notes<input name="reason" placeholder="What and why" value="${escapeHtml(s.ctx?.colour ? `Colour: ${s.ctx.colour}` : '')}"></label>
     </fieldset>
     <fieldset class="soc-grid2"><legend>Conditions ${s.weather ? `<span class="soc-mu">(weather ${escapeHtml(s.weather.source)})</span>` : ''}</legend>
       ${numIn('airTemp', 'Air temp', c.airTemp, '°C')}${numIn('rh', 'Humidity', c.rh, '%')}

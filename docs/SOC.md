@@ -166,6 +166,32 @@ record (`soct_manual`) and a `read.json` (`source: manual`, to review). These
 reach the MES as records through the export and import below; the lookup page
 writes no SharePoint list rows itself.
 
+- **New die** takes the die from PMD_DieMaster (`Die Master.xlsx`, the list
+  export the build reads) with its description; a die not in the list is
+  refused. If the die ran on another press, its newest record is copied
+  (device settings only for screen values — another press's screen values do
+  not fit) with "check every value on this press"; **Copy from** picks any
+  record of the die, or empty screens.
+- **Prefill**: Set by = the last name used on this PC (list: PMD_Operator
+  export, else the setters on the records); Job no. / Product = the job running
+  on the press now in `Planning.csv` (the MES job list); Note = ActualColor from
+  PMD_ProductDieColor. Without a PMD_ProductDieColor export the job cannot be
+  matched to the die, so the running job is offered as a guess ("check it").
+  Exports go next to Die Master.xlsx: `SOC_pages/PMD_ProductDieColor.xlsx|csv`,
+  `PMD_Operator.xlsx|csv`.
+- **✎ Edit** corrects the record shown, without a Supervisor (many people
+  correct the digitised data at first). Only the changed values are saved
+  (`manual.json` with `corrects` + `delta`); `intake.py import` logs them in
+  `_vision/corrections.json`, the build applies them over readings and
+  auto-resolutions, and the record keeps a `corrected` log. Undo removes a
+  correction from the PC before it is imported.
+
+In the MES SOC page the same: Set by / job / product come from the operator
+order, the save note is prefilled with `Colour: <ActualColor>`, and **Copy
+from…** lists the die's records on this press, then the other presses in
+shop-floor order (`otherRecords` in the bundle); a record of another press
+still needs the cross-press confirmation.
+
 ## Importing the SOC data
 
 `#/soc/review` → **Import SOC data** (supervisor). Reads `PMDSOC/Export`,

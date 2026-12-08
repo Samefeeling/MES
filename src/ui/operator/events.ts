@@ -129,6 +129,7 @@ export function wire(): void {
       jobNumber: S!.selJob,
       partNumber: o?.partNumber ?? '',
       product: o?.partDescription ?? '',
+      colour: (o?.partNumber && S!.dieColors.get(o.partNumber.trim().toUpperCase())?.name) || '',
     });
     window.location.hash = socHref(S!.mc, die, o?.partNumber ?? '', S!.selJob);
   });

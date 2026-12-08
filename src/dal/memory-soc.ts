@@ -15,7 +15,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../core/soc';
-import { dewPoint, isRetiredPress, otherPressCounts, searchRecords, socDieKey } from '../core/soc';
+import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, searchRecords, socDieKey } from '../core/soc';
 import type { SocLayouts } from '../core/soc-layout';
 import { SocConflictError, type SocImportResult } from './types';
 import { instructionFromRow, recordFromRow, standardFromRow } from './soc-export';
@@ -73,6 +73,7 @@ export class MemorySocStore {
       standards: clone(standards),
       records: recs.filter((r) => r.press === press).sort((a, b) => b.date.localeCompare(a.date)),
       otherPressRecords: otherPressCounts(recs, press),
+      otherRecords: clone(otherRecordsOf(recs, press)),
       instructions: this.relabel(this.instructions.filter((i) => i.die === real), key),
       events: clone(this.events.filter((e) => e.die === key).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50)),
     };

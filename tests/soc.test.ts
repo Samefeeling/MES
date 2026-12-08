@@ -3,6 +3,7 @@ import {
   applyChanges,
   equipKey,
   labelOf,
+  otherRecordsOf,
   pressRank,
   recordDevices,
   checkSave,
@@ -294,6 +295,16 @@ describe('SOC record chips and press order', () => {
     expect(recordDevices({ values: { HR_Zone2: 230, Gas_Delay: 1.2 }, ms: {} })).toEqual(['dme', 'gas']);
     expect(recordDevices({ values: { HR_Zone1: 0 }, ms: { 'Robot cell > Hot Gun': ['On'], 'Valve gate > Gate 1 DEL': ['0.5'] } })).toEqual(['robot', 'vg']);
     expect(recordDevices({ values: {}, ms: {} })).toEqual([]);
+  });
+  it('lists the die on other presses for Copy from: press order, newest first, 650T last', () => {
+    const recs = [
+      rec({ recordId: 'a', press: '320T', date: '2024-01-01' }),
+      rec({ recordId: 'b', press: '650T', date: '2026-01-01' }),
+      rec({ recordId: 'c', press: '1600T', date: '2020-01-01' }),
+      rec({ recordId: 'd', press: '1600T', date: '2023-01-01' }),
+      rec({ recordId: 'e', press: '850T', date: '2026-05-01' }),
+    ];
+    expect(otherRecordsOf(recs, '850T').map((r) => r.recordId)).toEqual(['d', 'c', 'a', 'b']);
   });
   it('orders presses 1600T, 1300T, Batt1, Batt2, 850T, 550T, 320T, 150T, 125T', () => {
     const order = ['125T', '850T', 'Batt2', '1600T', '150T', '320T', 'Batt1', '550T', '1300T'].sort((a, b) => pressRank(a) - pressRank(b));

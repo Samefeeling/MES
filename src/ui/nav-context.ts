@@ -26,6 +26,8 @@ export interface SocContext extends DieNoteContext {
   jobNumber: string;
   partNumber: string;
   product: string;
+  /** PMD_ProductDieColor.ActualColor of the part ('' when not recorded): prefills the SOC note. */
+  colour?: string;
 }
 
 let socPending: SocContext | null = null;
