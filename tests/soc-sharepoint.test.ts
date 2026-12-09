@@ -101,34 +101,6 @@ describe('SharePoint SOC', () => {
     expect(JSON.parse(String(site.rows('PMD_SOC')[0].ValuesJson)).Inj1_SPD).toBe(32);
   });
 
-  it('after the one-off import, a newer export still shows; a standard saved in the MES does not move', async () => {
-    await dal().importSocExport();
-    const ids = site.rows('PMD_SOC').map((r) => Number(r.Id ?? r.ID));
-    // the office PC writes a newer export: the standard and the record change
-    const soc = [{ Title: '212|850T|BASE', ToolNum: '212', Machine: '850T', Variant: 'BASE', PartNum: '', Product: 'Viva Seat', Status: 'Provisional', Revision: 1, BasisRecord: 'SOC-T/212/x', Inj1_SPD: 33, Cooling: 90, MSJson: '{}', EquipJson: '{}' }];
-    const rec = [{ Title: 'SOC-T/212/x', RecordId: 'SOC-T/212/x', Die: '212', Press: '850T', Retired: false, Date: '2026-03-10', Kind: 'SOC-T', ValuesJson: '{"Inj1_SPD":33}', UnitsJson: '{}', MSJson: '{}', FlagsJson: '{}', Notes: 'read again' }];
-    site.seedFile(`${PMDSOC}/Export/manifest.json`, JSON.stringify({ schema: 1, built: '2026-12-09 16:00', counts: {} }));
-    site.seedFile(`${PMDSOC}/Export/PMD_SOC.json`, JSON.stringify(soc));
-    site.seedFile(`${PMDSOC}/Export/PMD_SOCRecord.json`, JSON.stringify(rec));
-    const a = dal();
-    const b = await a.getSocBundle('212', '850T');
-    expect(b.standards).toHaveLength(1);
-    expect(b.standards[0].values.Inj1_SPD).toBe(33);
-    expect(b.standards[0].id).toBe(ids[0]); // a save updates the same item
-    expect(b.records.find((r) => r.recordId === 'SOC-T/212/x')?.values.Inj1_SPD).toBe(33);
-    // saved in the MES: the list row wins from now on
-    const cur = pickSoc(b).standard!;
-    const next = applyChanges(cur, [{ key: 'Inj1_SPD', from: 33, to: 35 }]);
-    const changes = socDiff(cur, next);
-    const ev = eventFromRow({ Title: 'SOC-M1', EventType: 'Adjust', Die: '212', Press: '850T', SOCTitle: cur.title, At: '2026-12-09T17:00:00', SetBy: 'Karl' });
-    ev.changes = changes;
-    await a.saveSoc({ event: ev, history: historyRows(ev, changes), standard: { ...next, revision: 2, lastEventId: 'SOC-M1' } });
-    const after = await dal().getSocBundle('212', '850T');
-    expect(after.standards).toHaveLength(1);
-    expect(after.standards[0].values.Inj1_SPD).toBe(35);
-    expect(site.rows('PMD_SOC')).toHaveLength(1);
-  });
-
   it('says why when the export cannot be read', async () => {
     const b = await new SharePointDataLayer({ siteUrl: SITE, socFolderPath: '/sites/pmd/Shared Documents/Nowhere' }).getSocBundle('212', '850T');
     expect(b.records).toEqual([]);

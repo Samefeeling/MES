@@ -49,35 +49,10 @@ interface SocExportRows {
 }
 
 /** Rows of the lists first, then export rows whose Title no list row has. */
-/**
- * List rows and export rows of the same Title as one row each. A list row
- * wins unless `exportWins` says it is only an old copy of the export (an
- * imported record, or a standard never touched in the MES): then the
- * export's values show, under the list row's Id and ETag so a save still
- * updates that item instead of adding a second one.
- */
-function mergeByTitle(listRows: Row[], exportRows: Row[], exportWins: (listRow: Row) => boolean = () => false): Row[] {
-  const fromExport = new Map(exportRows.map((r) => [String(r.Title ?? ''), r]));
-  const out: Row[] = [];
-  for (const l of listRows) {
-    const e = fromExport.get(String(l.Title ?? ''));
-    fromExport.delete(String(l.Title ?? ''));
-    if (!e || !exportWins(l)) {
-      out.push(l);
-      continue;
-    }
-    const keep: Row = {};
-    for (const k of ['Id', 'ID', '__metadata']) if (l[k] !== undefined) keep[k] = l[k];
-    // the export row alone: the copy's own columns (ValuesJson…) are as old as it is
-    out.push({ ...e, ...keep });
-  }
-  return out.concat([...fromExport.values()]);
+function mergeByTitle(listRows: Row[], exportRows: Row[]): Row[] {
+  const have = new Set(listRows.map((r) => String(r.Title ?? '')));
+  return listRows.concat(exportRows.filter((r) => !have.has(String(r.Title ?? ''))));
 }
-
-/** Records and instructions are written only from the export: its row is current. */
-const always = (): boolean => true;
-/** A standard row still as imported (Provisional, revision ≤ 1, no MES event). */
-const untouchedStandard = (r: Row): boolean => importMayReplace(standardFromRow(r));
 
 const dieOf = (v: unknown): string => socDieKey(v === null || v === undefined ? '' : String(v));
 
@@ -292,10 +267,9 @@ export class SharePointSoc extends SharePointRecords {
     const stdRows = mergeByTitle(
       stdList,
       (x?.standards ?? []).filter((r) => dieOf(r.ToolNum ?? String(r.Title ?? '').split('|')[0]) === key),
-      untouchedStandard,
     );
-    const recRows = mergeByTitle(recList, (x?.records ?? []).filter((r) => dieOf(r.Die) === key), always);
-    const insRows = mergeByTitle(insList, (x?.instructions ?? []).filter((r) => dieOf(r.Die) === key), always);
+    const recRows = mergeByTitle(recList, (x?.records ?? []).filter((r) => dieOf(r.Die) === key));
+    const insRows = mergeByTitle(insList, (x?.instructions ?? []).filter((r) => dieOf(r.Die) === key));
     const records = recRows.map(recordFromRow);
     return {
       die: key,
@@ -322,7 +296,7 @@ export class SharePointSoc extends SharePointRecords {
       this.readSocExport(),
     ]);
     const fromExport = (exp.value?.records ?? []).filter((r) => !die || dieOf(r.Die) === die);
-    return searchRecords(mergeByTitle(listRows, fromExport, always).map(recordFromRow), s).slice(0, 200);
+    return searchRecords(mergeByTitle(listRows, fromExport).map(recordFromRow), s).slice(0, 200);
   }
 
   async listSocInstructions(die: string): Promise<SocInstruction[]> {
@@ -331,7 +305,7 @@ export class SharePointSoc extends SharePointRecords {
       this.socItems('socInstruction', `Die eq '${odataString(key)}'`),
       this.readSocExport(),
     ]);
-    return mergeByTitle(listRows, (exp.value?.instructions ?? []).filter((r) => dieOf(r.Die) === key), always).map(instructionFromRow);
+    return mergeByTitle(listRows, (exp.value?.instructions ?? []).filter((r) => dieOf(r.Die) === key)).map(instructionFromRow);
   }
 
   async listSocEvents(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]> {

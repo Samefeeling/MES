@@ -274,7 +274,7 @@ function paint(): void {
     ${header()}
     <nav class="soc-tabs">${tabs
       .map(([k, l]) => `<button type="button" data-tab="${k}" class="${s.tab === k ? 'on' : ''}">${escapeHtml(l)}</button>`)
-      .join('')}${isSupervisor() ? '<a class="soc-tablink" href="#/soc/review">Review</a>' : ''}</nav>
+      .join('')}${isSupervisor() ? '<a class="soc-tablink" href="#/soc/review">Review &amp; import</a>' : ''}</nav>
     <div class="soc-body">${s.tab === 'setting' ? settingTab() : s.tab === 'history' ? historyTab() : s.tab === 'search' ? searchTab() : photosTab()}</div>
     ${editing ? editBar() : ''}
   </div>`;
@@ -683,11 +683,7 @@ function photosTab(): string {
   const list = photoChecklist(s.route.press, !!s.layouts && robotOn(s.layouts, s.route.press, localIso(new Date()).slice(0, 10)));
   return `<section class="soc-photos"><p>Photograph each screen of <b>${escapeHtml(s.route.press)}</b> (and the hot runner / gas controllers). The photos go to PMDSOC; the reading comes back for a supervisor to check — nothing changes until it is accepted.</p>
     <ol class="soc-check">${list.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ol>
-    <div class="soc-photo-btns">
-      <label class="btn-primary-big soc-file">📷 ${s.photos.length ? 'Take another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-photo-input hidden></label>
-      <label class="btn-primary-big soc-file soc-file-lib">🖼 Pick several from Photos<input type="file" accept="image/*" multiple data-photo-input hidden></label>
-    </div>
-    <p class="soc-mu">The camera takes one photo per tap and adds it to this batch — tap again for the next screen. Or take all the screens with the iPad Camera app first, then pick them together from Photos. Nothing is sent until “Send … for reading”.</p>
+    <label class="btn-primary-big soc-file">📷 Add photos<input type="file" accept="image/*" capture="environment" multiple data-photo-input hidden></label>
     <div class="soc-thumbs">${s.photos.map((p, i) => `<figure><img src="${p}" alt=""><button type="button" data-photo-del="${i}">✕</button></figure>`).join('')}</div>
     ${s.photos.length ? `<button type="button" class="btn-save" data-photo-upload>Send ${s.photos.length} photo(s) for reading</button>` : ''}
     <div class="soc-h">Batches of this die</div><div data-batches class="soc-mu">…</div></section>`;
@@ -752,14 +748,7 @@ function wire(): void {
   });
   q('[data-use-rec]')?.addEventListener('click', () => useRecord(s.viewRecord!));
   all('[data-restore]').forEach((b) => b.addEventListener('click', () => restoreVersion(b.dataset.restore!)));
-  all('[data-photo-input]').forEach((el) =>
-    el.addEventListener('change', (e) => {
-      const input = e.target as HTMLInputElement;
-      const files = input.files ? [...input.files] : [];
-      input.value = ''; // the same photo can be picked again
-      void addPhotos(files);
-    }),
-  );
+  q<HTMLInputElement>('[data-photo-input]')?.addEventListener('change', (e) => void addPhotos((e.target as HTMLInputElement).files));
   all('[data-photo-del]').forEach((b) =>
     b.addEventListener('click', () => {
       s.photos.splice(Number(b.dataset.photoDel), 1);
@@ -1136,10 +1125,10 @@ function openNoteDialog(): void {
 
 // ---- photos --------------------------------------------------------------
 
-async function addPhotos(files: File[]): Promise<void> {
+async function addPhotos(files: FileList | null): Promise<void> {
   const s = S!;
-  if (!files.length) return;
-  for (const f of files) {
+  if (!files) return;
+  for (const f of [...files]) {
     try {
       // 2200 px: the small print on a press screen must stay readable.
       s.photos.push(await compressPhoto(f, 2200, 0.8));

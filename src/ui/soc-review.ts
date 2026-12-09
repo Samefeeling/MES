@@ -14,9 +14,13 @@ export async function renderSocReview(dal: PmdDataLayer, host: HTMLElement): Pro
     host.innerHTML = '<div class="soc"><div class="soc-banner soc-warn">SOC review is for supervisors — sign in with 🔓 Supervisor first.</div></div>';
     return;
   }
-  host.innerHTML = `<div class="soc"><header class="soc-head"><a class="soc-back" href="#/">← MES</a><div class="soc-title"><b>SOC review</b></div></header>
+  host.innerHTML = `<div class="soc"><header class="soc-head"><a class="soc-back" href="#/">← MES</a><div class="soc-title"><b>SOC review &amp; import</b></div></header>
+    <section class="soc-imp"><div class="soc-h">Import SOC data</div>
+      <p class="soc-mu">Reads PMDSOC/Export (written by the SOC digitising on the office PC) into the SOC lists. Standards edited or approved in the MES are never overwritten.</p>
+      <button type="button" class="btn-load" data-import>Import SOC data</button><span data-imp-msg class="soc-mu"></span></section>
     <section><div class="soc-h">Photo batches</div><div data-list>Loading…</div></section>
     <section data-detail></section></div>`;
+  host.querySelector('[data-import]')!.addEventListener('click', () => void runImport(dal, host));
   await paintList(dal, host);
 }
 
@@ -103,4 +107,23 @@ async function reject(dal: PmdDataLayer, host: HTMLElement, r: SocRead): Promise
   await dal.updateSocRead?.(r.batchId, { status: 'Rejected', reviewedAt: new Date().toISOString() });
   host.querySelector<HTMLElement>('[data-detail]')!.innerHTML = '';
   await paintList(dal, host);
+}
+
+async function runImport(dal: PmdDataLayer, host: HTMLElement): Promise<void> {
+  const msg = host.querySelector<HTMLElement>('[data-imp-msg]')!;
+  const btn = host.querySelector<HTMLButtonElement>('[data-import]')!;
+  if (!dal.importSocExport) return;
+  if (!confirm('Import the SOC export into the SharePoint SOC lists now? This takes a few minutes; keep this page open.')) return;
+  btn.disabled = true;
+  try {
+    const r = await dal.importSocExport((done, total, what) => {
+      msg.textContent = ` ${done} / ${total} (${what})…`;
+    });
+    msg.textContent = ` Done (export of ${r.built}): standards +${r.standards.created} / ${r.standards.updated} updated / ${r.standards.kept} kept; records +${r.records.created} / ${r.records.updated} updated; instructions +${r.instructions.created} / ${r.instructions.updated} updated.${r.errors.length ? ` ${r.errors.length} error(s) — see the console.` : ''}`;
+    if (r.errors.length) console.warn('[pmd] SOC import errors', r.errors);
+    toast('SOC data imported', r.errors.length ? 'warn' : 'ok');
+  } catch (e) {
+    msg.textContent = ` Import failed: ${(e as Error).message}`;
+  }
+  btn.disabled = false;
 }
