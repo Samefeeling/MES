@@ -252,11 +252,11 @@ export function buildMeta(): string {
         dieNumber,
       )} in the Tool board — read its SOC notes or add one">Die# ${escapeHtml(dieNumber)}</button>`
     : ` <span class="m-die-num" title="Die # for this part (from PMD_ProductDieColor.DieNumber)">Die# —</span>`;
-  // SOC button: the die's machine setting on this press. Set apart from the
-  // Die# pill (margin + its own colour) so neither is tapped by mistake.
+  // SOC link: the die's machine setting on this press. Same look and size as
+  // the Die# link, set 24 px apart so neither is tapped by mistake.
   const socBtn =
     dieNumber && S!.mc && socAvailable(dalRef)
-      ? `<button type="button" class="m-soc-btn" data-soc-open title="Machine setting (SOC) of die ${escapeHtml(dieNumber)} on ${escapeHtml(S!.mc)}">SOC</button>`
+      ? `<button type="button" class="m-die-num m-die-jump m-soc-btn" data-soc-open title="Machine setting (SOC) of die ${escapeHtml(dieNumber)} on ${escapeHtml(S!.mc)}">SOC</button>`
       : '';
   // ⛓ Co-Run chips: jobs sharing this die that are both flagged CoRun=Yes in
   // PMD_ProductDieColor. They run simultaneously, so the floor needs to enter

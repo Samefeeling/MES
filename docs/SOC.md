@@ -210,9 +210,24 @@ from…** lists the die's records on this press, then the other presses in
 shop-floor order (`otherRecords` in the bundle); a record of another press
 still needs the cross-press confirmation.
 
+## Reading the export directly
+
+The SOC page, history search and instruction list read `PMDSOC/Export`
+(`manifest.json` + `PMD_SOC.json`, `PMD_SOCRecord.json`,
+`PMD_SpecialInstructions.json`) at run time, so data shows **without an
+import**. The files are re-read only when `manifest.json` `built` changes
+(checked at most every 5 minutes). Rows are merged with the SharePoint lists by
+Title; the list row wins, so saved changes and approvals are never hidden by
+the export.
+
+The folder is `VITE_SOC_FOLDER_PATH`, else `PMDSOC` beside the folder of
+`VITE_PLANNING_CSV_PATH`. If the export cannot be read, the empty SOC page says
+so and names the path it tried.
+
 ## Importing the SOC data
 
-`#/soc/review` → **Import SOC data** (supervisor). Reads `PMDSOC/Export`,
+The import is still needed to write the export into the lists (search across
+presses, approvals, events). `#/soc/review` → **Import SOC data** (supervisor). Reads `PMDSOC/Export`,
 creates the lists if needed and writes:
 
 - standards: created if new; replaced only if still untouched

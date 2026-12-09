@@ -51,6 +51,26 @@ describe('SharePoint SOC', () => {
     expect(site.unanswered).toEqual([]);
   });
 
+  it('shows the export without an import, and a list row wins over the export row of the same Title', async () => {
+    const b = await dal().getSocBundle('212', '850T');
+    expect(b.exportProblem).toBeUndefined();
+    expect(b.records.map((x) => x.recordId)).toEqual(['SOC-T/212/x']);
+    expect(b.instructions[0].instruction).toBe('Connect 3 valve gates');
+    expect(pickSoc(b).standard!.values.Inj1_SPD).toBe(30);
+    expect((await dal().searchSocRecords({ q: '212' })).map((x) => x.press).sort()).toEqual(['650T', '850T']);
+    await dal().importSocExport();
+    const id = Number(site.rows('PMD_SOC')[0].Id ?? site.rows('PMD_SOC')[0].ID);
+    const c = await dal().getSocBundle('212', '850T');
+    expect(c.standards).toHaveLength(1);
+    expect(c.standards[0].id).toBe(id);
+  });
+
+  it('says why when the export cannot be read', async () => {
+    const b = await new SharePointDataLayer({ siteUrl: SITE, socFolderPath: '/sites/pmd/Shared Documents/Nowhere' }).getSocBundle('212', '850T');
+    expect(b.records).toEqual([]);
+    expect(b.exportProblem).toMatch(/SOC export not readable in \/sites\/pmd\/Shared Documents\/Nowhere\/Export/);
+  });
+
   it('reads the bundle of one press, the retired press only as a count', async () => {
     await dal().importSocExport();
     const b = await dal().getSocBundle('DIE-0212', '850T', 'g1');

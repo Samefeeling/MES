@@ -1905,8 +1905,8 @@ table.col-resizing{user-select:none;cursor:col-resize}
 /* ===== SOC (machine setting) — src/ui/soc.ts, docs/SOC.md ===== */
 /* The SOC button sits after the Die# pill, well apart from it (24px) and in
    its own colour, with a full-size touch target, so neither is hit by mistake. */
-.m-soc-btn{margin-left:24px;min-height:40px;min-width:64px;padding:6px 14px;border-radius:10px;border:2px solid #0f766e;background:#ccfbf1;color:#134e4a;font-weight:800;font-size:15px;letter-spacing:.04em;cursor:pointer}
-.m-soc-btn:active{background:#99f6e4}
+/* SOC link after Die#: looks like Die# (.m-die-num .m-die-jump), 24 px apart. */
+.m-soc-btn{margin-left:24px}
 .soc{max-width:1180px;margin:0 auto;padding:10px 12px 110px}
 .soc-loading{padding:40px;text-align:center;color:var(--mu)}
 .soc-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--sf);border:1px solid #cbd5e1;border-radius:12px;padding:10px 14px}

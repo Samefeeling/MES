@@ -246,7 +246,7 @@ function header(): string {
   else if (c.source === 'base') badge = `<span class="soc-src soc-src-base">Die standard (all parts) · ${escapeHtml(std!.status)} r${std!.revision}</span>`;
   else if (c.source === 'legacy') badge = `<span class="soc-src">Old SOC row — not a standard yet</span>`;
   else if (c.source === 'record') badge = `<span class="soc-src soc-src-rec">Latest record ${escapeHtml(c.record!.date || '')} — not a standard yet</span>`;
-  else badge = `<span class="soc-src soc-src-none">No SOC on this press</span>`;
+  // no SOC: the page itself says so ("No SOC for die … yet")
   const back = s.ctx ? `<a class="soc-back" href="#/op/${encodeURIComponent(s.ctx.machine)}">← Operator</a>` : `<a class="soc-back" href="#/">← MES</a>`;
   return `<header class="soc-head">${back}
     <div class="soc-title">SOC · Die <b>${escapeHtml(r.die)}</b><div class="soc-sub">${escapeHtml(product)}</div></div>
@@ -277,8 +277,7 @@ function settingTab(): string {
           : ''
       }
       ${others.length ? `<button type="button" class="btn-primary-big" data-basis>Copy from another press…</button>` : ''}
-      <button type="button" class="${others.length ? 'btn-ghost-big' : 'btn-primary-big'}" data-go-search>Search SOC history</button>
-      <button type="button" class="btn-ghost-big" data-photos>Take SOC photos</button>
+      ${b.exportProblem ? `<p class="soc-mu">${escapeHtml(b.exportProblem)}</p>` : ''}
     </section>`;
   }
   return `${insHtml}${equipPanel(s.draft ?? s.base)}${screens(s.draft ?? s.base, s.route.press, true)}${actions()}`;
@@ -642,15 +641,6 @@ function wire(): void {
     openSaveDialog();
   });
   q('[data-note]')?.addEventListener('click', openNoteDialog);
-  q('[data-go-search]')?.addEventListener('click', () => {
-    s.tab = 'search';
-    void runSearch(s.search.q);
-  });
-  q('[data-photos]')?.addEventListener('click', () => {
-    s.tab = 'photos';
-    paint();
-    void paintBatches();
-  });
   q<HTMLFormElement>('[data-search-form]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[name=q]')!.value;

@@ -293,6 +293,8 @@ export interface SocBundle {
   otherPressRecords: Array<{ press: string; count: number; latest: string; retired: boolean }>;
   /** The die's records on the other presses (650T included), shop-floor press order, newest first — for "Copy from". */
   otherRecords?: SocRecord[];
+  /** Why the SOC export (PMDSOC/Export) could not be read, when it could not. */
+  exportProblem?: string;
   instructions: SocInstruction[];
   events: SocEvent[];
 }

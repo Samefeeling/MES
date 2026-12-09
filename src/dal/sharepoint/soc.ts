@@ -40,6 +40,22 @@ import { weatherNow } from '../weather';
 type SocList = keyof typeof SOC_COLUMNS;
 type Row = Record<string, unknown>;
 
+/** The rows of the SOC export files (PMDSOC/Export), read as they are. */
+interface SocExportRows {
+  built: string;
+  standards: Row[];
+  records: Row[];
+  instructions: Row[];
+}
+
+/** Rows of the lists first, then export rows whose Title no list row has. */
+function mergeByTitle(listRows: Row[], exportRows: Row[]): Row[] {
+  const have = new Set(listRows.map((r) => String(r.Title ?? '')));
+  return listRows.concat(exportRows.filter((r) => !have.has(String(r.Title ?? ''))));
+}
+
+const dieOf = (v: unknown): string => socDieKey(v === null || v === undefined ? '' : String(v));
+
 const DESCRIPTIONS: Record<SocList, string> = {
   socStandard: 'SOC standards: one row per Die|Press|BASE or Die|Press|PartNum (MES SOC module).',
   socEvent: 'SOC events: every save, note, approval, AI reading and import, with order, shift and weather.',
@@ -52,6 +68,56 @@ const DESCRIPTIONS: Record<SocList, string> = {
 export class SharePointSoc extends SharePointRecords {
   /** Per list: the columns it has, once it has been made ready. */
   protected socLists = new Map<SocList, Promise<Set<string>>>();
+
+  /** The export files, kept for the session; manifest.json is checked again
+   *  every few minutes and the files are read again when its `built` changed. */
+  private socExport: { checkedAt: number; value: SocExportRows | null; problem: string } | null = null;
+  private socExportLoading: Promise<{ value: SocExportRows | null; problem: string }> | null = null;
+
+  /**
+   * The SOC export (PMDSOC/Export: PMD_SOC.json, PMD_SOCRecord.json,
+   * PMD_SpecialInstructions.json), read straight from the folder. The SOC page
+   * shows these rows without an import; the lists hold what the MES saves and
+   * win over an export row of the same Title.
+   */
+  protected readSocExport(): Promise<{ value: SocExportRows | null; problem: string }> {
+    if (!this.socFolderPath) {
+      return Promise.resolve({ value: null, problem: 'The SOC folder (PMDSOC) is not configured — set VITE_SOC_FOLDER_PATH or VITE_PLANNING_CSV_PATH.' });
+    }
+    const hit = this.socExport;
+    if (hit && Date.now() - hit.checkedAt < 5 * 60_000) return Promise.resolve(hit);
+    return (this.socExportLoading ??= this.loadSocExport(hit?.value ?? null).finally(() => {
+      this.socExportLoading = null;
+    }));
+  }
+
+  private async loadSocExport(prev: SocExportRows | null): Promise<{ value: SocExportRows | null; problem: string }> {
+    const dir = `${this.socFolderPath}/Export`;
+    const file = async <T>(name: string): Promise<T> => JSON.parse(await this.readSiteFile(`${dir}/${name}`, `SOC export ${name}`)) as T;
+    let out: { checkedAt: number; value: SocExportRows | null; problem: string };
+    try {
+      const manifest = await file<{ schema?: number; built?: string }>('manifest.json');
+      const built = String(manifest.built ?? '');
+      if (prev && prev.built === built) {
+        out = { checkedAt: Date.now(), value: prev, problem: '' };
+      } else {
+        const [standards, records, instructions] = await Promise.all([
+          file<Row[]>('PMD_SOC.json'),
+          file<Row[]>('PMD_SOCRecord.json'),
+          file<Row[]>('PMD_SpecialInstructions.json'),
+        ]);
+        const arr = (x: unknown): Row[] => (Array.isArray(x) ? (x as Row[]) : []);
+        out = { checkedAt: Date.now(), value: { built, standards: arr(standards), records: arr(records), instructions: arr(instructions) }, problem: '' };
+        console.info(`[pmd] SOC export ${built}: ${out.value!.standards.length} standards, ${out.value!.records.length} records, ${out.value!.instructions.length} instructions`);
+      }
+    } catch (e) {
+      const problem = `SOC export not readable in ${dir}: ${(e as Error).message}`;
+      console.warn('[pmd]', problem);
+      out = { checkedAt: Date.now(), value: prev, problem: prev ? '' : problem };
+    }
+    this.socExport = out;
+    return out;
+  }
 
   /** Make a SOC list ready: create it when missing, add missing columns.
    *  Resolves to every column name (title and internal) the list has. */
@@ -167,12 +233,20 @@ export class SharePointSoc extends SharePointRecords {
   async getSocBundle(die: string, press: string, partNum = ''): Promise<SocBundle> {
     const key = socDieKey(die);
     const q = odataString(key);
-    const [stdRows, recRows, insRows, evRows] = await Promise.all([
+    const [stdList, recList, insList, evRows, exp] = await Promise.all([
       this.socItems('socStandard', `ToolNum eq '${q}'`),
       this.socItems('socRecord', `Die eq '${q}'`),
       this.socItems('socInstruction', `Die eq '${q}'`),
       this.socItems('socEvent', `Die eq '${q}'`),
+      this.readSocExport(),
     ]);
+    const x = exp.value;
+    const stdRows = mergeByTitle(
+      stdList,
+      (x?.standards ?? []).filter((r) => dieOf(r.ToolNum ?? String(r.Title ?? '').split('|')[0]) === key),
+    );
+    const recRows = mergeByTitle(recList, (x?.records ?? []).filter((r) => dieOf(r.Die) === key));
+    const insRows = mergeByTitle(insList, (x?.instructions ?? []).filter((r) => dieOf(r.Die) === key));
     const records = recRows.map(recordFromRow);
     return {
       die: key,
@@ -184,6 +258,7 @@ export class SharePointSoc extends SharePointRecords {
       otherRecords: otherRecordsOf(records, press),
       instructions: insRows.map(instructionFromRow),
       events: evRows.map(eventFromRow).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50),
+      ...(exp.problem ? { exportProblem: exp.problem } : {}),
     };
   }
 
@@ -192,12 +267,21 @@ export class SharePointSoc extends SharePointRecords {
     // here — SharePoint's own text search is not reliable on these fields.
     const words = s.q.trim().split(/\s+/);
     const die = words.length === 1 && /^\d+[A-Za-z]?$/.test(words[0]) ? socDieKey(words[0]) : '';
-    const rows = await this.socItems('socRecord', die ? `Die eq '${odataString(die)}'` : '');
-    return searchRecords(rows.map(recordFromRow), s).slice(0, 200);
+    const [listRows, exp] = await Promise.all([
+      this.socItems('socRecord', die ? `Die eq '${odataString(die)}'` : ''),
+      this.readSocExport(),
+    ]);
+    const fromExport = (exp.value?.records ?? []).filter((r) => !die || dieOf(r.Die) === die);
+    return searchRecords(mergeByTitle(listRows, fromExport).map(recordFromRow), s).slice(0, 200);
   }
 
   async listSocInstructions(die: string): Promise<SocInstruction[]> {
-    return (await this.socItems('socInstruction', `Die eq '${odataString(socDieKey(die))}'`)).map(instructionFromRow);
+    const key = socDieKey(die);
+    const [listRows, exp] = await Promise.all([
+      this.socItems('socInstruction', `Die eq '${odataString(key)}'`),
+      this.readSocExport(),
+    ]);
+    return mergeByTitle(listRows, (exp.value?.instructions ?? []).filter((r) => dieOf(r.Die) === key)).map(instructionFromRow);
   }
 
   async listSocEvents(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]> {
