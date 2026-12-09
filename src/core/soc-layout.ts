@@ -134,11 +134,60 @@ function fmt(v: SocValue | undefined): string {
 
 const MONITOR = /^(\[[^\]]*\] *)?Monitor/i;
 
+/**
+ * A core-pull profile value under whatever name the reader gave it, as the
+ * one name the screens look for: "Core profile > Core 1-In stage 2 Pres",
+ * "… Core 1-In Stages". Reads "Core 1 - In Pres 2", "Core1-In stage 2 Pres",
+ * "Core 1 In > Vel (stage 3)", "Core 2 - Out To Time 1" alike. A label with
+ * no stage number is a Core settings value (Pres, Velo, Act Time …), not a
+ * profile value; one numbered only "#2" is a repeated label, not a stage.
+ */
+export function coreProfileAlias(key: string): string | null {
+  const s = key
+    .replace(/ > /g, ' ')
+    .replace(/[_\-–:()[\]/.,]/g, ' ')
+    .replace(/#\s*\d+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const m = s.match(/\bcore\s*(\d)\s+(in|out)\b(.*)$/i);
+  if (!m) return null;
+  const rest = ` ${m[3]} `;
+  if (/\b(mode|use|coincide|pos|position|delay|act|actual|actvalues|screw|shake|priority|settings?|profile)\b/i.test(rest)) return null;
+  const dir = m[2].toLowerCase() === 'in' ? 'In' : 'Out';
+  const base = `Core profile > Core ${m[1]}-${dir}`;
+  const st = rest.match(/\b(?:stage|step|stg)\s*(\d)\b/i) ?? rest.match(/\b(\d)\b/);
+  if (!st) return /\bstages?\b/i.test(rest) ? `${base} Stages` : null;
+  const f = /\bpres(s|sure)?\b/i.test(rest)
+    ? 'Pres'
+    : /\b(vel|velo|velocity|speed|spd)\b/i.test(rest)
+      ? 'Vel'
+      : /\b(count|cnt)\b/i.test(rest)
+        ? 'To Count'
+        : /\b(time|timer|s)\b/i.test(rest)
+          ? 'To Time'
+          : '';
+  return f ? `${base} stage ${st[1]} ${f}` : null;
+}
+
 class Resolver {
   constructor(
     readonly view: SocView,
     readonly used = new Set<string>(),
   ) {}
+
+  private aliases: Map<string, string> | null = null;
+
+  /** Other names a screen value goes by (see coreProfileAlias). */
+  private alias(k: string): string | undefined {
+    if (!this.aliases) {
+      this.aliases = new Map();
+      for (const key of Object.keys(this.view.ms)) {
+        const a = coreProfileAlias(key);
+        if (a && a !== key) this.aliases.set(key, a);
+      }
+    }
+    return this.aliases.get(k);
+  }
 
   ms(rxs: string): { key: string; v: string; u: string; note: string } | null {
     let rx: RegExp;
@@ -147,9 +196,12 @@ class Resolver {
     } catch {
       return null;
     }
-    for (const k of Object.keys(this.view.ms)) {
-      if (MONITOR.test(k)) continue;
-      if (rx.test(k)) {
+    // the name as read first, then the name the screens know it by
+    for (const pass of [0, 1]) {
+      for (const k of Object.keys(this.view.ms)) {
+        if (MONITOR.test(k)) continue;
+        const name = pass === 0 ? k : this.alias(k);
+        if (!name || !rx.test(name)) continue;
         const a = normMsValue(this.view.ms[k]);
         this.used.add(k);
         return { key: k, v: a[0] ?? '', u: a[1] ?? '', note: a[2] ?? '' };
@@ -276,6 +328,25 @@ export function pagesFor(layouts: SocLayouts, press: string): { layout: SocLayou
  * screen" list (page.more) and `ms` blocks pick up whatever screen values the
  * blocks before them did not show, so nothing read from a photo is hidden.
  */
+const namesUnit = (t: string | undefined): boolean => !!t && t.split(/[\s()]+/).some((w) => UNITS.test(w));
+
+/**
+ * As on the press: a unit written in the column head ("Pres. bar") or the
+ * row label ("Vel %") is not repeated in the value cells below or beside it.
+ */
+export function unitsInHeads(b: SocBlock): SocBlock {
+  const head: Array<string | undefined> = [];
+  for (const row of b.rows) {
+    if (row.some((c) => c.kind === 'head')) row.forEach((c, i) => (head[i] = c.kind === 'head' ? c.text : c.kind === 'empty' ? head[i] : undefined));
+    const label = row.find((c) => c.kind === 'label');
+    const rowSays = namesUnit(label?.kind === 'label' ? label.text : undefined);
+    row.forEach((c, i) => {
+      if (c.kind === 'value' && c.unit && (rowSays || namesUnit(head[i]))) c.unit = '';
+    });
+  }
+  return b;
+}
+
 export function resolvePage(page: SocLayoutPage, view: SocView): SocBlock[] {
   return resolvePages([page], view)[0];
 }
@@ -318,7 +389,7 @@ export function resolvePages(pages: readonly SocLayoutPage[], view: SocView): So
     if (pi >= 0) extra[pi].push([{ kind: 'label', text: col.replace(/_/g, ' ') }, r.cell('=' + col)]);
   }
   return pages.map((p, pi) => {
-    const out = moreOf(p).flatMap((_, i) => (res[pi].has(i) ? [res[pi].get(i)!] : []));
+    const out = moreOf(p).flatMap((_, i) => (res[pi].has(i) ? [unitsInHeads(res[pi].get(i)!)] : []));
     if (!extra[pi].length) return out;
     const more = out.find((b) => b.title === 'More on this screen');
     if (more) more.rows.push(...extra[pi]);
@@ -417,7 +488,13 @@ export interface SocAuxPage {
   aux: SocDevice;
   tab: string;
   blocks: SocBlock[];
+  /** Screen values of the device that are not set up (alarm tolerances):
+   *  shown nowhere. */
+  hidden?: string[];
 }
+
+/** Hot-runner alarm bands ("Channel 1 Tol +"): fixed on the controller, not set per die. */
+const HR_FIXED = /\btol(erance)?\b|\btol\s*[+-]|alarm (band|limit)/i;
 
 function has(view: SocView, col: string): boolean {
   const v = view.values[col];
@@ -475,9 +552,11 @@ export function auxPages(
     const rows: SocCell[][] = [];
     for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
     const blocks: SocBlock[] = [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }];
-    const rest = r.msRows('^(\\[[^\\]]*\\] *)?(Hot runner|DME|Dme Setting)');
+    const all = r.msRows('^(\\[[^\\]]*\\] *)?(Hot runner|DME|Dme Setting)');
+    const rest = all.filter((row) => !HR_FIXED.test(row[0]));
+    const hidden = all.filter((row) => HR_FIXED.test(row[0])).map((row) => row[1].slice(2, -1).replace(/\\(.)/g, '$1'));
     if (rest.length) blocks.push({ title: 'Also on the controller', span: 12, rows: rest.map((row) => row.map((c) => r.cell(c))) });
-    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks });
+    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks, hidden });
   }
   // gas: usually one module; MOD 2 only when the standard has one
   const gasCols = Object.keys(view.values).filter((k) => /^Gas2?_(Delay|T\d|P\d)$/.test(k) && has(view, k));

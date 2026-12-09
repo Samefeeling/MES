@@ -218,6 +218,16 @@ still needs the cross-press confirmation.
   so the unit is shown once. A field the press greys out (`off`, `profile
   off`) is shown greyed; `truncated` (text cut off on the screen) is in the
   cell's tooltip.
+- **Units in the heads, as on the press.** A cell shows no unit when its
+  column head (`Pres. bar`) or row label (`Vel %`) already names one; units
+  show in a cell only where no head carries them ("More on this screen").
+- **Core profiles under any name.** A core-pull profile value is found
+  whatever the reader called it: `Core 1 - In Pres 2`, `Core1-In stage 2
+  Pres`, `Core 1 - In > To Time(s) 2` all land in *Core 1 - In*, stage 2. A
+  label with no stage number is a *Core settings* value; `#2` marks a
+  repeated label, not a stage. Edits are saved under the name as read.
+- **Hot-runner alarm tolerances** (`Channel n Tol +/-`) are fixed on the
+  controller, not set per die: they are not shown.
 - **Hot runner or nozzle heaters.** A hot runner has 4 heated zones or more
   (usually 6+). One to three zones are nozzle heaters: they show on the
   NOZZLE HEATERS page (same `HR_Zone*` columns) and "Connect before

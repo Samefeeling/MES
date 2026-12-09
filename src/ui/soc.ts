@@ -464,7 +464,12 @@ function screenModel(std: SocStandard | SocRecord, press: string) {
   const { layout, pages } = pagesFor(L, press);
   const view = viewOf(std);
   const aux = auxPages(L, press, view, { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10), dieZones: dieZones() });
-  const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
+  const auxMs = new Set(
+    aux
+      .flatMap((a) => a.blocks.flatMap((b) => b.rows.flat()))
+      .flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : []))
+      .concat(aux.flatMap((a) => a.hidden ?? [])),
+  );
   const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
   const seen = new Set(shown.flatMap((bl) => bl.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
   const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));

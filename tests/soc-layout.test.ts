@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { auxPages, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, withCalibrated, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, coreProfileAlias, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, withCalibrated, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
@@ -85,14 +85,55 @@ describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
     expect(at(blocks, 'Core 1 - Out')[4]).toEqual(['To count', '2', '', '']);
     expect(at(blocks, 'Core 1 Settings')[0]).toEqual(['Use In Profile', 'off']);
     const all = cells(blocks);
-    expect(all.find((c) => c.key === 'ms:Core > Core 2 In Act Time')).toMatchObject({ value: '30.0', unit: 's', note: 'off' });
+    expect(all.find((c) => c.key === 'ms:Core > Core 2 In Act Time')).toMatchObject({ value: '30.0', unit: '', note: 'off' });
   });
 
   it('shows a value read as "600.0 [mm] (off)" once, unit and state apart', () => {
     const blocks = resolvePage(core, { values: {}, ms: { 'Core > Core 2 In Act. pos': ['300.0 [mm] (off)'], 'Core > Core 1 In mode': ['Before ... (truncated)'] } });
     const all = cells(blocks);
-    expect(all.find((c) => c.key === 'ms:Core > Core 2 In Act. pos')).toMatchObject({ value: '300.0', unit: 'mm', note: 'off' });
+    expect(all.find((c) => c.key === 'ms:Core > Core 2 In Act. pos')).toMatchObject({ value: '300.0', unit: '', note: 'off' });
     expect(all.find((c) => c.key === 'ms:Core > Core 1 In mode')).toMatchObject({ value: 'Before ...', note: 'truncated' });
+  });
+
+  it('reads the core profiles whatever the reader called them', () => {
+    expect(coreProfileAlias('Core > Core 1 - In Pres 1')).toBe('Core profile > Core 1-In stage 1 Pres');
+    expect(coreProfileAlias('Core12Profile > Core 1 - Out Vel 2')).toBe('Core profile > Core 1-Out stage 2 Vel');
+    expect(coreProfileAlias('Core > Core 2 In stage 3 To Count')).toBe('Core profile > Core 2-In stage 3 To Count');
+    expect(coreProfileAlias('Core 1 - In > To Time(s) 2')).toBe('Core profile > Core 1-In stage 2 To Time');
+    expect(coreProfileAlias('Core > Core 1 - In To s 3')).toBe('Core profile > Core 1-In stage 3 To Time');
+    expect(coreProfileAlias('Core > Core 1 - In Stages')).toBe('Core profile > Core 1-In Stages');
+    // Core settings and control values are not profile values
+    for (const k of ['Core > Core 1 In Pres', 'Core > Core 1 In Velo', 'Core > Core 1 In Act Time', 'Core > Core 1 In Delay Time', 'Core > Core 1 In Screw count', 'Core > Core 1 In mode #2', 'Core > Core 1 Shake count', 'Core > Core 1 Use In Profile', 'Core > Core 1 In Pres #2']) {
+      expect(coreProfileAlias(k)).toBeNull();
+    }
+    const blocks = resolvePage(core, {
+      values: {},
+      ms: {
+        'Core > Core 1 In Pres': ['140', 'bar'],
+        'Core > Core 1 - In Stages': ['3', '', 'off'],
+        'Core > Core 1 - In Pres 1': ['140', 'bar', 'off'], 'Core > Core 1 - In Pres 2': ['140', 'bar', 'off'], 'Core > Core 1 - In Pres 3': ['140', 'bar', 'off'],
+        'Core > Core 1 - In Vel 1': ['50', '%', 'off'], 'Core > Core 1 - In To Count 2': ['4', '', 'off'], 'Core > Core 1 - In To Time 3': ['5.0', 's', 'off'],
+        'Core > Core 1 - Out Pres 2': ['140', 'bar', 'off'],
+      },
+    });
+    expect(at(blocks, 'Core settings')[1][3]).toBe('140');
+    expect(at(blocks, 'Core 1 - In')[0][1]).toBe('3');
+    expect(at(blocks, 'Core 1 - In')[2]).toEqual(['Pres bar', '140', '140', '140']);
+    expect(at(blocks, 'Core 1 - In')[3]).toEqual(['Vel %', '50', '', '']);
+    expect(at(blocks, 'Core 1 - In')[4]).toEqual(['To count', '', '4', '']);
+    expect(at(blocks, 'Core 1 - In')[5]).toEqual(['To s', '', '', '5.0']);
+    expect(at(blocks, 'Core 1 - Out')[2]).toEqual(['Pres bar', '', '140', '']);
+    // edits still land on the name as read
+    expect(cells(blocks).find((c) => c.value === '5.0')!.key).toBe('ms:Core > Core 1 - In To Time 3');
+    expect(blocks.find((b) => b.title === 'More on this screen')).toBeUndefined();
+  });
+
+  it('does not repeat in a cell the unit its column head or row label shows', () => {
+    const blocks = resolvePage(core, {
+      values: { Core1_In_POS: 1400 },
+      ms: { 'Core > Core 1 In Pres': ['140', 'bar'], 'Core > Core 1 In Velo': ['100', 'mm/s'], 'Core > Core 1 In Mon. pos': ['600.0', 'mm'], 'Core profile > Core 1-In stage 1 Vel': ['50', '%'], 'Core > Core 1 In Delay Time': ['0.0', 's'] },
+    });
+    for (const c of cells(blocks).filter((c) => c.value)) expect(c.unit).toBe('');
   });
 
   it('lays the calibrated pages over an older exported layouts.json', () => {
@@ -107,6 +148,14 @@ describe('SOC devices beside the press', () => {
   const today = '2026-12-08';
   const dme = (values: Record<string, number>, equip = {}) =>
     auxPages(layouts, '550T', { values, ms: {} }, { equip, today }).find((a) => a.aux === 'dme');
+
+  it('leaves the controller alarm tolerances out: they are not set per die', () => {
+    const page = auxPages(layouts, '550T', { values: { HR_Zone1: 190, HR_Zone2: 190, HR_Zone3: 190, HR_Zone4: 210 }, ms: { 'Hot runner > Channels on': ['1-6'], 'Hot runner > Channel 1 Tol +': ['40.0', 'C'], 'Hot runner > Channel 1 Tol -': ['20.0', 'C'] } }, { today })!.find((a) => a.aux === 'dme')!;
+    const labels = page.blocks.flatMap((b) => b.rows.map((r) => (r[0].kind === 'label' ? r[0].text : '')));
+    expect(labels).toContain('Channels on');
+    expect(labels.filter((l) => /Tol/.test(l))).toEqual([]);
+    expect(page.hidden).toEqual(['Hot runner > Channel 1 Tol +', 'Hot runner > Channel 1 Tol -']);
+  });
 
   it('always draws 6 hot-runner modules, more only when the standard has more zones', () => {
     const four = dme({ HR_Zone1: 210, HR_Zone2: 210, HR_Zone3: 205, HR_Zone4: 205 })!;
