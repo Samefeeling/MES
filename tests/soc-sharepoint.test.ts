@@ -65,6 +65,23 @@ describe('SharePoint SOC', () => {
     expect(c.standards[0].id).toBe(id);
   });
 
+  it('keeps the export for a while, and Refresh reads every file again', async () => {
+    const a = dal();
+    const first = await a.getSocBundle('212', '850T');
+    expect(first.exportBuilt).toBe('2026-12-08 10:00');
+    expect(first.records).toHaveLength(1);
+    // A new record lands in the export; the manifest is not touched.
+    const rec: unknown[] = [
+      { Title: 'SOC-T/212/x', RecordId: 'SOC-T/212/x', Die: '212', Press: '850T', Retired: false, Date: '2026-03-10', Kind: 'SOC-T', ValuesJson: '{"Inj1_SPD":30}', UnitsJson: '{}', MSJson: '{}', FlagsJson: '{}', Notes: '' },
+    ];
+    rec.push({ Title: 'SOC-T/212/y', RecordId: 'SOC-T/212/y', Die: '212', Press: '850T', Retired: false, Date: '2026-12-09', Kind: 'SOC-T', ValuesJson: '{"Inj1_SPD":31}', UnitsJson: '{}', MSJson: '{}', FlagsJson: '{}', Notes: '' });
+    site.seedFile(`${PMDSOC}/Export/PMD_SOCRecord.json`, JSON.stringify(rec));
+    expect((await a.getSocBundle('212', '850T')).records).toHaveLength(1);
+    a.refreshSocData();
+    const after = await a.getSocBundle('212', '850T');
+    expect(after.records.map((x) => x.recordId)).toEqual(['SOC-T/212/y', 'SOC-T/212/x']);
+  });
+
   it('says why when the export cannot be read', async () => {
     const b = await new SharePointDataLayer({ siteUrl: SITE, socFolderPath: '/sites/pmd/Shared Documents/Nowhere' }).getSocBundle('212', '850T');
     expect(b.records).toEqual([]);

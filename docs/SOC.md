@@ -224,6 +224,13 @@ The folder is `VITE_SOC_FOLDER_PATH`, else `PMDSOC` beside the folder of
 `VITE_PLANNING_CSV_PATH`. If the export cannot be read, the empty SOC page says
 so and names the path it tried.
 
+**⟳ Refresh** (SOC page header) drops the cached export and reads the export
+files and the lists again, so new SOC data shows at once instead of after the
+5-minute check. It is disabled while a setting is being edited. Beside it: when
+the data was loaded, the export's `built`, and the photo batches of this die on
+this press still waiting to be read or read and waiting for review (a link to
+`#/soc/review` for a supervisor).
+
 ## Importing the SOC data
 
 The import is still needed to write the export into the lists (search across

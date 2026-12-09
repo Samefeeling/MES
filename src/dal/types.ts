@@ -304,6 +304,8 @@ export interface PmdDataLayer {
   /** Standards, this press's records, instructions and recent events of one
    *  die on one press. `partNum` picks the part standard when there is one. */
   getSocBundle?(die: string, press: string, partNum?: string): Promise<SocBundle>;
+  /** Forget the cached SOC export so the next read takes the files again. */
+  refreshSocData?(): void;
   /** Search every record (retired presses included unless told otherwise). */
   searchSocRecords?(s: SocSearch): Promise<SocRecord[]>;
   /** The press screen layouts (PMDSOC/Export/layouts.json, else the copy

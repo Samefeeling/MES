@@ -295,6 +295,8 @@ export interface SocBundle {
   otherRecords?: SocRecord[];
   /** Why the SOC export (PMDSOC/Export) could not be read, when it could not. */
   exportProblem?: string;
+  /** manifest.json `built` of the export the bundle was read with. */
+  exportBuilt?: string;
   instructions: SocInstruction[];
   events: SocEvent[];
 }

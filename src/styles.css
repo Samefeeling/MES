@@ -1912,6 +1912,12 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .soc-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--sf);border:1px solid #cbd5e1;border-radius:12px;padding:10px 14px}
 .soc-back{font-weight:700;color:var(--theme-dark);text-decoration:none;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1}
 .soc-title{font-size:20px;flex:1 1 auto}
+.soc-refresh-box{display:flex;align-items:center;gap:10px;margin-left:auto}
+.soc-refresh{font-weight:700;color:var(--theme-dark);background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;white-space:nowrap}
+.soc-refresh:disabled{opacity:.55;cursor:default}
+.soc-loaded{font-size:12px;color:#64748b;line-height:1.35;text-align:right}
+.soc-queue{color:#b45309;font-weight:700}
+a.soc-queue{text-decoration:underline}
 .soc-sub{font-size:14px;color:var(--mu)}
 .soc-src{padding:6px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#e2e8f0;color:#334155}
 .soc-src{background:#f1f5f9;border:1px solid #cbd5e1;font-weight:600}

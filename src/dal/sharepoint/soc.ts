@@ -80,6 +80,12 @@ export class SharePointSoc extends SharePointRecords {
    * shows these rows without an import; the lists hold what the MES saves and
    * win over an export row of the same Title.
    */
+  /** Drop the cached export so the next read takes every file again, whatever
+   *  manifest.json says (the SOC page's Refresh button). */
+  refreshSocData(): void {
+    this.socExport = null;
+  }
+
   protected readSocExport(): Promise<{ value: SocExportRows | null; problem: string }> {
     if (!this.socFolderPath) {
       return Promise.resolve({ value: null, problem: 'The SOC folder (PMDSOC) is not configured — set VITE_SOC_FOLDER_PATH or VITE_PLANNING_CSV_PATH.' });
@@ -259,6 +265,7 @@ export class SharePointSoc extends SharePointRecords {
       instructions: insRows.map(instructionFromRow),
       events: evRows.map(eventFromRow).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50),
       ...(exp.problem ? { exportProblem: exp.problem } : {}),
+      ...(exp.value?.built ? { exportBuilt: exp.value.built } : {}),
     };
   }
 

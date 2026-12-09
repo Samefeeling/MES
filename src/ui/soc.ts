@@ -97,6 +97,13 @@ interface State {
   weather: SocWeather | null;
   spUser: string;
   legacyNotes: string[];
+  /** Photo batches of this die on this press not reviewed yet; null when
+   *  they could not be read. */
+  queue: { waiting: number; read: number } | null;
+  /** The Refresh button is reading the export and lists again. */
+  refreshing: boolean;
+  /** When the page last read the SOC data (HH:MM). */
+  loadedAt: string;
 }
 
 let S: State | null = null;
@@ -157,6 +164,9 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     weather: null,
     spUser: '',
     legacyNotes: [],
+    queue: null,
+    refreshing: false,
+    loadedAt: '',
   };
   host.innerHTML = '<div class="soc"><div class="soc-loading">Loading SOC…</div></div>';
   if (isRetiredPress(route.press)) {
@@ -193,12 +203,23 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
 
 async function load(): Promise<void> {
   const s = S!;
-  const [bundle, layouts] = await Promise.all([
+  const [bundle, layouts, reads] = await Promise.all([
     s.dal.getSocBundle!(s.route.die, s.route.press, s.route.part),
     s.dal.getSocLayouts?.() ?? Promise.resolve(null),
+    s.dal.listSocReads
+      ? s.dal.listSocReads({ die: s.route.die, status: ['Waiting', 'Read'] }).catch(() => null)
+      : Promise.resolve(null),
   ]);
   s.bundle = bundle;
   s.layouts = layouts;
+  const mine = reads?.filter((r) => r.press === s.route.press) ?? null;
+  s.queue = mine
+    ? {
+        waiting: mine.filter((r) => r.status === 'Waiting').length,
+        read: mine.filter((r) => r.status === 'Read').length,
+      }
+    : null;
+  s.loadedAt = new Date().toTimeString().slice(0, 5);
   s.choice = pickSoc(bundle);
   s.base = s.choice.standard
     ? s.choice.standard
@@ -209,6 +230,29 @@ async function load(): Promise<void> {
   s.draft = null;
   s.reasons = {};
   s.pending = freshPending();
+}
+
+/** The Refresh button: forget the cached export, read everything again and
+ *  repaint the tab on screen. Not while editing (load() drops the draft). */
+async function refreshSoc(): Promise<void> {
+  const s = S;
+  if (!s || s.refreshing || s.draft) return;
+  s.refreshing = true;
+  paint();
+  try {
+    s.dal.refreshSocData?.();
+    await load();
+  } catch (e) {
+    console.warn('[pmd] SOC refresh failed:', e);
+    toast(`SOC refresh failed: ${(e as Error).message}`, 'err');
+  } finally {
+    if (S === s) {
+      s.refreshing = false;
+      s.viewRecord = null;
+      paint();
+      if (s.tab === 'photos') void paintBatches();
+    }
+  }
 }
 
 // ---- painting ------------------------------------------------------------
@@ -248,9 +292,34 @@ function header(): string {
   else if (c.source === 'record') badge = `<span class="soc-src soc-src-rec">Latest record ${escapeHtml(c.record!.date || '')} — not a standard yet</span>`;
   // no SOC: the page itself says so ("No SOC for die … yet")
   const back = s.ctx ? `<a class="soc-back" href="#/op/${encodeURIComponent(s.ctx.machine)}">← Operator</a>` : `<a class="soc-back" href="#/">← MES</a>`;
+  // Refresh: read the export and the lists again (new SOC data from the
+  // office PC's reader or a fresh export), without leaving the page.
+  const queue = s.queue;
+  const queueText = queue
+    ? [
+        queue.waiting ? `${queue.waiting} photo batch${queue.waiting === 1 ? '' : 'es'} waiting to be read` : '',
+        queue.read ? `${queue.read} read, waiting for review` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const queueHtml = queueText
+    ? isSupervisor() && queue!.read
+      ? `<a class="soc-queue" href="#/soc/review">${escapeHtml(queueText)}</a>`
+      : `<span class="soc-queue">${escapeHtml(queueText)}</span>`
+    : '';
+  const loaded = s.loadedAt
+    ? `Loaded ${escapeHtml(s.loadedAt)}${s.bundle?.exportBuilt ? ` · export ${escapeHtml(s.bundle.exportBuilt)}` : ''}`
+    : '';
+  const refresh = `<div class="soc-refresh-box">
+      <button type="button" class="soc-refresh" data-soc-refresh ${s.refreshing || s.draft ? 'disabled' : ''} title="${
+        s.draft ? 'Save or cancel the edit first' : 'Read the SOC export and lists again, with any new SOC data waiting'
+      }">${s.refreshing ? 'Refreshing…' : '⟳ Refresh'}</button>
+      <div class="soc-loaded">${loaded}${queueHtml ? `<br>${queueHtml}` : ''}</div>
+    </div>`;
   return `<header class="soc-head">${back}
     <div class="soc-title">SOC · Die <b>${escapeHtml(r.die)}</b><div class="soc-sub">${escapeHtml(product)}</div></div>
-    ${badge}</header>${
+    ${badge}${refresh}</header>${
       std?.fromPress
         ? `<div class="soc-banner soc-warn">Values taken from <b>${escapeHtml(std.fromPress)}</b>${isRetiredPress(std.fromPress) ? ' (scrapped press)' : ''} — a starting point only: units, screw and press differ. Trial shot and first-off needed.</div>`
         : ''
@@ -601,6 +670,7 @@ function wire(): void {
   const s = S!;
   const q = <T extends HTMLElement>(sel: string): T | null => s.host.querySelector<T>(sel);
   const all = (sel: string): HTMLElement[] => [...s.host.querySelectorAll<HTMLElement>(sel)];
+  q('[data-soc-refresh]')?.addEventListener('click', () => void refreshSoc());
   all('[data-tab]').forEach((b) =>
     b.addEventListener('click', () => {
       s.tab = b.dataset.tab as Tab;
