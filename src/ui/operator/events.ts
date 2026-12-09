@@ -264,23 +264,38 @@ export function wire(): void {
     }),
   );
   // 📷 shift photos → PMDSOC/Photos (operator/photos.ts).
+  // The camera (capture) gives one photo per tap; the second input, without
+  // capture, lets the iPad pick several from Photos at once.
   const photoInput = app.querySelector<HTMLInputElement>('[data-photo-file]');
-  app.querySelector<HTMLButtonElement>('[data-photo-take]')?.addEventListener('click', () => {
+  const photoMany = app.querySelector<HTMLInputElement>('[data-photo-file-many]');
+  const openPicker = (input: HTMLInputElement | null): void => {
     if (!S!.selJob) {
       toast('Pick a Job# first — photos attach to the job being run', 'warn');
       return;
     }
-    photoInput?.click();
-  });
-  photoInput?.addEventListener('change', () => {
-    const f = photoInput.files?.[0];
-    photoInput.value = ''; // same photo re-takeable
-    if (!f) return;
-    void queuePhoto(f).catch((e) => {
-      console.error('[photo] processing failed:', e);
-      toast('Could not process that photo — try again', 'err');
-    });
-  });
+    input?.click();
+  };
+  app.querySelector<HTMLButtonElement>('[data-photo-take]')?.addEventListener('click', () => openPicker(photoInput));
+  app.querySelector<HTMLButtonElement>('[data-photo-pick]')?.addEventListener('click', () => openPicker(photoMany));
+  const onPicked = (input: HTMLInputElement): void => {
+    const files = input.files ? [...input.files] : [];
+    input.value = ''; // same photo re-takeable
+    if (!files.length) return;
+    void (async () => {
+      // one after the other: each photo is queued (and uploaded) on its own
+      for (const f of files) {
+        try {
+          await queuePhoto(f);
+        } catch (e) {
+          console.error('[photo] processing failed:', e);
+          toast(`Could not process ${f.name || 'a photo'} — try again`, 'err');
+        }
+      }
+      if (files.length > 1) toast(`${files.length} photos added`, 'ok');
+    })();
+  };
+  photoInput?.addEventListener('change', () => onPicked(photoInput));
+  photoMany?.addEventListener('change', () => onPicked(photoMany));
   renderPhotoStrip();
   // Retry stranded queued photos (e.g. the tuple was signed off on
   // another device, or the last upload died mid-flight) — throttled so

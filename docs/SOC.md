@@ -6,11 +6,11 @@ in. The goal is one standard SOC per part number.
 
 ## Where it is
 
-- **Operator sheet**: the teal **SOC** button after the Die # in the job
-  header (24 px away from Die #, so it is not tapped by mistake). Shown only
-  when the job has a die number and a press.
+- **Operator sheet**: the **SOC** link after the Die # in the job header,
+  same look and size as Die # (24 px away from it, so it is not tapped by
+  mistake). Shown only when the job has a die number and a press.
 - **Route**: `#/soc/<press>/<die>?part=<PartNum>&job=<JobNumber>`.
-- **Supervisor review and import**: `#/soc/review` (link on the SOC page).
+- **Supervisor review**: `#/soc/review` (link on the SOC page).
 
 ## Rules
 
@@ -143,7 +143,9 @@ PMDSOC/
 
 Photos reach PMDSOC two ways:
 
-- **Operator sheet 📷 Take photo** (during the shift): each photo uploads at
+- **Operator sheet 📷 Take photo / 🖼 From Photos** (during the shift): the
+  camera gives one photo per tap (iPad Safari's camera returns one picture);
+  *From Photos* picks several from the iPad's Photos at once. Each photo uploads at
   once — no Sign off needed — to
   `PMDSOC/Photos/<die>/<press>/<yyyy-mm-dd> <Shift> <job>/`, with `job.json`
   (`"source": "operator"`) and a `PMD_SOCRead` row. The photos are 2200 px.
@@ -152,7 +154,10 @@ Photos reach PMDSOC two ways:
   reads only the setting screens. (Before 2026-12 these photos were
   attachments of the PMD_Production row; old ones still show in the strip.)
 - **SOC page → Photos tab**: the screen checklist of the press, uploaded as
-  one batch to `<yyyy-mm-dd> <job> <setter>/` (`"source": "soc"`).
+  one batch to `<yyyy-mm-dd> <job> <setter>/` (`"source": "soc"`). *📷 Take
+  photo* adds one photo per tap to the batch (tap again for the next screen);
+  *🖼 Pick several from Photos* adds many at once (take the screens with the
+  iPad Camera app first). Nothing is sent until *Send … for reading*.
 
 1. The die setter takes the screens on the checklist (Photos tab). Photos
    are compressed to 2200 px on the long side, uploaded, then `job.json` is
@@ -246,8 +251,13 @@ The SOC page, history search and instruction list read `PMDSOC/Export`
 `PMD_SpecialInstructions.json`) at run time, so data shows **without an
 import**. The files are re-read only when `manifest.json` `built` changes
 (checked at most every 5 minutes). Rows are merged with the SharePoint lists by
-Title; the list row wins, so saved changes and approvals are never hidden by
-the export.
+Title, one row each:
+
+- **records and special instructions**: the export row (only the export writes
+  them; a list copy from the old import is as old as that import);
+- **standards**: the list row once the MES saved it (approval, edit, revision
+  above 1); a list row still as imported shows the export's values, under the
+  list item's Id and ETag, so saving it updates that item.
 
 The folder is `VITE_SOC_FOLDER_PATH`, else `PMDSOC` beside the folder of
 `VITE_PLANNING_CSV_PATH`. If the export cannot be read, the empty SOC page says
@@ -260,18 +270,14 @@ the data was loaded, the export's `built`, and the photo batches of this die on
 this press still waiting to be read or read and waiting for review (a link to
 `#/soc/review` for a supervisor).
 
-## Importing the SOC data
+## No import step
 
-The import is still needed to write the export into the lists (search across
-presses, approvals, events). `#/soc/review` → **Import SOC data** (supervisor). Reads `PMDSOC/Export`,
-creates the lists if needed and writes:
-
-- standards: created if new; replaced only if still untouched
-  (Provisional, revision ≤ 1, no MES event); otherwise kept.
-- records and instructions: created, or updated when a column changed.
-
-Running it twice changes nothing the second time. Keep the page open; ~1,000
-rows take a few minutes (rows are written one by one).
+The **Import SOC data** button (`#/soc/review`) is gone (2026-12-09): it was
+needed once, to start the lists. The page reads the export directly (above),
+and everything the MES changes is written to the lists when it is saved. New
+photos reach SharePoint when they are sent from the iPad; new readings and a
+new export show after **⟳ Refresh**. Refresh reads; it writes nothing.
+(`importSocExport` stays in the data layer, unused by the pages.)
 
 ## Power Automate (standard connectors)
 

@@ -611,7 +611,11 @@ export function buildSide(): string {
             ? 'disabled title="Tap ✅ Confirm above to start logging this order on this press"'
             : ''
       }>📷 Take photo</button>
+      <button type="button" class="photo-take photo-pick" data-photo-pick ${
+        isReadOnlyDevice() || needsConfirm() ? 'disabled' : ''
+      } title="Pick several photos from the iPad's Photos">🖼 From Photos</button>
       <input type="file" accept="image/*" capture="environment" data-photo-file hidden>
+      <input type="file" accept="image/*" multiple data-photo-file-many hidden>
     </div>
     <div class="handover">
       <div class="handover-title">Handover</div>
