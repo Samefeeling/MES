@@ -7,7 +7,7 @@
 // Blocks: rows, ms (every screen value matching a regex not shown yet),
 // meiki (Meiki hold + fill table), dyn (stage table ending in "End").
 import type { SocDeviceKey, SocEquip, SocFlags, SocMs, SocValue } from './soc';
-import { msKey } from './soc';
+import { HOT_RUNNER_MIN_ZONES, msKey, normMsValue } from './soc';
 
 export interface SocLayoutBlock {
   t?: string;
@@ -44,6 +44,36 @@ export interface SocLayouts {
   si_categories?: string[];
   /** Hot-runner modules always drawn (more when a standard has more zones). */
   hr_slots?: number;
+  /** Press → page tabs re-drawn from HMI photos in the MES copy; those pages
+   *  win over an exported layouts.json that does not have them yet. */
+  calibrated?: Record<string, string[]>;
+}
+
+/**
+ * The exported layouts with the pages calibrated in the MES's own copy laid
+ * over them (same tab of the same press), so a fix made from a photo shows
+ * before the office PC's export catches up.
+ */
+export function withCalibrated(exported: SocLayouts, own: SocLayouts): SocLayouts {
+  const cal = own.calibrated ?? {};
+  if (!Object.keys(cal).length) return exported;
+  const layouts = { ...exported.layouts };
+  for (const [press, tabs] of Object.entries(cal)) {
+    const mine = own.layouts[press];
+    const theirs = layouts[press];
+    if (!mine) continue;
+    if (!theirs) {
+      layouts[press] = mine;
+      continue;
+    }
+    const pages = theirs.pages.map((pg) => (tabs.includes(pg.tab) ? mine.pages.find((m) => m.tab === pg.tab) ?? pg : pg));
+    for (const t of tabs) if (!pages.some((pg) => pg.tab === t)) {
+      const m = mine.pages.find((x) => x.tab === t);
+      if (m) pages.push(m);
+    }
+    layouts[press] = { ...theirs, pages };
+  }
+  return { ...exported, layouts, calibrated: cal };
 }
 
 /** What a screen is drawn from. */
@@ -120,7 +150,7 @@ class Resolver {
     for (const k of Object.keys(this.view.ms)) {
       if (MONITOR.test(k)) continue;
       if (rx.test(k)) {
-        const a = this.view.ms[k];
+        const a = normMsValue(this.view.ms[k]);
         this.used.add(k);
         return { key: k, v: a[0] ?? '', u: a[1] ?? '', note: a[2] ?? '' };
       }
@@ -412,7 +442,13 @@ export function auxPages(
   layouts: SocLayouts,
   press: string,
   view: SocView,
-  opts: { equip?: SocEquip; today: string },
+  opts: {
+    equip?: SocEquip;
+    today: string;
+    /** Most hot-runner zones with a set point in any record of the die (any
+     *  press): 1–3 means the "hot runner" is nozzle heaters. */
+    dieZones?: number;
+  },
 ): SocAuxPage[] {
   const r = new Resolver(view);
   const tab = (k: SocDevice, d: string): string => (layouts.aux?.[k] ?? d).replace(/\n/g, ' ');
@@ -425,7 +461,16 @@ export function auxPages(
   for (let i = 1; i <= 12; i++) {
     if (has(view, `HR_Zone${i}`) || r.peekMs(ZONE_MS(i).slice(1).replace(/\|°C$/, ''))) top = i;
   }
-  if (show('dme', !!eq.dme || top > 0)) {
+  // One to three heated zones are nozzle heaters, not a hot runner: they go
+  // on the nozzle-heater page below (same columns, so edits still land).
+  const zonesHere = Array.from({ length: 12 }, (_, i) => i + 1).filter(
+    (i) => has(view, `HR_Zone${i}`) && Number(view.values[`HR_Zone${i}`]) > 0,
+  ).length;
+  const nozzleOnly =
+    (zonesHere > 0 && zonesHere < HOT_RUNNER_MIN_ZONES) ||
+    (zonesHere === 0 && opts.dieZones !== undefined && opts.dieZones > 0 && opts.dieZones < HOT_RUNNER_MIN_ZONES);
+  const nozzleZones = nozzleOnly ? Math.max(top, 1) : 0;
+  if ((!nozzleOnly || eq.on?.dme === true) && show('dme', !!eq.dme || top > 0)) {
     const n = Math.max(layouts.hr_slots ?? 6, top);
     const rows: SocCell[][] = [];
     for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
@@ -455,7 +500,7 @@ export function auxPages(
     if (!m || MONITOR.test(k) || !/valve gate|Gate \d|YUDO|TCT|sequence/i.test(k)) continue;
     const t = m[2].toUpperCase().slice(0, 3);
     gateKeys[m[1] + t] = k;
-    gateVals[m[1] + t] = view.ms[k][0] ?? '';
+    gateVals[m[1] + t] = normMsValue(view.ms[k])[0] ?? '';
     r.used.add(k);
   }
   const vgOther = r.msRows('valve gate|Gate \\d|YUDO|TCT|sequence (injection )?controller');
@@ -475,9 +520,13 @@ export function auxPages(
   }
   // nozzle heaters (not the dryer's Eurotherm): three set points to fill in
   const heatMs = r.msRows('Eurotherm|External controllers|third nozzle').filter((row) => !/Dryer/i.test(row[1]));
-  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || heatMs.length > 0;
-  if (show('heat', anyHeat)) {
+  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || heatMs.length > 0 || nozzleZones > 0;
+  if (show('heat', anyHeat || (nozzleOnly && (!!eq.dme || eq.on?.dme === true)))) {
     const heat: SocCell[][] = [1, 2, 3].map((i) => [{ kind: 'label', text: `Nozzle ext. ${i}` } as SocCell, r.cell(`=NozzleExt${i}|°C`)]);
+    // zones the sheet listed as "hot runner" that are nozzle heaters
+    for (let i = 1; i <= nozzleZones; i++) {
+      heat.push([{ kind: 'label', text: `Nozzle heater ${i} (sheet: zone ${i})` } as SocCell, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
+    }
     for (const row of heatMs) heat.push(row.map((c) => r.cell(c)));
     out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters (Eurotherm) · set point', span: 12, rows: heat, dev: 'heat' }] });
   }

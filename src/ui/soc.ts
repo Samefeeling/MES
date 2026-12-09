@@ -26,6 +26,8 @@ import {
   equipKey,
   isMsKey,
   recordDevices,
+  hrZoneCount,
+  HOT_RUNNER_MIN_ZONES,
   SOC_DEVICE_NAMES,
   SOC_DEVICES,
   type SocDeviceKey,
@@ -352,6 +354,15 @@ function settingTab(): string {
   return `${insHtml}${equipPanel(s.draft ?? s.base)}${screens(s.draft ?? s.base, s.route.press, true)}${actions()}`;
 }
 
+/** Most hot-runner zones with a set point in any standard or record of this
+ *  die, on any press: 1–3 means its "hot runner" is nozzle heaters. */
+function dieZones(): number {
+  const b = S?.bundle;
+  if (!b) return 0;
+  const all = [...b.standards, ...b.records, ...(b.otherRecords ?? [])];
+  return all.reduce((n, x) => Math.max(n, hrZoneCount(x.values)), 0);
+}
+
 function equipPanel(std: SocStandard): string {
   const s = S!;
   const e = std.equip ?? {};
@@ -381,13 +392,16 @@ function equipPanel(std: SocStandard): string {
     return `<div class="soc-eq"><b>${name}</b>${extra}${ctl} ${state}</div>`;
   };
   const hand = (d: 'heat' | 'robot'): string => (on[d] ? `<div class="soc-eq"><b>${SOC_DEVICE_NAMES[d]}</b> <span class="soc-eq-ok">Added by hand</span></div>` : '');
-  const html = item('dme', 'Hot runner (DME)') + item('gas', 'Gas assist (Airmould)') + item('vg', 'Valve gates') + hand('heat') + hand('robot');
+  // 1–3 heated zones on every sheet of the die: nozzle heaters, not a hot runner
+  const zones = dieZones();
+  const dmeName = zones > 0 && zones < HOT_RUNNER_MIN_ZONES ? `Nozzle heaters (${zones} zone${zones === 1 ? '' : 's'})` : 'Hot runner (DME)';
+  const html = item('dme', dmeName) + item('gas', 'Gas assist (Airmould)') + item('vg', 'Valve gates') + (dmeName.startsWith('Nozzle') && e.dme ? '' : hand('heat')) + hand('robot');
   return html ? `<section class="soc-equip"><div class="soc-h">Connect before start-up</div>${html}</section>` : '';
 }
 
 /** DME / Gas / Robot / VG chips of a record (what the die uses), instead of the record's source. */
 function devChips(r: SocRecord): string {
-  const names: Record<string, string> = { dme: 'DME', gas: 'Gas', robot: 'Robot', vg: 'VG' };
+  const names: Record<string, string> = { dme: 'DME', gas: 'Gas', robot: 'Robot', vg: 'VG', heat: 'Nozzle' };
   return recordDevices(r)
     .map((d) => `<span class="soc-chip">${names[d]}</span>`)
     .join('');
@@ -449,7 +463,7 @@ function screenModel(std: SocStandard | SocRecord, press: string) {
   const L = S!.layouts!;
   const { layout, pages } = pagesFor(L, press);
   const view = viewOf(std);
-  const aux = auxPages(L, press, view, { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10) });
+  const aux = auxPages(L, press, view, { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10), dieZones: dieZones() });
   const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
   const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
   const seen = new Set(shown.flatMap((bl) => bl.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
@@ -513,9 +527,18 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
     const cls = base.slice();
     if (!c.value) cls.push('na');
     if (c.flag && c.flag[0] !== 'AUTO') cls.push('f-' + c.flag[0]);
+    // greyed like the press greys a field it does not use
+    if (c.note && /\boff\b/i.test(c.note)) cls.push('off');
     if (ch) cls.push(ch.outOfWindow ? 'oow' : 'chg');
     if (editing && c.key) cls.push('ed');
-    const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', c.note ?? '', ch ? `was ${ch.from ?? '—'}` : ''].filter(Boolean).join('\n');
+    const note = !c.note
+      ? ''
+      : /^truncated$/i.test(c.note)
+        ? 'Text cut off on the press screen'
+        : /\boff\b/i.test(c.note)
+          ? `Not in use on the press (${c.note})`
+          : c.note;
+    const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : ''].filter(Boolean).join('\n');
     return `class="${cls.join(' ')}"${editing && c.key ? ` data-k="${escapeHtml(c.key)}"` : ''} title="${escapeHtml(tip)}"`;
   };
   const cellHtml = (c: SocCell): string => {
@@ -555,7 +578,9 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
       }
       const rows = b.rows.map((row) => '<tr>' + row.map(cellHtml).join('') + '</tr>').join('');
       const dev = (b.dev ? ` soc-dev soc-dev-${b.dev}` : '') + (b.plain ? ' soc-plain' : '');
-      return `<div class="soc-blk${dev}${b.span >= 7 || b.dev ? ' w' : ''}">${b.title ? `<div class="soc-bt">${escapeHtml(b.title)}</div>` : ''}${
+      // the block's width on the press screen, in twelfths (layouts' span)
+      const sp = b.dev ? 12 : Math.min(12, Math.max(2, Math.round(b.span || 6)));
+      return `<div class="soc-blk${dev}${sp === 12 ? ' w' : ''}" style="--sp:${sp}">${b.title ? `<div class="soc-bt">${escapeHtml(b.title)}</div>` : ''}${
         rows ? `<table>${rows}</table>` : '<p class="soc-dev-n">Nothing recorded for this device on this standard.</p>'
       }</div>`;
     })

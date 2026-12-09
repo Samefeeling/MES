@@ -210,6 +210,26 @@ from…** lists the die's records on this press, then the other presses in
 shop-floor order (`otherRecords` in the bundle); a record of another press
 still needs the cross-press confirmation.
 
+## Screens: values, units, devices
+
+- **Value, unit and state apart.** The reader writes a screen value as
+  `600.0 [mm] (off)`. The MES splits it into value `600.0`, unit `mm` and
+  state `off` (when reading a batch, and for values already saved that way),
+  so the unit is shown once. A field the press greys out (`off`, `profile
+  off`) is shown greyed; `truncated` (text cut off on the screen) is in the
+  cell's tooltip.
+- **Hot runner or nozzle heaters.** A hot runner has 4 heated zones or more
+  (usually 6+). One to three zones are nozzle heaters: they show on the
+  NOZZLE HEATERS page (same `HR_Zone*` columns) and "Connect before
+  start-up" names them *Nozzle heaters (n zones)*, judged on every record of
+  the die on any press.
+- **Block widths** follow the layout's `span` (twelfths of the screen width),
+  as on the press.
+- **Calibrated pages.** `calibrated` in `src/dal/soc-layouts.json` lists press
+  pages re-drawn from HMI photos in the MES (2026-12-09: 1300T *Core*). These
+  pages are used even when `PMDSOC/Export/layouts.json` is older. Copy the file
+  to the SOC skill's `assets/hmi_layouts.json` so the lookup page agrees.
+
 ## Columns the MES writes
 
 Every SharePoint list has a read-only field shown as **Type** (the item

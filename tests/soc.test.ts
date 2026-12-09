@@ -26,6 +26,7 @@ import {
   socDiff,
   socPresses,
   socTitle,
+  splitMsText,
   standardForPart,
   standardFromRecord,
   type SocRecord,
@@ -291,8 +292,29 @@ describe('SOC equipment added or removed by hand', () => {
 });
 
 describe('SOC record chips and press order', () => {
+  it('splits a read screen value into value, unit and state', () => {
+    expect(splitMsText('600.0 [mm] (off)')).toEqual(['600.0', 'mm', 'off']);
+    expect(splitMsText('140 [bar]')).toEqual(['140', 'bar']);
+    expect(splitMsText('Before ... (truncated)')).toEqual(['Before ...', '', 'truncated']);
+    expect(splitMsText('3 (profile off)')).toEqual(['3', '', 'profile off']);
+    expect(splitMsText('UserDef')).toEqual(['UserDef']);
+    expect(splitMsText('(off)')).toEqual(['(off)']);
+  });
+  it('keeps unit and state apart when a reading is applied, and sees no change in "600.0 [mm]" against 600.0', () => {
+    const cur = { values: {}, ms: { 'Core > Core 1 In Mon. pos': ['600.0', 'mm'] as [string, string] } };
+    const read = {
+      batchId: 'b', recordId: 'r', die: '254', press: '1300T', readAt: '', reader: '',
+      record: { machine_specific: ['Core > Core 1 In Mon. pos = 600.0 [mm]', 'Core > Core 2 In Act. pos = 300.0 [mm] (off)'] },
+    };
+    const ch = readProposals(cur, read);
+    expect(ch).toEqual([{ key: msKey('Core > Core 2 In Act. pos'), from: null, to: '300.0', msUnit: 'mm', msNote: 'off' }]);
+    const std = { ...standardFromRecord(rec({ recordId: 'x', press: '1300T' }), '254', '1300T', ''), ms: cur.ms };
+    expect(applyChanges(std, ch).ms['Core > Core 2 In Act. pos']).toEqual(['300.0', 'mm', 'off']);
+  });
   it('shows DME / Gas / Robot / VG from what the record holds', () => {
-    expect(recordDevices({ values: { HR_Zone2: 230, Gas_Delay: 1.2 }, ms: {} })).toEqual(['dme', 'gas']);
+    // 1–3 heated zones are nozzle heaters; a hot runner has 4 or more
+    expect(recordDevices({ values: { HR_Zone2: 230, Gas_Delay: 1.2 }, ms: {} })).toEqual(['gas', 'heat']);
+    expect(recordDevices({ values: { HR_Zone1: 220, HR_Zone2: 220, HR_Zone3: 210, HR_Zone4: 200 }, ms: {} })).toEqual(['dme']);
     expect(recordDevices({ values: { HR_Zone1: 0 }, ms: { 'Robot cell > Hot Gun': ['On'], 'Valve gate > Gate 1 DEL': ['0.5'] } })).toEqual(['robot', 'vg']);
     expect(recordDevices({ values: {}, ms: {} })).toEqual([]);
   });

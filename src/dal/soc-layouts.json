@@ -3520,33 +3520,42 @@
        "rows": [
         [
          "",
+         "#Use",
          "#Core Mode",
          "#In mode (Forward)",
-         "#Act. pos",
-         "#Mon. pos",
+         "#Coincide",
+         "#Act. pos mm",
+         "#Mon. pos mm",
          "#Out mode (Backward)",
-         "#Act. pos",
-         "#Mon. pos"
+         "#Coincide",
+         "#Act. pos mm",
+         "#Mon. pos mm"
         ],
         [
          "Core 1",
+         "~Core 1 Use$",
          "~Core 1 Core Mode",
-         "~Core 1 In mode",
-         "=Core1_In_POS|mm",
-         "~Core 1 In Mon.? ?pos|mm",
-         "~Core 1 Out mode",
-         "=Core1_Out_POS|mm",
-         "~Core 1 Out Mon.? ?pos|mm"
+         "~Core 1 In mode$",
+         "~Core 1 In Coincide",
+         "=Core1_In_POS,~Core 1 In Act\\.? ?pos|mm",
+         "~Core 1 In Mon\\.? ?pos|mm",
+         "~Core 1 Out mode$",
+         "~Core 1 Out Coincide",
+         "=Core1_Out_POS,~Core 1 Out Act\\.? ?pos|mm",
+         "~Core 1 Out Mon\\.? ?pos|mm"
         ],
         [
          "Core 2",
+         "~Core 2 Use$",
          "~Core 2 Core Mode",
-         "~Core 2 In mode",
-         "=Core2_In_POS|mm",
-         "~Core 2 In Mon.? ?pos|mm",
-         "~Core 2 Out mode",
-         "=Core2_Out_POS|mm",
-         "~Core 2 Out Mon.? ?pos|mm"
+         "~Core 2 In mode$",
+         "~Core 2 In Coincide",
+         "=Core2_In_POS,~Core 2 In Act\\.? ?pos|mm",
+         "~Core 2 In Mon\\.? ?pos|mm",
+         "~Core 2 Out mode$",
+         "~Core 2 Out Coincide",
+         "=Core2_Out_POS,~Core 2 Out Act\\.? ?pos|mm",
+         "~Core 2 Out Mon\\.? ?pos|mm"
         ]
        ]
       },
@@ -3567,52 +3576,82 @@
         [
          "Core 1",
          "In",
-         "~Core 1 In settings mode",
-         "=Core1_In_PRES",
-         "=Core1_In_SPD",
+         "~Core 1 In (settings mode|mode #2)$",
+         "=Core1_In_PRES,~Core 1 In Pres\\.?$|bar",
+         "=Core1_In_SPD,~Core 1 In Velo?\\.?$|%",
          "~Core 1 In Delay Time|s",
-         "=Core1_In_TIME|s",
-         "=Core1_In_COUNT"
+         "=Core1_In_TIME,~Core 1 In Act\\.? Time|s",
+         "=Core1_In_COUNT,~Core 1 In Screw count"
         ],
         [
          "",
          "Out",
-         "~Core 1 Out settings mode",
-         "=Core1_Out_PRES",
-         "=Core1_Out_SPD",
+         "~Core 1 Out (settings mode|mode #2)$",
+         "=Core1_Out_PRES,~Core 1 Out Pres\\.?$|bar",
+         "=Core1_Out_SPD,~Core 1 Out Velo?\\.?$|%",
          "~Core 1 Out Delay Time|s",
-         "=Core1_Out_TIME|s",
-         "=Core1_Out_COUNT"
+         "=Core1_Out_TIME,~Core 1 Out Act\\.? Time|s",
+         "=Core1_Out_COUNT,~Core 1 Out Screw count"
         ],
         [
          "Core 2",
          "In",
-         "~Core 2 In settings mode",
-         "=Core2_In_PRES",
-         "=Core2_In_SPD",
+         "~Core 2 In (settings mode|mode #2)$",
+         "=Core2_In_PRES,~Core 2 In Pres\\.?$|bar",
+         "=Core2_In_SPD,~Core 2 In Velo?\\.?$|%",
          "~Core 2 In Delay Time|s",
-         "=Core2_In_TIME|s",
-         "=Core2_In_COUNT"
+         "=Core2_In_TIME,~Core 2 In Act\\.? Time|s",
+         "=Core2_In_COUNT,~Core 2 In Screw count"
         ],
         [
          "",
          "Out",
-         "~Core 2 Out settings mode",
-         "=Core2_Out_PRES",
-         "=Core2_Out_SPD",
+         "~Core 2 Out (settings mode|mode #2)$",
+         "=Core2_Out_PRES,~Core 2 Out Pres\\.?$|bar",
+         "=Core2_Out_SPD,~Core 2 Out Velo?\\.?$|%",
          "~Core 2 Out Delay Time|s",
-         "=Core2_Out_TIME|s",
-         "=Core2_Out_COUNT"
+         "=Core2_Out_TIME,~Core 2 Out Act\\.? Time|s",
+         "=Core2_Out_COUNT,~Core 2 Out Screw count"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "#Shake count",
+         ""
+        ],
+        [
+         "Core 1",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "~Core 1 Shake count",
+         ""
+        ],
+        [
+         "Core 2",
+         "",
+         "",
+         "",
+         "",
+         "",
+         "~Core 2 Shake count",
+         ""
         ]
        ]
       },
       {
        "t": "Core 1 - In",
-       "span": 6,
+       "span": 5,
        "rows": [
         [
          "Stages",
-         "~Core 1 In stages",
+         "~Core 1[- ]?In stages",
          "",
          ""
         ],
@@ -3624,37 +3663,37 @@
         ],
         [
          "Pres bar",
-         "~Core 1 In Pres stage 1$",
-         "~Core 1 In Pres stage 2$",
-         "~Core 1 In Pres stage 3$"
+         "~Core 1[- ]?In (stage 1 Pres|Pres stage 1)$",
+         "~Core 1[- ]?In (stage 2 Pres|Pres stage 2)$",
+         "~Core 1[- ]?In (stage 3 Pres|Pres stage 3)$"
         ],
         [
          "Vel %",
-         "~Core 1 In Vel stage 1$",
-         "~Core 1 In Vel stage 2$",
-         "~Core 1 In Vel stage 3$"
+         "~Core 1[- ]?In (stage 1 Vel|Velo? stage 1)$",
+         "~Core 1[- ]?In (stage 2 Vel|Velo? stage 2)$",
+         "~Core 1[- ]?In (stage 3 Vel|Velo? stage 3)$"
         ],
         [
          "To count",
-         "~Core 1 In Count stage 1$",
-         "~Core 1 In Count stage 2$",
-         "~Core 1 In Count stage 3$"
+         "~Core 1[- ]?In (stage 1 To Count|Count stage 1)$",
+         "~Core 1[- ]?In (stage 2 To Count|Count stage 2)$",
+         "~Core 1[- ]?In (stage 3 To Count|Count stage 3)$"
         ],
         [
          "To s",
-         "~Core 1 In Time stage 1$",
-         "~Core 1 In Time stage 2$",
-         "~Core 1 In Time stage 3$"
+         "~Core 1[- ]?In (stage 1 To Time|Time stage 1)$",
+         "~Core 1[- ]?In (stage 2 To Time|Time stage 2)$",
+         "~Core 1[- ]?In (stage 3 To Time|Time stage 3)$"
         ]
        ]
       },
       {
        "t": "Core 1 - Out",
-       "span": 6,
+       "span": 4,
        "rows": [
         [
          "Stages",
-         "~Core 1 Out stages",
+         "~Core 1[- ]?Out stages",
          "",
          ""
         ],
@@ -3666,37 +3705,51 @@
         ],
         [
          "Pres bar",
-         "~Core 1 Out Pres stage 1$",
-         "~Core 1 Out Pres stage 2$",
-         "~Core 1 Out Pres stage 3$"
+         "~Core 1[- ]?Out (stage 1 Pres|Pres stage 1)$",
+         "~Core 1[- ]?Out (stage 2 Pres|Pres stage 2)$",
+         "~Core 1[- ]?Out (stage 3 Pres|Pres stage 3)$"
         ],
         [
          "Vel %",
-         "~Core 1 Out Vel stage 1$",
-         "~Core 1 Out Vel stage 2$",
-         "~Core 1 Out Vel stage 3$"
+         "~Core 1[- ]?Out (stage 1 Vel|Velo? stage 1)$",
+         "~Core 1[- ]?Out (stage 2 Vel|Velo? stage 2)$",
+         "~Core 1[- ]?Out (stage 3 Vel|Velo? stage 3)$"
         ],
         [
          "To count",
-         "~Core 1 Out Count stage 1$",
-         "~Core 1 Out Count stage 2$",
-         "~Core 1 Out Count stage 3$"
+         "~Core 1[- ]?Out (stage 1 To Count|Count stage 1)$",
+         "~Core 1[- ]?Out (stage 2 To Count|Count stage 2)$",
+         "~Core 1[- ]?Out (stage 3 To Count|Count stage 3)$"
         ],
         [
          "To s",
-         "~Core 1 Out Time stage 1$",
-         "~Core 1 Out Time stage 2$",
-         "~Core 1 Out Time stage 3$"
+         "~Core 1[- ]?Out (stage 1 To Time|Time stage 1)$",
+         "~Core 1[- ]?Out (stage 2 To Time|Time stage 2)$",
+         "~Core 1[- ]?Out (stage 3 To Time|Time stage 3)$"
+        ]
+       ]
+      },
+      {
+       "t": "Core 1 Settings",
+       "span": 3,
+       "rows": [
+        [
+         "Use In Profile",
+         "~Core 1 Use In Profile"
+        ],
+        [
+         "Use Out Profile",
+         "~Core 1 Use Out Profile"
         ]
        ]
       },
       {
        "t": "Core 2 - In",
-       "span": 6,
+       "span": 5,
        "rows": [
         [
          "Stages",
-         "~Core 2 In stages",
+         "~Core 2[- ]?In stages",
          "",
          ""
         ],
@@ -3708,37 +3761,37 @@
         ],
         [
          "Pres bar",
-         "~Core 2 In Pres stage 1$",
-         "~Core 2 In Pres stage 2$",
-         "~Core 2 In Pres stage 3$"
+         "~Core 2[- ]?In (stage 1 Pres|Pres stage 1)$",
+         "~Core 2[- ]?In (stage 2 Pres|Pres stage 2)$",
+         "~Core 2[- ]?In (stage 3 Pres|Pres stage 3)$"
         ],
         [
          "Vel %",
-         "~Core 2 In Vel stage 1$",
-         "~Core 2 In Vel stage 2$",
-         "~Core 2 In Vel stage 3$"
+         "~Core 2[- ]?In (stage 1 Vel|Velo? stage 1)$",
+         "~Core 2[- ]?In (stage 2 Vel|Velo? stage 2)$",
+         "~Core 2[- ]?In (stage 3 Vel|Velo? stage 3)$"
         ],
         [
          "To count",
-         "~Core 2 In Count stage 1$",
-         "~Core 2 In Count stage 2$",
-         "~Core 2 In Count stage 3$"
+         "~Core 2[- ]?In (stage 1 To Count|Count stage 1)$",
+         "~Core 2[- ]?In (stage 2 To Count|Count stage 2)$",
+         "~Core 2[- ]?In (stage 3 To Count|Count stage 3)$"
         ],
         [
          "To s",
-         "~Core 2 In Time stage 1$",
-         "~Core 2 In Time stage 2$",
-         "~Core 2 In Time stage 3$"
+         "~Core 2[- ]?In (stage 1 To Time|Time stage 1)$",
+         "~Core 2[- ]?In (stage 2 To Time|Time stage 2)$",
+         "~Core 2[- ]?In (stage 3 To Time|Time stage 3)$"
         ]
        ]
       },
       {
        "t": "Core 2 - Out",
-       "span": 6,
+       "span": 4,
        "rows": [
         [
          "Stages",
-         "~Core 2 Out stages",
+         "~Core 2[- ]?Out stages",
          "",
          ""
         ],
@@ -3750,27 +3803,41 @@
         ],
         [
          "Pres bar",
-         "~Core 2 Out Pres stage 1$",
-         "~Core 2 Out Pres stage 2$",
-         "~Core 2 Out Pres stage 3$"
+         "~Core 2[- ]?Out (stage 1 Pres|Pres stage 1)$",
+         "~Core 2[- ]?Out (stage 2 Pres|Pres stage 2)$",
+         "~Core 2[- ]?Out (stage 3 Pres|Pres stage 3)$"
         ],
         [
          "Vel %",
-         "~Core 2 Out Vel stage 1$",
-         "~Core 2 Out Vel stage 2$",
-         "~Core 2 Out Vel stage 3$"
+         "~Core 2[- ]?Out (stage 1 Vel|Velo? stage 1)$",
+         "~Core 2[- ]?Out (stage 2 Vel|Velo? stage 2)$",
+         "~Core 2[- ]?Out (stage 3 Vel|Velo? stage 3)$"
         ],
         [
          "To count",
-         "~Core 2 Out Count stage 1$",
-         "~Core 2 Out Count stage 2$",
-         "~Core 2 Out Count stage 3$"
+         "~Core 2[- ]?Out (stage 1 To Count|Count stage 1)$",
+         "~Core 2[- ]?Out (stage 2 To Count|Count stage 2)$",
+         "~Core 2[- ]?Out (stage 3 To Count|Count stage 3)$"
         ],
         [
          "To s",
-         "~Core 2 Out Time stage 1$",
-         "~Core 2 Out Time stage 2$",
-         "~Core 2 Out Time stage 3$"
+         "~Core 2[- ]?Out (stage 1 To Time|Time stage 1)$",
+         "~Core 2[- ]?Out (stage 2 To Time|Time stage 2)$",
+         "~Core 2[- ]?Out (stage 3 To Time|Time stage 3)$"
+        ]
+       ]
+      },
+      {
+       "t": "Core 2 Settings",
+       "span": 3,
+       "rows": [
+        [
+         "Use In Profile",
+         "~Core 2 Use In Profile"
+        ],
+        [
+         "Use Out Profile",
+         "~Core 2 Use Out Profile"
         ]
        ]
       },
@@ -5050,5 +5117,11 @@
   "Setup",
   "Material",
   "Process"
- ]
+ ],
+ "calibrated": {
+  "1300T": [
+   "Core"
+  ]
+ },
+ "_calibrated_note": "calibrated = press pages re-drawn from HMI photos in the MES repo (2026-12-09: 1300T Core). The MES uses these pages even when PMDSOC/Export/layouts.json is older; copy this file to the SOC skill's assets/hmi_layouts.json so both agree."
 }

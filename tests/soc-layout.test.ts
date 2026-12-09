@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { auxPages, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, withCalibrated, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
@@ -60,21 +60,76 @@ describe('SOC screen layouts', () => {
   });
 });
 
+describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
+  const core = pagesFor(layouts, '1300T').pages.find((p) => p.tab === 'Core')!;
+  const at = (blocks: ReturnType<typeof resolvePage>, title: string): string[][] =>
+    blocks.find((b) => b.title === title)!.rows.map((r) => r.map((c) => (c.kind === 'value' ? c.value : c.kind === 'empty' ? '' : c.text)));
+
+  it('draws Core control, Core settings and both profiles from the export labels', () => {
+    const ms = {
+      'Core > Core 1 Use': ['on'], 'Core > Core 1 Core Mode': ['UserDef'], 'Core > Core 1 In mode': ['Before ...', '', 'truncated'],
+      'Core > Core 1 In Coincide': ['off'], 'Core > Core 1 In Mon. pos': ['600.0', 'mm'], 'Core > Core 1 Out mode': ['After op...', '', 'truncated'],
+      'Core > Core 1 Out Mon. pos': ['1300.0', 'mm'], 'Core > Core 1 In mode #2': ['Limit'], 'Core > Core 1 In Delay Time': ['0.0', 's'],
+      'Core > Core 2 In Pres': ['140', 'bar'], 'Core > Core 2 In Velo': ['100', '%'], 'Core > Core 2 In Act Time': ['30.0', 's', 'off'],
+      'Core > Core 1 Shake count': ['1'], 'Core > Core 1 Use In Profile': ['off'],
+      'Core profile > Core 1-In Stages': ['3', '', 'off'], 'Core profile > Core 1-In stage 2 Pres': ['140', 'bar', 'off'],
+      'Core profile > Core 1-In stage 3 To Time': ['5.0', 's', 'off'], 'Core profile > Core 1-Out stage 1 To Count': ['2', '', 'off'],
+    } as Record<string, [string, string?, string?]>;
+    const blocks = resolvePage(core, { values: { Core1_In_POS: 1400, Core1_In_PRES: 140, Core1_In_SPD: 100, Core1_In_TIME: 5 }, ms });
+    expect(at(blocks, 'Core control')[1]).toEqual(['Core 1', 'on', 'UserDef', 'Before ...', 'off', '1400', '600.0', 'After op...', '', '', '1300.0']);
+    expect(at(blocks, 'Core settings')[1]).toEqual(['Core 1', 'In', 'Limit', '140', '100', '0.0', '5', '']);
+    expect(at(blocks, 'Core settings')[3]).toEqual(['Core 2', 'In', '', '140', '100', '', '30.0', '']);
+    expect(at(blocks, 'Core 1 - In')[0][1]).toBe('3');
+    expect(at(blocks, 'Core 1 - In')[2]).toEqual(['Pres bar', '', '140', '']);
+    expect(at(blocks, 'Core 1 - In')[5]).toEqual(['To s', '', '', '5.0']);
+    expect(at(blocks, 'Core 1 - Out')[4]).toEqual(['To count', '2', '', '']);
+    expect(at(blocks, 'Core 1 Settings')[0]).toEqual(['Use In Profile', 'off']);
+    const all = cells(blocks);
+    expect(all.find((c) => c.key === 'ms:Core > Core 2 In Act Time')).toMatchObject({ value: '30.0', unit: 's', note: 'off' });
+  });
+
+  it('shows a value read as "600.0 [mm] (off)" once, unit and state apart', () => {
+    const blocks = resolvePage(core, { values: {}, ms: { 'Core > Core 2 In Act. pos': ['300.0 [mm] (off)'], 'Core > Core 1 In mode': ['Before ... (truncated)'] } });
+    const all = cells(blocks);
+    expect(all.find((c) => c.key === 'ms:Core > Core 2 In Act. pos')).toMatchObject({ value: '300.0', unit: 'mm', note: 'off' });
+    expect(all.find((c) => c.key === 'ms:Core > Core 1 In mode')).toMatchObject({ value: 'Before ...', note: 'truncated' });
+  });
+
+  it('lays the calibrated pages over an older exported layouts.json', () => {
+    const old: SocLayouts = { ...layouts, calibrated: undefined, layouts: { ...layouts.layouts, '1300T': { ...layouts.layouts['1300T'], pages: layouts.layouts['1300T'].pages.map((p) => (p.tab === 'Core' ? { ...p, blocks: [] } : p)) } } };
+    const merged = withCalibrated(old, layouts);
+    expect(merged.layouts['1300T'].pages.find((p) => p.tab === 'Core')!.blocks.length).toBeGreaterThan(5);
+    expect(merged.layouts['1300T'].pages.find((p) => p.tab === 'Mold')).toBe(old.layouts['1300T'].pages.find((p) => p.tab === 'Mold'));
+  });
+});
+
 describe('SOC devices beside the press', () => {
   const today = '2026-12-08';
   const dme = (values: Record<string, number>, equip = {}) =>
     auxPages(layouts, '550T', { values, ms: {} }, { equip, today }).find((a) => a.aux === 'dme');
 
   it('always draws 6 hot-runner modules, more only when the standard has more zones', () => {
-    const one = dme({ HR_Zone1: 210 })!;
-    expect(one.blocks[0].dev).toBe('dme');
-    expect(one.blocks[0].rows).toHaveLength(6);
-    expect(cells(one.blocks).map((c) => c.value)).toEqual(['210', '', '', '', '', '']);
-    expect(cells(one.blocks).map((c) => c.key)).toEqual(['HR_Zone1', 'HR_Zone2', 'HR_Zone3', 'HR_Zone4', 'HR_Zone5', 'HR_Zone6']);
-    const ten = dme({ HR_Zone1: 240, HR_Zone10: 235 })!;
+    const four = dme({ HR_Zone1: 210, HR_Zone2: 210, HR_Zone3: 205, HR_Zone4: 205 })!;
+    expect(four.blocks[0].dev).toBe('dme');
+    expect(four.blocks[0].rows).toHaveLength(6);
+    expect(cells(four.blocks).map((c) => c.value)).toEqual(['210', '210', '205', '205', '', '']);
+    expect(cells(four.blocks).map((c) => c.key)).toEqual(['HR_Zone1', 'HR_Zone2', 'HR_Zone3', 'HR_Zone4', 'HR_Zone5', 'HR_Zone6']);
+    const ten = dme({ HR_Zone1: 240, HR_Zone2: 240, HR_Zone3: 240, HR_Zone4: 240, HR_Zone10: 235 })!;
     expect(ten.blocks[0].rows).toHaveLength(10);
     expect(dme({}, { dme: { state: 'press' } })!.blocks[0].rows).toHaveLength(6);
     expect(dme({})).toBeUndefined();
+  });
+
+  it('puts one to three heated zones on the nozzle-heater page, not a hot runner', () => {
+    const pages = auxPages(layouts, '1600T', { values: { HR_Zone1: 220, HR_Zone2: 220, HR_Zone3: 220 }, ms: {} }, { today });
+    expect(pages.find((a) => a.aux === 'dme')).toBeUndefined();
+    const heat = pages.find((a) => a.aux === 'heat')!;
+    const v = cells(heat.blocks).filter((c) => c.key.startsWith('HR_Zone'));
+    expect(v.map((c) => [c.key, c.value])).toEqual([['HR_Zone1', '220'], ['HR_Zone2', '220'], ['HR_Zone3', '220']]);
+    // the export says "hot runner", but every sheet of the die has 1–3 zones
+    const fromOther = auxPages(layouts, '1300T', { values: {}, ms: {} }, { equip: { dme: { state: 'other', presses: ['1600T'] } }, today, dieZones: 3 });
+    expect(fromOther.find((a) => a.aux === 'dme')).toBeUndefined();
+    expect(fromOther.find((a) => a.aux === 'heat')).toBeDefined();
   });
 
   it('shows the robot cell on 1600T, Batt1 and Batt2, and on 1300T from 2027', () => {

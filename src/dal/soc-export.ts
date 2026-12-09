@@ -16,7 +16,7 @@ import type {
   SocStatus,
   SocValue,
 } from '../core/soc';
-import { parseSocTitle } from '../core/soc';
+import { normMs, parseSocTitle } from '../core/soc';
 
 /** Every value column of PMD_SOC (the SOC skill's references/columns.txt,
  *  less the descriptive ones kept as standard fields). */
@@ -96,7 +96,7 @@ export function standardFromRow(r: Row): SocStandard {
     revision: n(r.Revision) ?? 0,
     product: s(r.Product),
     values,
-    ms: json<SocMs>(r.MSJson, {}),
+    ms: normMs(json<SocMs>(r.MSJson, {})),
     equip: json<SocEquip>(r.EquipJson, {}),
     basisRecord: s(r.BasisRecord),
     sheetDate: s(r.SheetDate).slice(0, 10),
@@ -161,7 +161,7 @@ export function recordFromRow(r: Row): SocRecord {
     template: s(r.Template),
     values: json<Record<string, SocValue>>(r.ValuesJson, {}),
     units: json<Record<string, string>>(r.UnitsJson, {}),
-    ms: json<SocMs>(r.MSJson, {}),
+    ms: normMs(json<SocMs>(r.MSJson, {})),
     flags: json<SocFlags>(r.FlagsJson, {}),
     notes: s(r.Notes),
   };

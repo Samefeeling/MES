@@ -148,6 +148,10 @@ export interface SocChange {
   key: string;
   from: SocValue | null;
   to: SocValue | null;
+  /** A screen value's unit and state ("off", "truncated") as read — kept
+   *  apart from the number so neither is shown twice. */
+  msUnit?: string;
+  msNote?: string;
   outOfWindow?: boolean;
   window?: { lo: number; hi: number };
   reason?: string;
@@ -430,6 +434,63 @@ export function isEquipKey(key: string): boolean {
   return key.startsWith(EQ);
 }
 
+/**
+ * A screen value as the reader writes it — "600.0 [mm] (off)",
+ * "Before ... (truncated)", "140 [bar]" — split into [value, unit, state],
+ * the way the export stores it (["600.0", "mm", "off"]). Text without a
+ * bracketed unit or a trailing state comes back unchanged.
+ */
+export function splitMsText(text: string): SocMsValue {
+  let v = String(text ?? '').trim();
+  let note = '';
+  let unit = '';
+  const n = /\s*\(([^()]*)\)$/.exec(v);
+  if (n && n.index > 0) {
+    note = n[1].trim();
+    v = v.slice(0, n.index).trim();
+  }
+  const u = /\s*\[([^\[\]]*)\]$/.exec(v);
+  if (u && u.index > 0) {
+    unit = u[1].trim();
+    v = v.slice(0, u.index).trim();
+  }
+  if (!unit && !note) return [v];
+  return note ? [v, unit, note] : [v, unit];
+}
+
+/** One stored screen value with any "[unit] (state)" moved out of the
+ *  value — records read before the reader's lines were split. */
+export function normMsValue(a: SocMsValue | undefined): SocMsValue {
+  if (!a || !Array.isArray(a)) return [''];
+  const [v, u, n] = a;
+  if (typeof v !== 'string' || !/[\])]\s*$/.test(v)) return a;
+  const p = splitMsText(v);
+  if (p.length === 1) return a;
+  const unit = u || p[1] || '';
+  const note = n || p[2] || '';
+  return note ? [p[0], unit, note] : [p[0], unit];
+}
+
+export function normMs(ms: SocMs | null | undefined): SocMs {
+  const out: SocMs = {};
+  for (const [k, a] of Object.entries(ms ?? {})) out[k] = normMsValue(a);
+  return out;
+}
+
+/**
+ * Hot-runner zones with a set point. A hot runner has at least
+ * HOT_RUNNER_MIN_ZONES; one to three heated zones are nozzle heaters.
+ */
+export const HOT_RUNNER_MIN_ZONES = 4;
+export function hrZoneCount(values: Record<string, SocValue>): number {
+  let n = 0;
+  for (let i = 1; i <= 16; i++) {
+    const v = values[`HR_Zone${i}`];
+    if (v !== undefined && v !== null && v !== '' && Number(v) > 0) n++;
+  }
+  return n;
+}
+
 export function msKey(label: string): string {
   return MS + label;
 }
@@ -462,9 +523,15 @@ export function socDiff(
   }
   const mk = new Set([...Object.keys(before.ms), ...Object.keys(after.ms)]);
   for (const k of [...mk].sort()) {
-    const a = before.ms[k]?.[0];
-    const b = after.ms[k]?.[0];
-    if (!same(a, b)) out.push({ key: msKey(k), from: a ?? null, to: b ?? null });
+    const a = before.ms[k] ? normMsValue(before.ms[k])[0] : undefined;
+    const bb = after.ms[k] ? normMsValue(after.ms[k]) : undefined;
+    const b = bb?.[0];
+    if (!same(a, b)) {
+      const c: SocChange = { key: msKey(k), from: a ?? null, to: b ?? null };
+      if (bb?.[1]) c.msUnit = bb[1];
+      if (bb?.[2]) c.msNote = bb[2];
+      out.push(c);
+    }
   }
   const yn = (v: boolean | undefined): string | null => (v === undefined ? null : v ? 'Yes' : 'No');
   for (const d of SOC_DEVICES) {
@@ -489,8 +556,11 @@ export function applyChanges(std: SocStandard, changes: readonly SocChange[]): S
       const label = c.key.slice(MS.length);
       if (c.to === null || c.to === '') delete next.ms[label];
       else {
-        const old = next.ms[label] ?? [''];
-        next.ms[label] = [String(c.to), old[1], old[2]].filter((x, i) => i === 0 || x !== undefined) as SocMsValue;
+        const old = normMsValue(next.ms[label] ?? ['']);
+        const p = splitMsText(String(c.to));
+        const unit = c.msUnit ?? (p[1] || old[1]);
+        const note = c.msNote ?? (p.length > 1 ? p[2] : old[2]);
+        next.ms[label] = (note ? [p[0], unit ?? '', note] : unit ? [p[0], unit] : [p[0]]) as SocMsValue;
       }
     } else if (c.to === null || c.to === '') delete next.values[c.key];
     else next.values[c.key] = c.to;
@@ -621,10 +691,14 @@ export function recordDevices(r: Pick<SocRecord, 'values' | 'ms'>): SocDeviceKey
   };
   const ms = Object.keys(r.ms).filter((k) => !/^Monitor/i.test(k));
   const out: SocDeviceKey[] = [];
-  if ([1, 2, 3, 4, 5, 6, 7, 8].some((i) => num(`HR_Zone${i}`)) || ms.some((k) => /^(DME|Hot runner)/i.test(k))) out.push('dme');
+  // A hot runner has HOT_RUNNER_MIN_ZONES zones or more; 1–3 heated zones
+  // are nozzle heaters, whatever the sheet called them.
+  const zones = hrZoneCount(r.values);
+  if (zones >= HOT_RUNNER_MIN_ZONES || (zones === 0 && ms.some((k) => /^(DME|Hot runner)/i.test(k)))) out.push('dme');
   if (['Gas_Delay', 'Gas_T1', 'Gas_P1'].some(num) || ms.some((k) => /^(Air ?mou?ld|Gas) /i.test(k) && /[1-9]/.test(r.ms[k][0] ?? ''))) out.push('gas');
   if (ms.some((k) => /robot cell|KUKA/i.test(k))) out.push('robot');
   if (ms.some((k) => /valve gate|Gate \d|YUDO|sequence (injection )?controller/i.test(k))) out.push('vg');
+  if ((zones > 0 && zones < HOT_RUNNER_MIN_ZONES) || [1, 2, 3].some((i) => num(`NozzleExt${i}`))) out.push('heat');
   return out;
 }
 
@@ -801,9 +875,9 @@ export function readProposals(cur: Pick<SocStandard, 'values' | 'ms'>, read: Soc
   if (Array.isArray(raw)) {
     for (const line of raw) {
       const i = line.lastIndexOf(' = ');
-      if (i > 0) ms[line.slice(0, i).trim()] = [line.slice(i + 3).trim()];
+      if (i > 0) ms[line.slice(0, i).trim()] = splitMsText(line.slice(i + 3));
     }
-  } else if (raw) Object.assign(ms, raw);
+  } else if (raw) Object.assign(ms, normMs(raw));
   const after = { values: { ...cur.values, ...values }, ms: { ...cur.ms, ...ms } };
   return socDiff(cur, after);
 }
