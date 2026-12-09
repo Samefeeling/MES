@@ -128,6 +128,16 @@ describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
     expect(blocks.find((b) => b.title === 'More on this screen')).toBeUndefined();
   });
 
+  it('shows a value held both as a column and under its screen name once; a different one stays listed', () => {
+    const same = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['140', 'bar'] } });
+    const c = cells(same).find((x) => x.key === 'Core2_In_PRES')!;
+    expect(c.also).toEqual(['Core > Core 2 In Pres.']);
+    expect(same.find((b) => b.title === 'More on this screen')).toBeUndefined();
+    const diff = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } });
+    expect(cells(diff).find((x) => x.key === 'Core2_In_PRES')!.also).toBeUndefined();
+    expect(unshownMs([core], { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } })).toEqual([]);
+  });
+
   it('does not repeat in a cell the unit its column head or row label shows', () => {
     const blocks = resolvePage(core, {
       values: { Core1_In_POS: 1400 },
@@ -148,6 +158,22 @@ describe('SOC devices beside the press', () => {
   const today = '2026-12-08';
   const dme = (values: Record<string, number>, equip = {}) =>
     auxPages(layouts, '550T', { values, ms: {} }, { equip, today }).find((a) => a.aux === 'dme');
+
+  it('keeps the hot-runner page when the values were read off the DME controller, however few zones', () => {
+    const view = { values: { HR_Zone1: 170 }, ms: { 'Hot runner > DSS-15-02 single module mode': ['AUTO'], 'DME rack CT-07 > Zone 12 setpoint': ['170', 'C', 'only module 12 lit'] } } as never;
+    const aux = auxPages(layouts, '1600T', view, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 });
+    const dmePage = aux.find((a) => a.aux === 'dme')!;
+    expect(dmePage).toBeTruthy();
+    expect(dmePage.blocks[0].rows).toHaveLength(12);
+    expect(cells(dmePage.blocks).find((c) => c.key === 'ms:DME rack CT-07 > Zone 12 setpoint')!.value).toBe('170');
+    expect(dmePage.blocks[1].rows[0][0]).toMatchObject({ text: 'DSS-15-02 single module mode' });
+    // a slashed DME box, a Eurotherm or a "Hot runner" row of a sheet is no DME set point: 1-3 zones stay nozzle heaters
+    for (const ms of [{ 'Hot runner > DME 1-12': ['/', '', 'slashed, not used'] }, { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'] }, { 'Hot runner > zone 1': ['170', 'C'] }]) {
+      expect(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms } as never, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }).some((a) => a.aux === 'dme')).toBe(false);
+    }
+    // without controller values one zone is still a nozzle heater
+    expect(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms: {} }, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }).some((a) => a.aux === 'dme')).toBe(false);
+  });
 
   it('leaves the controller alarm tolerances out: they are not set per die', () => {
     const page = auxPages(layouts, '550T', { values: { HR_Zone1: 190, HR_Zone2: 190, HR_Zone3: 190, HR_Zone4: 210 }, ms: { 'Hot runner > Channels on': ['1-6'], 'Hot runner > Channel 1 Tol +': ['40.0', 'C'], 'Hot runner > Channel 1 Tol -': ['20.0', 'C'] } }, { today })!.find((a) => a.aux === 'dme')!;

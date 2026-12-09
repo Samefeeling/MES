@@ -49,7 +49,7 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, pagesFor, recordNotes, resolvePages, robotOn, unitOf, unshownCols } from '../core/soc-layout';
+import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, msKeysOf, pagesFor, recordNotes, resolvePages, robotOn, unitOf, unshownCols } from '../core/soc-layout';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -363,15 +363,24 @@ function dieZones(): number {
   return all.reduce((n, x) => Math.max(n, hrZoneCount(x.values)), 0);
 }
 
+/** Device pages drawn for a standard: by hand settings (`hand`), or as the values say. */
+function devicePages(std: SocStandard, hand: boolean): Set<string> {
+  const L = S!.layouts;
+  if (!L) return new Set();
+  const equip = hand ? std.equip : { ...(std.equip ?? {}), on: {} };
+  return new Set(auxPages(L, S!.route.press, viewOf(std), { equip, today: localIso(new Date()).slice(0, 10), dieZones: dieZones() }).map((a) => a.aux));
+}
+
 function equipPanel(std: SocStandard): string {
   const s = S!;
   const e = std.equip ?? {};
   const on = e.on ?? {};
   if (s.draft && !s.viewRecord) {
-    // adding or removing a device is a change like any value: it goes to History
+    // adding or removing a device is a change like any value: it goes to History.
+    // "In use" is exactly what the device pages below show.
+    const auto = devicePages(std, false);
     const rows = SOC_DEVICES.map((d) => {
-      const auto = d === 'robot' ? !!s.layouts && robotOn(s.layouts, s.route.press, localIso(new Date()).slice(0, 10)) : d === 'heat' ? false : !!e[d as 'dme' | 'gas' | 'vg'];
-      const inUse = on[d] ?? auto;
+      const inUse = on[d] ?? auto.has(d);
       return `<div class="soc-eqt"><span><b>${escapeHtml(SOC_DEVICE_NAMES[d])}</b>${on[d] !== undefined ? ' <span class="soc-mu">(set by hand)</span>' : ''}</span>
         <button type="button" data-eqdev="${d}" data-on="${inUse ? 1 : 0}" class="${inUse ? 'on' : ''}">${inUse ? 'In use' : 'Not used'}</button></div>`;
     }).join('');
@@ -394,7 +403,8 @@ function equipPanel(std: SocStandard): string {
   const hand = (d: 'heat' | 'robot'): string => (on[d] ? `<div class="soc-eq"><b>${SOC_DEVICE_NAMES[d]}</b> <span class="soc-eq-ok">Added by hand</span></div>` : '');
   // 1–3 heated zones on every sheet of the die: nozzle heaters, not a hot runner
   const zones = dieZones();
-  const dmeName = zones > 0 && zones < HOT_RUNNER_MIN_ZONES ? `Nozzle heaters (${zones} zone${zones === 1 ? '' : 's'})` : 'Hot runner (DME)';
+  const dmeName =
+    zones > 0 && zones < HOT_RUNNER_MIN_ZONES && !devicePages(std, true).has('dme') ? `Nozzle heaters (${zones} zone${zones === 1 ? '' : 's'})` : 'Hot runner (DME)';
   const html = item('dme', dmeName) + item('gas', 'Gas assist (Airmould)') + item('vg', 'Valve gates') + (dmeName.startsWith('Nozzle') && e.dme ? '' : hand('heat')) + hand('robot');
   return html ? `<section class="soc-equip"><div class="soc-h">Connect before start-up</div>${html}</section>` : '';
 }
@@ -415,7 +425,7 @@ function viewOf(std: SocStandard | SocRecord): SocView {
 
 // Values that are not settings on a screen (product, units, derived totals,
 // equipment flags): never listed under "Other".
-const NOT_SCREEN = /^(Product|Material|Colour|SetBy|ItemNumbers|PressUnit|SpeedUnit|SpecialInstruction|Variant|Hold_Total_s|GasDelay_minus_Hold_s|Gas_Use|Gas_Stages|Gas_Trigger|VG_|DME_|Weight_g|Cycle_s)/;
+const NOT_SCREEN = /^(MachineSpecific|ToConfirm|Product|Material|Colour|SetBy|ItemNumbers|PressUnit|SpeedUnit|SpecialInstruction|Variant|Hold_Total_s|GasDelay_minus_Hold_s|Gas_Use|Gas_Stages|Gas_Trigger|VG_|DME_|Weight_g|Cycle_s)/;
 
 /**
  * The press as the die setter sees it: the press's own screens (one template
@@ -467,11 +477,11 @@ function screenModel(std: SocStandard | SocRecord, press: string) {
   const auxMs = new Set(
     aux
       .flatMap((a) => a.blocks.flatMap((b) => b.rows.flat()))
-      .flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : []))
+      .flatMap(msKeysOf)
       .concat(aux.flatMap((a) => a.hidden ?? [])),
   );
   const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
-  const seen = new Set(shown.flatMap((bl) => bl.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
+  const seen = new Set(shown.flatMap((bl) => bl.flatMap((b) => b.rows.flat())).flatMap(msKeysOf));
   const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
   const { notes, taken } = recordNotes(L, view, left);
   // tool cooling (tower / chiller / hot water per half) is a set-up note, not a press setting
@@ -544,7 +554,7 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
           ? `Not in use on the press (${c.note})`
           : c.note;
     const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : ''].filter(Boolean).join('\n');
-    return `class="${cls.join(' ')}"${editing && c.key ? ` data-k="${escapeHtml(c.key)}"` : ''} title="${escapeHtml(tip)}"`;
+    return `class="${cls.join(' ')}"${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
   };
   const cellHtml = (c: SocCell): string => {
     if (c.kind === 'empty') return '<td></td>';
@@ -715,7 +725,7 @@ function wire(): void {
       paint();
     }),
   );
-  all('.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!)));
+  all('.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!, td.dataset.also ? td.dataset.also.split('\n') : [])));
   all('[data-eqdev]').forEach((b) =>
     b.addEventListener('click', () => {
       const d = b.dataset.eqdev as SocDeviceKey;
@@ -770,7 +780,8 @@ function startEdit(): void {
   if (s.pending.type === 'Approve') s.pending = freshPending();
 }
 
-function editCell(key: string): void {
+/** `also`: screen names holding the same value as the column: kept equal to it. */
+function editCell(key: string, also: string[] = []): void {
   const s = S!;
   const d = s.draft!;
   const cur = isMsKey(key) ? d.ms[key.slice(3)]?.[0] ?? '' : d.values[key] ?? '';
@@ -786,7 +797,11 @@ function editCell(key: string): void {
   const done = (val: string | null): void => {
     closeModal();
     if (val === null) return;
-    s.draft = applyChanges(d, [{ key, from: cur === '' ? null : cur, to: parseSocInput(val) }]);
+    const to = parseSocInput(val);
+    s.draft = applyChanges(d, [
+      { key, from: cur === '' ? null : cur, to },
+      ...also.map((k) => ({ key: 'ms:' + k, from: d.ms[k]?.[0] ?? null, to: to === null ? null : String(to) })),
+    ]);
     paint();
   };
   mc.querySelector('[data-x]')!.addEventListener('click', () => done(null));

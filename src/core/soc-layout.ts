@@ -97,7 +97,15 @@ export type SocCell =
       unit: string;
       flag?: [string, string];
       note?: string;
+      /** Screen names that held the same value as the cell's column: shown here. */
+      also?: string[];
     };
+
+/** The screen values (ms labels) a cell shows. */
+export function msKeysOf(c: SocCell): string[] {
+  if (c.kind !== 'value') return [];
+  return (c.key.startsWith('ms:') ? [c.key.slice(3)] : []).concat(c.also ?? []);
+}
 
 export interface SocBlock {
   title: string;
@@ -210,6 +218,31 @@ class Resolver {
     return null;
   }
 
+  /** The same value also read under its screen name (a `~` alternative of
+   *  the cell): shown once, in the cell. A different value stays listed. */
+  private sameOnScreen(parts: string[], v: string): string[] {
+    const out: string[] = [];
+    for (const raw of parts) {
+      const t = raw.trim();
+      if (t[0] !== '~') continue;
+      let rx: RegExp;
+      try {
+        rx = new RegExp(t.slice(1), 'i');
+      } catch {
+        continue;
+      }
+      for (const k of Object.keys(this.view.ms)) {
+        if (MONITOR.test(k) || this.used.has(k) || !(rx.test(k) || rx.test(this.alias(k) ?? '\0'))) continue;
+        const a = normMsValue(this.view.ms[k])[0] ?? '';
+        if (a === v || (a !== '' && Number(a) === Number(v))) {
+          this.used.add(k);
+          out.push(k);
+        }
+      }
+    }
+    return out;
+  }
+
   peekMs(rxs: string): boolean {
     let rx: RegExp;
     try {
@@ -249,7 +282,8 @@ class Resolver {
         const v = this.view.values[col];
         if (v !== undefined && v !== '') {
           this.used.add('f:' + col);
-          return { kind: 'value', key: col, value: fmt(v), unit: lu || unitOf(this.view, col), flag: this.view.flags?.[col] };
+          const also = this.sameOnScreen(parts, fmt(v));
+          return { kind: 'value', key: col, value: fmt(v), unit: lu || unitOf(this.view, col), flag: this.view.flags?.[col], ...(also.length ? { also } : {}) };
         }
       }
     }
@@ -414,7 +448,7 @@ const COL_TOPICS: Array<[RegExp, string]> = [
 export function unshownMs(pages: readonly SocLayoutPage[], view: SocView): string[] {
   const seen = new Set<string>();
   for (const bl of resolvePages(pages, view)) {
-    for (const b of bl) for (const row of b.rows) for (const c of row) if (c.kind === 'value' && c.key.startsWith('ms:')) seen.add(c.key.slice(3));
+    for (const b of bl) for (const row of b.rows) for (const c of row) for (const k of msKeysOf(c)) seen.add(k);
   }
   return Object.keys(view.ms).filter((k) => !seen.has(k) && !MONITOR.test(k));
 }
@@ -462,7 +496,18 @@ export function recordNotes(layouts: SocLayouts, view: SocView, keys: readonly s
 
 // ---- devices beside the press ------------------------------------------------
 
-const ZONE_MS = (i: number): string => `~(DME|Hot runner|Dme Setting)[^>]*> *(DME |Zone |DME SETTING |channel )?${i}( Set)?$|°C`;
+const ZONE_MS = (i: number): string => `~(DME|Hot runner|Dme Setting)[^>]*> *(DME |Zone |DME SETTING |channel |module )?${i}( Set| set ?point| SV)?$|°C`;
+/** A set point (> 0) read off a DME hot-runner module. */
+export function dmeSetPoint(view: SocView): boolean {
+  return Object.entries(view.ms).some(([k, a]) => {
+    if (MONITOR.test(k) || /eurotherm/i.test(k) || !/\b(DME|DSS|DSA|SSA)\b/i.test(k)) return false;
+    const [v, , note] = normMsValue(a);
+    return Number(v) > 0 && !/slash|struck|not used|mark|dash/i.test(note ?? '');
+  });
+}
+
+/** Screen values read off a hot-runner (DME) controller. */
+const DME_MS = '^(\\[[^\\]]*\\] *)?(Hot runner|DME|Dme Setting)';
 const ROBOT_ITEMS: Array<[string, string]> = [
   ['Setup Cell', 'Robot cell[^>]*> *(Robot cell[^>]* )?Setup Cell|Setup Cell|cell (no|number|program)'],
   ['Program', 'KUKA program|ABB program|RAPID|Robot[^>]*program'],
@@ -543,16 +588,20 @@ export function auxPages(
   const zonesHere = Array.from({ length: 12 }, (_, i) => i + 1).filter(
     (i) => has(view, `HR_Zone${i}`) && Number(view.values[`HR_Zone${i}`]) > 0,
   ).length;
+  // ... unless a set point was read off the DME controller itself (a DME /
+  // DSS / DSA / SSA module, not a slashed box or a Eurotherm): then it is
+  // the hot runner, however few modules are switched on.
   const nozzleOnly =
-    (zonesHere > 0 && zonesHere < HOT_RUNNER_MIN_ZONES) ||
-    (zonesHere === 0 && opts.dieZones !== undefined && opts.dieZones > 0 && opts.dieZones < HOT_RUNNER_MIN_ZONES);
+    !dmeSetPoint(view) &&
+    ((zonesHere > 0 && zonesHere < HOT_RUNNER_MIN_ZONES) ||
+      (zonesHere === 0 && opts.dieZones !== undefined && opts.dieZones > 0 && opts.dieZones < HOT_RUNNER_MIN_ZONES));
   const nozzleZones = nozzleOnly ? Math.max(top, 1) : 0;
-  if ((!nozzleOnly || eq.on?.dme === true) && show('dme', !!eq.dme || top > 0)) {
+  if ((!nozzleOnly || eq.on?.dme === true) && show('dme', !!eq.dme || top > 0 || dmeSetPoint(view))) {
     const n = Math.max(layouts.hr_slots ?? 6, top);
     const rows: SocCell[][] = [];
     for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
     const blocks: SocBlock[] = [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }];
-    const all = r.msRows('^(\\[[^\\]]*\\] *)?(Hot runner|DME|Dme Setting)');
+    const all = r.msRows(DME_MS);
     const rest = all.filter((row) => !HR_FIXED.test(row[0]));
     const hidden = all.filter((row) => HR_FIXED.test(row[0])).map((row) => row[1].slice(2, -1).replace(/\\(.)/g, '$1'));
     if (rest.length) blocks.push({ title: 'Also on the controller', span: 12, rows: rest.map((row) => row.map((c) => r.cell(c))) });

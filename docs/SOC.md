@@ -232,7 +232,17 @@ still needs the cross-press confirmation.
   (usually 6+). One to three zones are nozzle heaters: they show on the
   NOZZLE HEATERS page (same `HR_Zone*` columns) and "Connect before
   start-up" names them *Nozzle heaters (n zones)*, judged on every record of
-  the die on any press.
+  the die on any press. Exception: a set point above 0 read off a DME module
+  (label naming DME / DSS / DSA / SSA; not a slashed box, not a Eurotherm)
+  means the hot runner is in use, however few modules are lit (e.g. only
+  zone 12 on the 1600T rack). `Zone 12 setpoint` lands on zone 12.
+- **Equipment "In use" = the pages drawn.** While adjusting, a device shows
+  *In use* exactly when its page is drawn; tapping it sets it by hand, and a
+  device set *In use* by hand always gets its page.
+- **One value, shown once.** When a standard column and a screen label hold
+  the same value, the cell shows it and the label is not listed again; an
+  edit of the cell updates both. A different value stays listed under "More
+  on this screen" so the conflict is visible.
 - **Block widths** follow the layout's `span` (twelfths of the screen width),
   as on the press.
 - **Calibrated pages.** `calibrated` in `src/dal/soc-layouts.json` lists press
