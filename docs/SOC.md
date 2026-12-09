@@ -19,8 +19,10 @@ in. The goal is one standard SOC per part number.
 - **650T is scrapped.** Its products moved to 550T, 850T or Batt1. 650T has
   no standard and appears in no press list; its digitised records are found
   only by **Search**.
-- **Using another press's record** (650T included) needs a supervisor, a
-  ticked confirmation and a reason. It saves a Provisional standard on this
+- **Saving needs no supervisor.** Anyone picks who set the press and saves;
+  a supervisor only approves a standard (optional).
+- **Using another press's record** (650T included) needs a ticked
+  confirmation and a reason (no supervisor). It saves a Provisional standard on this
   press, event type `CrossPress`, with a banner "from <press>" until a new
   revision replaces it.
 - **Which setting is shown** (first that exists):
@@ -50,11 +52,27 @@ in. The goal is one standard SOC per part number.
   photo or a paper sheet. 150T and 125T have no screen photos, so the setting
   sheet is their template.
 - **Devices** follow the press screens, each on its own page: hot runner (DME,
-  always 6 modules; zones 7+ only when the standard has them), gas (Airmould),
-  valve gate controller, nozzle heaters (not the dryer), robot cell. "Other"
-  lists every value no page shows, so nothing is hidden.
-- **Robot cell**: 1600T, Batt1, Batt2; 1300T from 2027-01-01 (`robot.from` in
-  the layouts file — change it if the robot arrives earlier).
+  always 6 modules; zones 7+ only when the standard has them), Airmould (one
+  module: delay, then stage 1–4 time / pressure; a second module only when the
+  standard has one), valve gate controller (the full gate table, DEL / OPEN per
+  gate, at least 4 gates or the die's gate count, so any gate can be filled in),
+  nozzle heaters (three Eurotherm set points, not the dryer), robot cell.
+- **Each screen value shows once**, on the first page whose topic matches it
+  (`more` in the layouts file; a leading "[… form]" tag is ignored). Standard
+  columns with more segments than a screen draws go to that topic's page too.
+- **Notes are not settings**: header notes, packing, tool cooling, material,
+  auxiliaries (`record_notes` in the layouts file) show with the special
+  instructions; header dates and counters are dropped. "Other" lists only
+  what is left, so nothing is hidden.
+- **Special instructions** are grouped Quality / Setup / Material / Process
+  (packing counts as Quality), MUST first and the only red. Quality and
+  material instructions from other presses show too; other setup notes stay
+  folded under "from other presses".
+- **Robot cell**: 1600T and Batt2 = KUKA, Batt1 = ABB (`robot.brand`); 1300T
+  from 2027-01-01 (`robot.from` in the layouts file — change it if the robot
+  arrives earlier).
+- **Titles** don't repeat press, part or job: the header is "SOC · Die n" and
+  the product; the screen bar names the machine.
 - Reading marks (uncertain, filled from history) stay in the tooltip; the
   screens show values only.
 

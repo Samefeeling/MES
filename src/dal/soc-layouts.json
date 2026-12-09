@@ -144,7 +144,7 @@
        ]
       }
      ],
-     "more": "^(Mold|Ejector|Clamp|Mold & Ejector) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Ejector)"
     },
     {
      "tab": "CORE\nAIR BLOW",
@@ -307,7 +307,7 @@
        "ms": "^Core > CR\\d"
       }
      ],
-     "more": "^(Core|Air|Air Blow|Screw Ejector|Overflow) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence|Air ?Bl\\w*|Air(?! ?mou?ld)|Screw Ejector)"
     },
     {
      "tab": "CHARGE\nINJECTION",
@@ -514,7 +514,7 @@
        ]
       }
      ],
-     "more": "^(Hold|Injection|Inject|Charge|Transfer|Interrupt|PC Monitor|Timers?) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "TEMP\nMONITOR",
@@ -607,7 +607,7 @@
        ]
       }
      ],
-     "more": "^(Temperature|Heating|Barrel) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
     },
     {
      "tab": "FUNCTION\nSELECTION",
@@ -618,7 +618,8 @@
        "span": 12,
        "ms": "^(Function|Other select|PC Monitor >|Nozzle)"
       }
-     ]
+     ],
+     "more": "^(\\[[^\\]]*\\] *)?(Function|Select\\w*|Option)"
     }
    ]
   },
@@ -844,7 +845,7 @@
        ]
       }
      ],
-     "more": "^(Hold|Injection|Inject|Charge|Transfer|Interrupt|PC Monitor|Timers?) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection unit|Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "MOLD\nEJECTOR",
@@ -985,7 +986,7 @@
        ]
       }
      ],
-     "more": "^(Mold|Ejector|Clamp|Mold & Ejector) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     },
     {
      "tab": "CORE",
@@ -1118,7 +1119,7 @@
        ]
       }
      ],
-     "more": "^(Core|Core Puller) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     },
     {
      "tab": "TEMP\nMONITOR",
@@ -1232,7 +1233,7 @@
        ]
       }
      ],
-     "more": "^(Temperature|Heating|Barrel) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
     },
     {
      "tab": "FUNCTION\nSELECTION",
@@ -1243,7 +1244,8 @@
        "span": 12,
        "ms": "^(Function|Other select|PC Monitor >|Nozzle)"
       }
-     ]
+     ],
+     "more": "^(\\[[^\\]]*\\] *)?(Function|Select\\w*|Option)"
     }
    ]
   },
@@ -1336,7 +1338,7 @@
        ]
       }
      ],
-     "more": "^(Barrel|Oil)"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
     },
     {
      "tab": "F3\nClamp",
@@ -1485,7 +1487,7 @@
        ]
       }
      ],
-     "more": "^(Clamp|Ejector)"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     },
     {
      "tab": "F4\nInj. unit",
@@ -1562,7 +1564,7 @@
        ]
       }
      ],
-     "more": "^Injection unit"
+     "more": "^(\\[[^\\]]*\\] *)?Injection unit"
     },
     {
      "tab": "F5\nInjection",
@@ -1659,7 +1661,7 @@
        ]
       }
      ],
-     "more": "^(Injection|Holding)"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "F6\nMetering",
@@ -1734,7 +1736,7 @@
        ]
       }
      ],
-     "more": "^Metering"
+     "more": "^(\\[[^\\]]*\\] *)?(Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg)"
     },
     {
      "tab": "F7\nCore pull",
@@ -1807,7 +1809,7 @@
        ]
       }
      ],
-     "more": "^Core"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     }
    ]
   },
@@ -1855,7 +1857,7 @@
        ]
       }
      ],
-     "more": "^Injection Control"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "Plasticizing",
@@ -1930,7 +1932,7 @@
        ]
       }
      ],
-     "more": "^Plasticizing"
+     "more": "^(\\[[^\\]]*\\] *)?(Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg)"
     },
     {
      "tab": "Mold\nOperation",
@@ -2035,7 +2037,7 @@
        ]
       }
      ],
-     "more": "^Mold Operation"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
     },
     {
      "tab": "Clamp Pres.\nControl",
@@ -2084,7 +2086,7 @@
        ]
       }
      ],
-     "more": "^Clamp"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(ing)? ?(pressure|pres\\b|pres\\.)|Clamping)"
     },
     {
      "tab": "Barrel\nTemperature",
@@ -2147,7 +2149,7 @@
        ]
       }
      ],
-     "more": "^Barrel"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
     },
     {
      "tab": "Core 1 ·\nCore 2",
@@ -2238,7 +2240,7 @@
        ]
       }
      ],
-     "more": "^Core"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     },
     {
      "tab": "Ejector ·\nAir Blow",
@@ -2315,7 +2317,7 @@
        ]
       }
      ],
-     "more": "^(Ejector|Air)"
+     "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     }
    ]
   },
@@ -2363,7 +2365,7 @@
        ]
       }
      ],
-     "more": "^Injection Control"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "Plasticizing",
@@ -2438,7 +2440,7 @@
        ]
       }
      ],
-     "more": "^Plasticizing"
+     "more": "^(\\[[^\\]]*\\] *)?(Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg)"
     },
     {
      "tab": "Mold\nOperation",
@@ -2543,7 +2545,7 @@
        ]
       }
      ],
-     "more": "^Mold Operation"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
     },
     {
      "tab": "Clamp Pres.\nControl",
@@ -2592,7 +2594,7 @@
        ]
       }
      ],
-     "more": "^Clamp"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(ing)? ?(pressure|pres\\b|pres\\.)|Clamping)"
     },
     {
      "tab": "Barrel\nTemperature",
@@ -2655,7 +2657,7 @@
        ]
       }
      ],
-     "more": "^Barrel"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
     },
     {
      "tab": "Core 1 ·\nCore 2",
@@ -2746,7 +2748,7 @@
        ]
       }
      ],
-     "more": "^Core"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     },
     {
      "tab": "Ejector ·\nAir Blow",
@@ -2823,7 +2825,7 @@
        ]
       }
      ],
-     "more": "^(Ejector|Air)"
+     "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     }
    ]
   },
@@ -2871,7 +2873,7 @@
        ]
       }
      ],
-     "more": "^Injection Control"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "Plasticizing",
@@ -2946,7 +2948,7 @@
        ]
       }
      ],
-     "more": "^Plasticizing"
+     "more": "^(\\[[^\\]]*\\] *)?(Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg)"
     },
     {
      "tab": "Mold\nOperation",
@@ -3051,7 +3053,7 @@
        ]
       }
      ],
-     "more": "^Mold Operation"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
     },
     {
      "tab": "Clamp Pres.\nControl",
@@ -3100,7 +3102,7 @@
        ]
       }
      ],
-     "more": "^Clamp"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(ing)? ?(pressure|pres\\b|pres\\.)|Clamping)"
     },
     {
      "tab": "Barrel\nTemperature",
@@ -3163,7 +3165,7 @@
        ]
       }
      ],
-     "more": "^Barrel"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
     },
     {
      "tab": "Core 1 ·\nCore 2",
@@ -3254,7 +3256,7 @@
        ]
       }
      ],
-     "more": "^Core"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     },
     {
      "tab": "Ejector ·\nAir Blow",
@@ -3331,7 +3333,7 @@
        ]
       }
      ],
-     "more": "^(Ejector|Air)"
+     "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     }
    ],
    "assumed": true,
@@ -3506,7 +3508,7 @@
        ]
       }
      ],
-     "more": "^(Mold|Ejector) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     },
     {
      "tab": "Core",
@@ -3778,7 +3780,7 @@
        "ms": "^Core12Profile"
       }
      ],
-     "more": "^Core"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     },
     {
      "tab": "Injection",
@@ -3925,7 +3927,7 @@
        ]
       }
      ],
-     "more": "^(Injection|Inject|Hold|Plast) >"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "Heating",
@@ -4032,7 +4034,8 @@
        "span": 12,
        "ms": "^(Heating|Hopper Cooler) >"
       }
-     ]
+     ],
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil)"
     },
     {
      "tab": "Nozzle",
@@ -4043,7 +4046,8 @@
        "span": 12,
        "ms": "^Nozzle >"
       }
-     ]
+     ],
+     "more": "^(\\[[^\\]]*\\] *)?(Nozzle(?! Control))"
     },
     {
      "tab": "Option",
@@ -4054,7 +4058,8 @@
        "span": 12,
        "ms": "^(Option|Inject Setting|Decomp Setting|Plast) >"
       }
-     ]
+     ],
+     "more": "^(\\[[^\\]]*\\] *)?(Function|Select\\w*|Option)"
     }
    ]
   },
@@ -4139,7 +4144,7 @@
        ]
       }
      ],
-     "more": "^Clamp"
+     "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
     },
     {
      "tab": "2Ejte",
@@ -4238,7 +4243,7 @@
        ]
       }
      ],
-     "more": "^(Ejector|Nozzle|Air|Adjust)"
+     "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld)|Nozzle(?! Control)|Adjust)"
     },
     {
      "tab": "3Inje",
@@ -4394,7 +4399,7 @@
        ]
       }
      ],
-     "more": "^(Inject|Charge|Hold)"
+     "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
     },
     {
      "tab": "4Core",
@@ -4463,7 +4468,7 @@
        ]
       }
      ],
-     "more": "^Core"
+     "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
     },
     {
      "tab": "5Temp",
@@ -4503,7 +4508,7 @@
        ]
       }
      ],
-     "more": "^Temp"
+     "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil)"
     },
     {
      "tab": "6Othr",
@@ -4524,7 +4529,7 @@
        ]
       }
      ],
-     "more": "^(Other|Robot)"
+     "more": "^(\\[[^\\]]*\\] *)?(Other|Robot)"
     }
    ]
   },
@@ -4903,7 +4908,8 @@
      ]
     ]
    }
-  ]
+  ],
+  "more": "^(\\[[^\\]]*\\] *)?(Injection|Inject|Hold|Holding|Transfer|Fill|V-?P\\b|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw|Back ?Pres\\w*|Clamp\\w*|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Temperature|Temp\\b|Barrel|Heat\\w*|Nozzle|Noz\\b|Core\\w*|Ejector|Ejt|Air ?Bl\\w*|Air blow|Timers?|Times?|Cycle|Adjust)"
  },
  "aux": {
   "dme": "HOT RUNNER\n(DME)",
@@ -5012,20 +5018,37 @@
   }
  },
  "robot": {
-  "_note": "Presses with a robot cell. 'from' = the robot page shows from that date (or earlier when a record already has robot values).",
+  "_note": "Presses with a robot cell (brand = robot make). 'from' = the robot page shows from that date (or earlier when a record already has robot values).",
   "1600T": {
-   "panel": "Robot cell (PanelView)"
+   "brand": "KUKA",
+   "panel": "KUKA robot cell (PanelView)"
   },
   "Batt1": {
-   "panel": "Robot cell"
+   "brand": "ABB",
+   "panel": "ABB robot cell"
   },
   "Batt2": {
-   "panel": "Robot cell (PanelView Plus 600)"
+   "brand": "KUKA",
+   "panel": "KUKA robot cell (PanelView Plus 600)"
   },
   "1300T": {
    "panel": "Robot cell",
    "from": "2027-01-01"
   }
  },
- "hr_slots": 6
+ "hr_slots": 6,
+ "record_notes": {
+  "_note": "Screen values that are not machine settings (header, notes, packing, auxiliaries...): shown with the special instructions, by category, instead of under \"Other settings\". Matched after the screens took theirs; drop = metadata not shown.",
+  "notes": "^(\\[[^\\]]*\\] *)?(Header|Notes?|Label|Packing|Packaging|Job Traveler|Auxiliary|Tool cooling|Cooling|Cell|Special instructions?|Mold Condition|Overview|Tool plate|Mould temp controller|Dryer|Blender|Material|Quality|Spacer|Trial)\\b",
+  "drop": "^(\\[[^\\]]*\\] *)?(Overview|Mold Condition|Header > (?!.*(note|NEW SET|P\\.C\\.R|product)))",
+  "Quality": "^(\\[[^\\]]*\\] *)?(Packing|Packaging|Quality)",
+  "Material": "Material|Dryer|Blender|additive|M/B|regrind",
+  "Setup": "^(\\[[^\\]]*\\] *)?(Auxiliary|Tool cooling|Cooling|Cell|Mould temp|Tool plate|Special instruction)|Jig|spacer"
+ },
+ "si_categories": [
+  "Quality",
+  "Setup",
+  "Material",
+  "Process"
+ ]
 }

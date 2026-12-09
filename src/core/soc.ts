@@ -594,7 +594,6 @@ export function checkSave(o: {
     }
   }
   if (o.crossPress) {
-    if (!o.supervisor) problems.push(`A setting from ${o.crossPress.fromPress} needs a supervisor.`);
     if (!o.crossPress.confirmed) problems.push(`Confirm that the ${o.crossPress.fromPress} setting is only a starting point.`);
     if (!o.crossPress.reason.trim()) problems.push('Give the reason for using another press’s setting.');
   }

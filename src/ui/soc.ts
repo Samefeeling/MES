@@ -13,6 +13,7 @@ import {
   type SocEvent,
   type SocEventType,
   type SocRecord,
+  type SocInstruction,
   type SocStandard,
   type SocWeather,
   type SocWindow,
@@ -46,7 +47,7 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocBlock, type SocCell, type SocLayouts, type SocView, auxPages, pagesFor, resolvePage, robotOn, unshownCols, unshownMs } from '../core/soc-layout';
+import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, pagesFor, recordNotes, resolvePages, robotOn, unshownCols } from '../core/soc-layout';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -248,9 +249,7 @@ function header(): string {
   else badge = `<span class="soc-src soc-src-none">No SOC on this press</span>`;
   const back = s.ctx ? `<a class="soc-back" href="#/op/${encodeURIComponent(s.ctx.machine)}">← Operator</a>` : `<a class="soc-back" href="#/">← MES</a>`;
   return `<header class="soc-head">${back}
-    <div class="soc-title"><b>SOC</b> Die <b>${escapeHtml(r.die)}</b> · <b>${escapeHtml(r.press)}</b>${
-      r.part ? ` · Part ${escapeHtml(r.part)}` : ''
-    }${r.job ? ` · Job ${escapeHtml(r.job)}` : ''}<div class="soc-sub">${escapeHtml(product)}</div></div>
+    <div class="soc-title">SOC · Die <b>${escapeHtml(r.die)}</b><div class="soc-sub">${escapeHtml(product)}</div></div>
     ${badge}</header>${
       std?.fromPress
         ? `<div class="soc-banner soc-warn">Values taken from <b>${escapeHtml(std.fromPress)}</b>${isRetiredPress(std.fromPress) ? ' (scrapped press)' : ''} — a starting point only: units, screw and press differ. Trial shot and first-off needed.</div>`
@@ -264,22 +263,8 @@ function settingTab(): string {
   const view = s.viewRecord;
   if (view) return recordView(view);
   const ins = instructionsFor(b.instructions, s.route.press, s.route.part);
-  const insHtml = ins.here.length
-    ? `<section class="soc-si">${ins.here
-        .map(
-          (i) =>
-            `<div class="soc-si-row soc-si-${escapeHtml(i.priority.toLowerCase())}"><span class="soc-pri">${escapeHtml(i.priority)}</span>${
-              i.category ? `<span class="soc-cat">${escapeHtml(i.category)}</span>` : ''
-            }<span>${escapeHtml(i.instruction)}</span></div>`,
-        )
-        .join('')}${
-        ins.other.length
-          ? `<details class="soc-si-other"><summary>${ins.other.length} instruction(s) recorded on other presses</summary>${ins.other
-              .map((i) => `<div class="soc-si-row"><span class="soc-cat">${escapeHtml(i.press)}</span><span>${escapeHtml(i.instruction)}</span></div>`)
-              .join('')}</details>`
-          : ''
-      }</section>`
-    : '';
+  const notes = s.base && s.layouts ? screenModel(s.draft ?? s.base, s.route.press).notes : [];
+  const insHtml = siPanel(ins, notes, s.route.press);
   if (!s.base) {
     const others = b.otherPressRecords;
     return `${insHtml}<section class="soc-empty">
@@ -288,7 +273,7 @@ function settingTab(): string {
         others.length
           ? `<p>Records on other presses: ${others
               .map((o) => `<b>${escapeHtml(o.press)}</b>${o.retired ? ' (scrapped)' : ''} ${o.count}×, latest ${escapeHtml(o.latest || '—')}`)
-              .join(' · ')}</p><p>A setting from another press can be used as a starting point — a supervisor confirms it, and the first shots are a trial.</p>`
+              .join(' · ')}</p><p>A setting from another press can be used as a starting point — confirm it, and the first shots are a trial.</p>`
           : ''
       }
       ${others.length ? `<button type="button" class="btn-primary-big" data-basis>Copy from another press…</button>` : ''}
@@ -356,21 +341,70 @@ const NOT_SCREEN = /^(Product|Material|Colour|SetBy|ItemNumbers|PressUnit|SpeedU
  * gas, valve gates, nozzle heaters, robot cell), then "Other" for values no
  * screen shows — so nothing on the standard is hidden.
  */
-function screens(std: SocStandard | SocRecord, press: string, editable: boolean): string {
-  const s = S!;
-  if (!s.layouts) return '<p class="soc-mu">Press screens unavailable.</p>';
-  const L = s.layouts;
+const SI_CATS = ['Quality', 'Setup', 'Material', 'Process'] as const;
+const siCat = (c: string): (typeof SI_CATS)[number] => (/Packing|Quality/i.test(c) ? 'Quality' : /Material/i.test(c) ? 'Material' : /Setup/i.test(c) ? 'Setup' : 'Process');
+
+/** Special instructions and the record's notes, grouped Quality / Setup / Material / Process; MUST first. */
+function siPanel(ins: { here: SocInstruction[]; other: SocInstruction[] }, notes: readonly SocRecordNote[], press: string): string {
+  const ord: Record<string, number> = { MUST: 0, CHECK: 1, INFO: 2 };
+  type Row = { pri: string; text: string; src: string };
+  const by = new Map<string, Row[]>();
+  const add = (c: string, r: Row): void => void (by.get(c) ?? by.set(c, []).get(c)!).push(r);
+  // quality, packing and material apply on any press; other setup notes stay folded away
+  const dieWide = ins.other.filter((i) => /Quality|Material/.test(siCat(i.category)));
+  const otherSetup = ins.other.filter((i) => !dieWide.includes(i));
+  for (const i of ins.here.concat(dieWide)) add(siCat(i.category), { pri: i.priority, text: i.instruction, src: i.press && i.press !== press ? i.press : '' });
+  for (const n of notes) add(n.cat, { pri: '', text: n.text, src: 'on this record' });
+  const row = (r: Row): string =>
+    `<div class="soc-si-row soc-si-${escapeHtml((r.pri || 'note').toLowerCase())}">${r.pri && r.pri !== 'INFO' ? `<span class="soc-pri">${escapeHtml(r.pri)}</span>` : ''}<span class="soc-si-t">${escapeHtml(r.text)}</span>${
+      r.src ? `<span class="soc-si-src">${escapeHtml(r.src)}</span>` : ''
+    }</div>`;
+  const cats = SI_CATS.filter((c) => by.get(c)?.length);
+  if (!cats.length && !otherSetup.length) return '';
+  return `<section class="soc-si"><div class="soc-sih">Special instructions</div><div class="soc-sig">${cats
+    .map((c) => {
+      const rows = by.get(c)!.sort((a, b) => (ord[a.pri] ?? 3) - (ord[b.pri] ?? 3));
+      const m = rows.filter((r) => r.pri === 'MUST').length;
+      return `<div class="soc-sic"><h4>${c}${m ? ` <span class="soc-mustn">${m} MUST</span>` : ''}</h4>${rows.map(row).join('')}</div>`;
+    })
+    .join('')}</div>${
+    otherSetup.length
+      ? `<details class="soc-si-other"><summary>${otherSetup.length} from other presses</summary>${otherSetup
+          .map((i) => `<div class="soc-si-row"><span class="soc-cat">${escapeHtml(i.press)} · ${siCat(i.category)}</span><span>${escapeHtml(i.instruction)}</span></div>`)
+          .join('')}</details>`
+      : ''
+  }</section>`;
+}
+
+/** The press's screens and device pages for a standard or record; values that are notes go to the instructions. */
+function screenModel(std: SocStandard | SocRecord, press: string) {
+  const L = S!.layouts!;
   const { layout, pages } = pagesFor(L, press);
   const view = viewOf(std);
   const aux = auxPages(L, press, view, { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10) });
   const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
-  const extraMs = unshownMs(pages, view).filter((k) => !auxMs.has(k));
-  const extraCols = unshownCols(pages, aux, view, NOT_SCREEN);
+  const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
+  const seen = new Set(shown.flatMap((bl) => bl.flatMap((b) => b.rows.flat())).flatMap((c) => (c.kind === 'value' && c.key.startsWith('ms:') ? [c.key.slice(3)] : [])));
+  const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
+  const { notes, taken } = recordNotes(L, view, left);
+  // tool cooling (tower / chiller / hot water per half) is a set-up note, not a press setting
+  const cols = unshownCols(pages, aux, view, NOT_SCREEN);
+  for (const k of cols.filter((c) => /^Cool_/.test(c))) {
+    notes.push({ cat: 'Setup', text: `Tool cooling › ${k.slice(5).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}: ${String(view.values[k])}`, key: k });
+  }
+  return { layout, pages, view, aux, shown, notes, extraMs: left.filter((k) => !taken.has(k)), extraCols: cols.filter((c) => !/^Cool_/.test(c)) };
+}
+
+function screens(std: SocStandard | SocRecord, press: string, editable: boolean): string {
+  const s = S!;
+  if (!s.layouts) return '<p class="soc-mu">Press screens unavailable.</p>';
+  const L = s.layouts;
+  const { layout, pages, aux, shown, extraMs, extraCols, view } = screenModel(std, press);
   const nav = L.machines?.[press]?.nav ?? [];
   const all: Array<{ label: string; title: string; dev?: boolean; blocks: () => SocBlock[] }> = pages.map((p, i) => ({
     label: nav[i] ?? p.tab.replace(/\n/g, ' '),
     title: (p.title ?? p.tab).replace(/[[\]]/g, '').replace(/\n/g, ' '),
-    blocks: () => resolvePage(p, view),
+    blocks: () => shown[i],
   }));
   for (const a of aux) all.push({ label: a.tab, title: a.tab, dev: true, blocks: () => a.blocks });
   if (extraMs.length || extraCols.length) {
@@ -394,9 +428,8 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
   const page = Math.min(s.page, all.length - 1);
   const cur = all[page];
   const name = L.machines?.[press]?.name ?? layout?.brand ?? press;
-  const die = 'recordId' in std ? std.die : s.route.die;
   return `<section class="soc-scr t-${escapeHtml(layout?.theme ?? 'paper')}" aria-label="${escapeHtml(press)} screens">
-    <div class="soc-stitle"><span>${escapeHtml(cur.title)}</span><span class="soc-strec">${escapeHtml(name)} · Die ${escapeHtml(die)}</span></div>
+    <div class="soc-stitle"><span>${escapeHtml(cur.title)}</span><span class="soc-strec">${escapeHtml(name)}</span></div>
     <div class="soc-sbody"><div class="soc-grid">${blocksHtml(cur.blocks(), editable)}</div></div>
     <nav class="soc-snav">${all
       .map((t, i) => `<button type="button" data-page="${i}" class="${i === page ? 'on' : ''}${t.dev ? ' dev' : ''}">${escapeHtml(t.label)}</button>`)
@@ -449,12 +482,12 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
           .join('');
         const none = b.rows.every((row) => row[1].kind !== 'value' || !row[1].value);
         return `<div class="soc-dev soc-dev-panel"><div class="pvhead">${escapeHtml(b.title)}</div><div class="di">${items}</div>${
-          none ? '<p class="soc-dev-n">Robot cell setup not recorded yet — photograph the PanelView setup screen with the press screens.</p>' : ''
+          none ? '<p class="soc-dev-n">Robot cell setup not recorded yet — photograph the robot setup screen with the press screens.</p>' : ''
         }</div>`;
       }
       const rows = b.rows.map((row) => '<tr>' + row.map(cellHtml).join('') + '</tr>').join('');
       const dev = (b.dev ? ` soc-dev soc-dev-${b.dev}` : '') + (b.plain ? ' soc-plain' : '');
-      return `<div class="soc-blk${dev}" style="flex:${b.span} 1 ${Math.round((b.span * 100) / 12) - 2}%">${b.title ? `<div class="soc-bt">${escapeHtml(b.title)}</div>` : ''}${
+      return `<div class="soc-blk${dev}${b.span >= 7 || b.dev ? ' w' : ''}">${b.title ? `<div class="soc-bt">${escapeHtml(b.title)}</div>` : ''}${
         rows ? `<table>${rows}</table>` : '<p class="soc-dev-n">Nothing recorded for this device on this standard.</p>'
       }</div>`;
     })
@@ -535,7 +568,7 @@ function searchTab(): string {
     .join('');
   return `<section class="soc-search"><form data-search-form><input type="search" name="q" value="${escapeHtml(s.search.q)}" placeholder="Die no., product, press…" autocomplete="off">
     <button type="submit" class="btn-load">Search</button></form>
-    <p class="soc-mu">Every digitised record, the scrapped 650T included. A record of another press is shown on its own press's screens; using it here needs a supervisor.</p>
+    <p class="soc-mu">Every digitised record, the scrapped 650T included. A record of another press is shown on its own press's screens; using it here asks you to confirm it is only a starting point.</p>
     ${s.search.busy ? '<p>Searching…</p>' : res ? `<ul class="soc-results">${res}</ul>` : ''}</section>`;
 }
 
@@ -546,8 +579,9 @@ function recordView(r: SocRecord): string {
     <div><b>${escapeHtml(r.recordId)}</b><div class="soc-mu">${escapeHtml(r.press)}${r.retired ? ' (scrapped)' : ''} · ${escapeHtml(r.date || '—')} · ${escapeHtml(r.kind)}${
       r.setBy ? ' · ' + escapeHtml(r.setBy) : ''
     } · ${escapeHtml(r.product)}${r.material ? ' · ' + escapeHtml(r.material) : ''}</div></div>
-    <button type="button" class="btn-primary-big" data-use-rec="${escapeHtml(r.recordId)}">${here ? 'Start from this record' : `Use on ${escapeHtml(s.route.press)} (supervisor)…`}</button></div>
+    <button type="button" class="btn-primary-big" data-use-rec="${escapeHtml(r.recordId)}">${here ? 'Start from this record' : `Use on ${escapeHtml(s.route.press)}…`}</button></div>
     ${r.notes ? `<details class="soc-mu"><summary>Notes</summary><pre>${escapeHtml(r.notes)}</pre></details>` : ''}
+    ${s.layouts ? siPanel({ here: [], other: [] }, screenModel(r, r.press).notes, r.press) : ''}
     ${screens(r, r.press, false)}</section>`;
 }
 
@@ -786,7 +820,7 @@ function openSaveDialog(): void {
     .join('');
   const cross = s.pending.crossPress;
   const mc = openModal(`<form class="soc-modal soc-save" data-save-form><h3>${type === 'Approve' ? 'Approve SOC standard' : 'Save SOC change'}</h3>
-    ${cross ? `<div class="soc-banner soc-warn">Using a setting from <b>${escapeHtml(cross.fromPress)}</b>${isRetiredPress(cross.fromPress) ? ' (scrapped press)' : ''} on ${escapeHtml(s.route.press)}.<label class="soc-chk"><input type="checkbox" name="xconf"> I understand units, screw and press differ — this is a starting point; the first shots are a trial.</label><label>Reason<input name="xreason" placeholder="e.g. product moved from 650T"></label>${sv ? '' : '<b>Needs a supervisor — sign in first.</b>'}</div>` : ''}
+    ${cross ? `<div class="soc-banner soc-warn">Using a setting from <b>${escapeHtml(cross.fromPress)}</b>${isRetiredPress(cross.fromPress) ? ' (scrapped press)' : ''} on ${escapeHtml(s.route.press)}.<label class="soc-chk"><input type="checkbox" name="xconf"> I understand units, screw and press differ — this is a starting point; the first shots are a trial.</label><label>Reason<input name="xreason" placeholder="e.g. product moved from 650T"></label></div>` : ''}
     ${changes.length ? `<details ${many ? '' : 'open'}><summary>${changes.length} change(s)${changes.some((x) => x.outOfWindow) ? ' — some outside the usual range' : ''}</summary><table class="soc-chtab"><tr><th>Value</th><th>Was</th><th>Now</th><th>Usual</th><th></th></tr>${chRows}</table></details>` : type === 'Approve' ? '<p>No values change — the shown setting becomes the approved standard.</p>' : ''}
     <fieldset><legend>Save as</legend>
       ${part ? `<label class="soc-chk"><input type="radio" name="saveas" value="part" ${defaultPart ? 'checked' : ''}> Standard of part <b>${escapeHtml(part)}</b></label>` : ''}

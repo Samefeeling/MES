@@ -124,10 +124,10 @@ describe('diff, windows and the save check', () => {
     expect(ok.needsApproval).toBe(true);
     expect(checkSave({ changes: [{ ...changes[0], reason: 'x' }], supervisor: true, setBy: 'Karl' }).needsApproval).toBe(false);
   });
-  it('refuses a cross-press apply without supervisor, confirmation and reason', () => {
+  it('refuses a cross-press apply without confirmation and reason — no supervisor needed to save', () => {
     const r = checkSave({ changes: [], supervisor: false, setBy: 'Karl', crossPress: { fromPress: '650T', confirmed: false, reason: '' } });
-    expect(r.problems).toHaveLength(3);
-    const ok = checkSave({ changes: [], supervisor: true, setBy: 'Karl', crossPress: { fromPress: '650T', confirmed: true, reason: 'moved from 650T' } });
+    expect(r.problems).toHaveLength(2);
+    const ok = checkSave({ changes: [], supervisor: false, setBy: 'Karl', crossPress: { fromPress: '650T', confirmed: true, reason: 'moved from 650T' } });
     expect(ok.problems).toEqual([]);
   });
   it('asks who set the press', () => {

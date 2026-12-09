@@ -1937,6 +1937,14 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .soc-si-check .soc-pri{border-color:#94a3b8;color:#334155}
 .soc-cat{font-size:12px;color:var(--mu);min-width:70px}
 .soc-si-other{margin-top:6px;font-size:14px}
+.soc-sih{font-weight:600;font-size:15px;color:#1f2937;padding:2px 4px 6px}
+.soc-sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px}
+.soc-sic{padding:4px 0 6px}
+.soc-sic h4{margin:2px 4px 2px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:#475569}
+.soc-mustn{color:#b91c1c;font-weight:800;letter-spacing:0;text-transform:none}
+.soc-si-t{flex:1}
+.soc-si-src{font-size:12px;color:#64748b;font-style:italic}
+.soc-si-note{color:#334155;font-size:15px}
 .soc-equip{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:4px 12px 10px;margin-bottom:10px}
 .soc-eq{padding:4px 0}
 .soc-eq-ok{margin-left:8px;color:#475569}
@@ -1952,12 +1960,14 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .soc-stitle{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;align-items:center;background:var(--s-tbg);color:var(--s-tink);padding:6px 12px;font-weight:700;font-size:14px}
 .soc-strec{font-weight:400;font-size:12px;opacity:.9}
 .soc-sbody{padding:10px;min-height:280px;overflow:auto}
-.soc-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.soc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.soc-grid>.w,.soc-grid>.soc-dev{grid-column:1/-1}
+@media (max-width:820px){.soc-grid{grid-template-columns:1fr}}
 .soc-snav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;background:var(--s-nbg)}
 .soc-snav button{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;min-height:44px;border:1px solid rgba(0,0,0,.35);background:var(--s-nbtn);color:var(--s-nink);border-radius:3px;cursor:pointer;white-space:nowrap}
 .soc-snav button.on{background:var(--s-nact);color:var(--s-nactink)}
 .soc-snav button.dev{border-style:dashed}
-.soc-blk{border:1px solid var(--s-pline);background:var(--s-panel);border-radius:4px;padding:5px 7px 7px;min-width:max-content;overflow-x:auto}
+.soc-blk{border:1px solid var(--s-pline);background:var(--s-panel);border-radius:4px;padding:5px 7px 7px;min-width:0;overflow-x:auto}
 .soc-bt{font-size:12.5px;font-weight:700;margin:0 0 3px;color:var(--s-head)}
 .soc-blk table{border-collapse:separate;border-spacing:3px;width:100%}
 .soc-blk td{padding:1px 4px;font-size:13px;white-space:nowrap;vertical-align:middle}

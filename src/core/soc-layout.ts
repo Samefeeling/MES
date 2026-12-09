@@ -38,7 +38,10 @@ export interface SocLayouts {
   /** Press name and the labels of its own page buttons (from the HMI photos). */
   machines?: Record<string, { name?: string; nav?: string[] }>;
   /** Presses with a robot cell; `from` = the robot page shows from that date. */
-  robot?: Record<string, { panel?: string; from?: string } | string>;
+  robot?: Record<string, { panel?: string; from?: string; brand?: string } | string>;
+  /** Screen values that are notes, not settings: shown with the special instructions, by category. */
+  record_notes?: Record<string, string>;
+  si_categories?: string[];
   /** Hot-runner modules always drawn (more when a standard has more zones). */
   hr_slots?: number;
 }
@@ -98,9 +101,13 @@ function fmt(v: SocValue | undefined): string {
   return String(v);
 }
 
+const MONITOR = /^(\[[^\]]*\] *)?Monitor/i;
+
 class Resolver {
-  readonly used = new Set<string>();
-  constructor(readonly view: SocView) {}
+  constructor(
+    readonly view: SocView,
+    readonly used = new Set<string>(),
+  ) {}
 
   ms(rxs: string): { key: string; v: string; u: string; note: string } | null {
     let rx: RegExp;
@@ -110,7 +117,7 @@ class Resolver {
       return null;
     }
     for (const k of Object.keys(this.view.ms)) {
-      if (/^Monitor/i.test(k)) continue;
+      if (MONITOR.test(k)) continue;
       if (rx.test(k)) {
         const a = this.view.ms[k];
         this.used.add(k);
@@ -127,7 +134,7 @@ class Resolver {
     } catch {
       return false;
     }
-    return Object.keys(this.view.ms).some((k) => !/^Monitor/i.test(k) && rx.test(k));
+    return Object.keys(this.view.ms).some((k) => !MONITOR.test(k) && rx.test(k));
   }
 
   cell(c: string): SocCell {
@@ -190,7 +197,7 @@ class Resolver {
       ['Time s'].concat(H.map((i) => `=Hold${i}_TIME`), F.map((_, j) => (j === 0 ? '~fill time|s' : ''))),
       ['Pressure MPa'].concat(H.map((i) => `=Hold${i}_PRES`), F.map((i) => `=Inj${i}_PRES`)),
       ['  mode'].concat(H.map((i) => `~hold ${i} pressure mode`), F.map((i) => `~stage ${i} pressure mode`)),
-      ['Position mm'].concat(H.map(() => ''), F.map((i) => `=Inj${i}_ENDPOS`)),
+      ['Position mm'].concat(H.map((i) => `=Hold${i}_ENDPOS`), F.map((i) => `=Inj${i}_ENDPOS`)),
     ];
   }
 
@@ -215,7 +222,7 @@ class Resolver {
     }
     const rows: string[][] = [];
     for (const k of Object.keys(this.view.ms)) {
-      if (/^Monitor/i.test(k) || this.used.has(k) || !rx.test(k)) continue;
+      if (MONITOR.test(k) || this.used.has(k) || !rx.test(k)) continue;
       rows.push([k.split(' > ').slice(1).join(' > ') || k, '~^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$']);
     }
     return rows;
@@ -239,37 +246,116 @@ export function pagesFor(layouts: SocLayouts, press: string): { layout: SocLayou
  * blocks before them did not show, so nothing read from a photo is hidden.
  */
 export function resolvePage(page: SocLayoutPage, view: SocView): SocBlock[] {
-  const r = new Resolver(view);
-  const blocks = page.blocks.concat(page.more ? [{ t: 'More on this screen', span: 12, ms: page.more }] : []);
-  const out: SocBlock[] = [];
-  // ms blocks go last so they only collect what the others left.
-  const fixed = blocks.map((b, i) => ({ b, i })).filter((x) => !x.b.ms);
-  const lists = blocks.map((b, i) => ({ b, i })).filter((x) => x.b.ms);
-  const resolved = new Map<number, SocBlock>();
-  for (const { b, i } of fixed) {
-    const rows = b.meiki ? r.meikiRows() : b.dyn ? r.dynRows(b.dyn) : b.rows ?? [];
-    resolved.set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
-  }
-  for (const { b, i } of lists) {
-    const rows = r.msRows(b.ms!);
-    if (rows.length) resolved.set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
-  }
-  for (let i = 0; i < blocks.length; i++) {
-    const b = resolved.get(i);
-    if (b) out.push(b);
-  }
-  return out;
+  return resolvePages([page], view)[0];
 }
+
+const moreOf = (page: SocLayoutPage): SocLayoutBlock[] => page.blocks.concat(page.more ? [{ t: 'More on this screen', span: 12, ms: page.more }] : []);
+
+/**
+ * All screens of a press, sharing what is shown: first every fixed block of
+ * every page, then the "more on this screen" lists in page order, so a screen
+ * value is shown once — on the first page whose topic matches it.
+ */
+export function resolvePages(pages: readonly SocLayoutPage[], view: SocView): SocBlock[][] {
+  const r = new Resolver(view);
+  const res = pages.map(() => new Map<number, SocBlock>());
+  pages.forEach((p, pi) =>
+    moreOf(p).forEach((b, i) => {
+      if (b.ms) return;
+      const rows = b.meiki ? r.meikiRows() : b.dyn ? r.dynRows(b.dyn) : b.rows ?? [];
+      res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
+    }),
+  );
+  pages.forEach((p, pi) =>
+    moreOf(p).forEach((b, i) => {
+      if (!b.ms) return;
+      const rows = r.msRows(b.ms);
+      if (rows.length) res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
+    }),
+  );
+  // standard columns no block showed (more segments than the screen draws): onto the page of their topic
+  const extra = pages.map(() => [] as SocCell[][]);
+  for (const col of Object.keys(view.values)) {
+    const v = view.values[col];
+    if (v === undefined || v === null || v === '' || r.used.has('f:' + col)) continue;
+    const topic = COL_TOPICS.find(([rx]) => rx.test(col))?.[1];
+    if (!topic) continue;
+    const pi = pages.findIndex((p) => {
+      const rx = p.more ? rxOrNull(p.more) : null;
+      return !!rx && rx.test(`${topic} > ${col}`);
+    });
+    if (pi >= 0) extra[pi].push([{ kind: 'label', text: col.replace(/_/g, ' ') }, r.cell('=' + col)]);
+  }
+  return pages.map((p, pi) => {
+    const out = moreOf(p).flatMap((_, i) => (res[pi].has(i) ? [res[pi].get(i)!] : []));
+    if (!extra[pi].length) return out;
+    const more = out.find((b) => b.title === 'More on this screen');
+    if (more) more.rows.push(...extra[pi]);
+    else out.push({ title: 'More on this screen', span: 12, rows: extra[pi] });
+    return out;
+  });
+}
+
+/** Topic of a standard column, matched against each page's "more" list. */
+const COL_TOPICS: Array<[RegExp, string]> = [
+  [/^(Inj|Fill|VP|V_P|Injection)/i, 'Injection'],
+  [/^Hold/i, 'Hold'],
+  [/^(Charge|Screw|BackPres|Back_Pres|Decomp|SuckBack|Plast)/i, 'Charge'],
+  [/^(Temp_|Barrel|Nozzle_?Temp|Oil)/i, 'Temperature'],
+  [/^(Clamp|Mold|Mould|Open|Close|StartSlow|FastSlow)/i, 'Mold'],
+  [/^(Eject|Ejt)/i, 'Ejector'],
+  [/^Core/i, 'Core'],
+  [/^(Cycle|Cool_?Time|Timer)/i, 'Timers'],
+];
 
 /** Screen values no page of the press shows (shown in a last "Other" list). */
 export function unshownMs(pages: readonly SocLayoutPage[], view: SocView): string[] {
   const seen = new Set<string>();
-  for (const p of pages) {
-    for (const b of resolvePage(p, view)) {
-      for (const row of b.rows) for (const c of row) if (c.kind === 'value' && c.key.startsWith('ms:')) seen.add(c.key.slice(3));
-    }
+  for (const bl of resolvePages(pages, view)) {
+    for (const b of bl) for (const row of b.rows) for (const c of row) if (c.kind === 'value' && c.key.startsWith('ms:')) seen.add(c.key.slice(3));
   }
-  return Object.keys(view.ms).filter((k) => !seen.has(k) && !/^Monitor/i.test(k));
+  return Object.keys(view.ms).filter((k) => !seen.has(k) && !MONITOR.test(k));
+}
+
+export type SocNoteCat = 'Quality' | 'Setup' | 'Material' | 'Process';
+export interface SocRecordNote {
+  cat: SocNoteCat;
+  text: string;
+  key: string;
+}
+
+const rxOrNull = (s?: string): RegExp | null => {
+  if (!s) return null;
+  try {
+    return new RegExp(s, 'i');
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Screen values left over that are notes, not machine settings (header notes,
+ * packing, tool cooling, material…): grouped like the special instructions.
+ * `drop` = metadata (dates, counters) that is not shown at all.
+ */
+export function recordNotes(layouts: SocLayouts, view: SocView, keys: readonly string[]): { notes: SocRecordNote[]; taken: Set<string> } {
+  const rn = layouts.record_notes ?? {};
+  const isNote = rxOrNull(rn.notes);
+  const drop = rxOrNull(rn.drop);
+  const cats = (['Quality', 'Material', 'Setup'] as SocNoteCat[]).map((c) => [c, rxOrNull(rn[c])] as const);
+  const notes: SocRecordNote[] = [];
+  const taken = new Set<string>();
+  if (!isNote) return { notes, taken };
+  for (const k of keys) {
+    if (!isNote.test(k)) continue;
+    taken.add(k);
+    if (drop?.test(k)) continue;
+    const cat = cats.find(([, r]) => r?.test(k))?.[0] ?? 'Process';
+    const a = view.ms[k] ?? [''];
+    const lab = k.replace(/^\[[^\]]*\] */, '').replace(/^(Notes?|Header) > /, '').replace(/ > /g, ' › ');
+    notes.push({ cat, text: `${lab}: ${a[0] ?? ''}${a[1] ? ' ' + a[1] : ''}`, key: k });
+  }
+  return { notes, taken };
 }
 
 // ---- devices beside the press ------------------------------------------------
@@ -277,22 +363,24 @@ export function unshownMs(pages: readonly SocLayoutPage[], view: SocView): strin
 const ZONE_MS = (i: number): string => `~(DME|Hot runner|Dme Setting)[^>]*> *(DME |Zone |DME SETTING |channel )?${i}( Set)?$|°C`;
 const ROBOT_ITEMS: Array<[string, string]> = [
   ['Setup Cell', 'Robot cell[^>]*> *(Robot cell[^>]* )?Setup Cell|Setup Cell|cell (no|number|program)'],
-  ['KUKA program', 'KUKA program|Robot[^>]*program'],
+  ['Program', 'KUKA program|ABB program|RAPID|Robot[^>]*program'],
   ['Insert', 'Insert selected|Robot cell > Insert'],
   ['Sprue Cutter', 'Sprue Cutter'],
   ['Hot Gun', 'Hot Gun'],
   ['Hot Stamp', 'Hot Stamp'],
   ['Cooling Rack Time', 'Cooling Rack'],
 ];
-const GAS_ROWS: Array<[string, string, string]> = [
-  ['Delay', 'Delay', 's'],
-  ['T1', 'T1', 's'],
-  ['P1', 'P1', 'bar'],
-  ['T2', 'T2', 's'],
-  ['P2', 'P2', 'bar'],
-  ['T3', 'T3', 's'],
-  ['P3', 'P3', 'bar'],
-];
+/** Airmould: one module (MOD 1) — delay, then stage time / pressure. */
+function gasRows(r: Resolver, pre: 'Gas_' | 'Gas2_', stages: number): SocCell[][] {
+  const ix = Array.from({ length: stages }, (_, i) => i + 1);
+  return [
+    [{ kind: 'label', text: 'Delay s' }, r.cell(`=${pre}Delay|s`)],
+    [{ kind: 'head', text: 'Stage' } as SocCell].concat(ix.map((i) => ({ kind: 'head', text: String(i) }) as SocCell)),
+    [{ kind: 'label', text: 'Time s' } as SocCell].concat(ix.map((i) => r.cell(`=${pre}T${i}|s`))),
+    [{ kind: 'label', text: 'Pressure bar' } as SocCell].concat(ix.map((i) => r.cell(`=${pre}P${i}|bar`))),
+  ];
+}
+const msCell = (key: string, value: string, unit: string): SocCell => ({ kind: 'value', key: 'ms:' + key, value, unit });
 
 export interface SocAuxPage {
   aux: SocDevice;
@@ -340,29 +428,66 @@ export function auxPages(
     const n = Math.max(layouts.hr_slots ?? 6, top);
     const rows: SocCell[][] = [];
     for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
-    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks: [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }] });
+    const blocks: SocBlock[] = [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }];
+    const rest = r.msRows('^(\\[[^\\]]*\\] *)?(Hot runner|DME|Dme Setting)');
+    if (rest.length) blocks.push({ title: 'Also on the controller', span: 12, rows: rest.map((row) => row.map((c) => r.cell(c))) });
+    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks });
   }
-  // gas
+  // gas: usually one module; MOD 2 only when the standard has one
   const gasCols = Object.keys(view.values).filter((k) => /^Gas2?_(Delay|T\d|P\d)$/.test(k) && has(view, k));
-  if (show('gas', !!eq.gas || gasCols.length > 0)) {
-    const rows: SocCell[][] = [[{ kind: 'empty' }, { kind: 'head', text: 'MOD 1' }, { kind: 'head', text: 'MOD 2' }]];
-    for (const [lab, c, u] of GAS_ROWS) rows.push([{ kind: 'label', text: `${lab} ${u}` }, r.cell(`=Gas_${c}|${u}`), r.cell(`=Gas2_${c}|${u}`)]);
-    out.push({ aux: 'gas', tab: tab('gas', 'AIR MOULD (gas)'), blocks: [{ title: 'Gas assist (Airmould)', span: 12, rows, dev: 'gas' }] });
+  if (show('gas', !!eq.gas || gasCols.length > 0 || r.peekMs('^(\\[[^\\]]*\\] *)?(Air ?mou?ld|Gas|Schleicher)\\b'))) {
+    const mod = r.ms('Gas > module|module no|Air mould > MOD ?1 ?/ ?MOD ?2');
+    const modRow: SocCell[][] = mod ? [[{ kind: 'label', text: 'Module' }, msCell(mod.key, mod.v, '')]] : [];
+    const blocks: SocBlock[] = [{ title: 'Airmould', span: 12, rows: modRow.concat(gasRows(r, 'Gas_', 4)), dev: 'gas' }];
+    if (gasCols.some((k) => k.startsWith('Gas2_'))) blocks.push({ title: 'Second module (MOD 2)', span: 12, rows: gasRows(r, 'Gas2_', 3), dev: 'gas' });
+    const trig: SocCell[][] = [];
+    if (has(view, 'Gas_Trigger')) trig.push([{ kind: 'label', text: 'Trigger' }, r.cell('=Gas_Trigger')]);
+    const rest = r.msRows('^(\\[[^\\]]*\\] *)?(Gas|Air ?mou?ld|Airmould|Schleicher)');
+    if (trig.length || rest.length) blocks.push({ title: 'Also on the gas controller', span: 12, rows: trig.concat(rest.map((row) => row.map((c) => r.cell(c)))) });
+    out.push({ aux: 'gas', tab: tab('gas', 'AIR MOULD (gas)'), blocks });
   }
-  // valve gates
-  const vgRows = r.msRows('valve gate|Gate \\d|YUDO|TCT|sequence (injection )?controller');
-  if (show('vg', !!eq.vg || vgRows.length > 0)) {
-    out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks: [{ title: 'Valve gate controller', span: 12, rows: vgRows.map((row) => row.map((c) => r.cell(c))), dev: 'vg' }] });
+  // valve gates: the full gate table (DEL / OPEN), so any gate can be filled in
+  const gateKeys: Record<string, string> = {};
+  const gateVals: Record<string, string> = {};
+  for (const k of Object.keys(view.ms)) {
+    const m = k.match(/Gate (\d+) (DEL|OPEN|delay|open)/i);
+    if (!m || MONITOR.test(k) || !/valve gate|Gate \d|YUDO|TCT|sequence/i.test(k)) continue;
+    const t = m[2].toUpperCase().slice(0, 3);
+    gateKeys[m[1] + t] = k;
+    gateVals[m[1] + t] = view.ms[k][0] ?? '';
+    r.used.add(k);
   }
-  // nozzle heaters (not the dryer's Eurotherm)
-  const heat: SocCell[][] = [];
-  for (let i = 1; i <= 3; i++) if (has(view, `NozzleExt${i}`)) heat.push([{ kind: 'label', text: `Nozzle ext. ${i}` }, r.cell(`=NozzleExt${i}|°C`)]);
-  for (const row of r.msRows('Eurotherm|External controllers|third nozzle')) if (!/Dryer/i.test(row[1])) heat.push(row.map((c) => r.cell(c)));
-  if (show('heat', heat.length > 0)) out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters', span: 12, rows: heat, dev: 'heat' }] });
-  // robot cell
+  const vgOther = r.msRows('valve gate|Gate \\d|YUDO|TCT|sequence (injection )?controller');
+  const seenGates = Object.keys(gateKeys).map((k) => parseInt(k, 10));
+  if (show('vg', !!eq.vg || seenGates.length > 0 || vgOther.length > 0)) {
+    const n = Math.max(4, Number(view.values.VG_Count) || 0, ...seenGates);
+    const ix = Array.from({ length: n }, (_, i) => i + 1);
+    const g = (i: number, t: 'DEL' | 'OPE'): SocCell => msCell(gateKeys[i + t] ?? `Valve gate > Gate ${i} ${t === 'DEL' ? 'DEL' : 'OPEN'}`, gateVals[i + t] ?? '', 's');
+    const rows: SocCell[][] = [
+      [{ kind: 'empty' } as SocCell].concat(ix.map((i) => ({ kind: 'head', text: `Gate ${i}` }) as SocCell)),
+      [{ kind: 'label', text: 'Delay s' } as SocCell].concat(ix.map((i) => g(i, 'DEL'))),
+      [{ kind: 'label', text: 'Open s' } as SocCell].concat(ix.map((i) => g(i, 'OPE'))),
+    ];
+    const blocks: SocBlock[] = [{ title: 'Sequence (valve gate) controller', span: 12, rows, dev: 'vg' }];
+    if (vgOther.length) blocks.push({ title: 'Also on the controller', span: 12, rows: vgOther.map((row) => row.map((c) => r.cell(c))) });
+    out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks });
+  }
+  // nozzle heaters (not the dryer's Eurotherm): three set points to fill in
+  const heatMs = r.msRows('Eurotherm|External controllers|third nozzle').filter((row) => !/Dryer/i.test(row[1]));
+  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || heatMs.length > 0;
+  if (show('heat', anyHeat)) {
+    const heat: SocCell[][] = [1, 2, 3].map((i) => [{ kind: 'label', text: `Nozzle ext. ${i}` } as SocCell, r.cell(`=NozzleExt${i}|°C`)]);
+    for (const row of heatMs) heat.push(row.map((c) => r.cell(c)));
+    out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters (Eurotherm) · set point', span: 12, rows: heat, dev: 'heat' }] });
+  }
+  // robot cell (ABB on Batt1, KUKA on Batt2 and 1600T)
   if (show('robot', robotOn(layouts, press, opts.today, view))) {
-    const c = (typeof layouts.robot?.[press] === 'object' ? layouts.robot[press] : {}) as { panel?: string };
-    const rows: SocCell[][] = ROBOT_ITEMS.map(([lab, rx]) => [{ kind: 'label', text: lab }, r.cell('~' + rx)]);
+    const c = (typeof layouts.robot?.[press] === 'object' ? layouts.robot[press] : {}) as { panel?: string; brand?: string };
+    const rows: SocCell[][] = ROBOT_ITEMS.map(([lab, rx]) => {
+      const v = r.cell('~' + rx);
+      const label = lab === 'Program' ? `${c.brand ?? 'Robot'} program` : lab;
+      return [{ kind: 'label', text: label }, v.kind === 'value' && !v.key ? msCell(`Robot cell > ${label}`, '', '') : v];
+    });
     out.push({ aux: 'robot', tab: tab('robot', 'ROBOT CELL'), blocks: [{ title: `${c.panel ?? 'Robot cell'} — Setup`, span: 12, rows, dev: 'robot' }] });
   }
   return out;

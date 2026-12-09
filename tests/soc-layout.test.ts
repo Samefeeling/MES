@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { auxPages, pagesFor, resolvePage, robotOn, unshownCols, unshownMs, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
@@ -97,7 +97,37 @@ describe('SOC devices beside the press', () => {
     const gas = aux.find((a) => a.aux === 'gas')!;
     expect(cells(gas.blocks).find((c) => c.key === 'Gas_Delay')?.value).toBe('1.5');
     const heat = aux.find((a) => a.aux === 'heat')!;
-    expect(cells(heat.blocks).map((c) => c.key)).toEqual(['NozzleExt1']);
+    expect(cells(heat.blocks).map((c) => c.key)).toEqual(['NozzleExt1', 'NozzleExt2', 'NozzleExt3']);
+    expect(cells(heat.blocks).map((c) => c.value)).toEqual(['235', '', '']);
+  });
+
+  it('shows Airmould as one module: delay, then stage time and pressure', () => {
+    const view = { values: { Gas_Delay: 1.5, Gas_T1: 8, Gas_P1: 120 }, ms: {} };
+    const gas = auxPages(layouts, '850T', view, { today }).find((a) => a.aux === 'gas')!;
+    expect(gas.blocks).toHaveLength(1);
+    const keys = cells(gas.blocks).map((c) => c.key);
+    expect(keys).toEqual(['Gas_Delay', 'Gas_T1', 'Gas_T2', 'Gas_T3', 'Gas_T4', 'Gas_P1', 'Gas_P2', 'Gas_P3', 'Gas_P4']);
+    const two = auxPages(layouts, '850T', { values: { ...view.values, Gas2_T1: 3 }, ms: {} }, { today }).find((a) => a.aux === 'gas')!;
+    expect(two.blocks.map((b) => b.title)).toContain('Second module (MOD 2)');
+  });
+
+  it('draws every valve gate, so a gate with no value can be filled in', () => {
+    const view = { values: { VG_Count: 3 }, ms: { 'Valve gate > Gate 2 DEL': ['0.5', 's'] as [string, string] } };
+    const vg = auxPages(layouts, '850T', view, { equip: { vg: true } as never, today }).find((a) => a.aux === 'vg')!;
+    const keys = cells(vg.blocks).map((c) => c.key);
+    expect(keys).toContain('ms:Valve gate > Gate 1 DEL');
+    expect(keys).toContain('ms:Valve gate > Gate 4 OPEN');
+    expect(cells(vg.blocks).find((c) => c.key === 'ms:Valve gate > Gate 2 DEL')?.value).toBe('0.5');
+  });
+
+  it('names the robot make: ABB on Batt1, KUKA on Batt2 and 1600T', () => {
+    const label = (press: string) =>
+      auxPages(layouts, press, { values: {}, ms: {} }, { today })
+        .find((a) => a.aux === 'robot')!
+        .blocks[0].rows.map((r) => (r[0].kind === 'label' ? r[0].text : ''));
+    expect(label('Batt1')).toContain('ABB program');
+    expect(label('Batt2')).toContain('KUKA program');
+    expect(label('1600T')).toContain('KUKA program');
   });
 
   it('follows devices added or removed by hand', () => {
@@ -114,5 +144,20 @@ describe('SOC devices beside the press', () => {
     const { pages } = pagesFor(layouts, '550T');
     const aux = auxPages(layouts, '550T', view, { today });
     expect(unshownCols(pages, aux, view, /^Product$/)).toEqual(['Cool_FixedHalf']);
+  });
+});
+
+describe('SOC screen values shown once, notes with the instructions', () => {
+  it('shows a screen value on one page only, and loads form-tagged settings onto the screens', () => {
+    const view = { values: {}, ms: { '[Battenfeld-profile form] Injection unit > FORWARD stroke 1': ['20', 'mm'] as [string, string], 'Charge > SUCK BACK': ['5', 'mm'] as [string, string] } };
+    const { pages } = pagesFor(layouts, 'Batt1');
+    const shown = resolvePages(pages, view).flatMap((bl) => bl.flatMap((b) => b.rows.flat())).filter((c) => c.kind === 'value' && c.key.startsWith('ms:'));
+    expect(shown.map((c) => (c as { key: string }).key).sort()).toEqual(['ms:Charge > SUCK BACK', 'ms:[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
+  });
+  it('puts packing and notes with the instructions, by category, and drops header dates', () => {
+    const view = { values: {}, ms: { 'Packing > Bag': ['50 per bag'] as [string], 'Header > DATE': ['1/2/20'] as [string], 'Notes > check gate': ['yes'] as [string] } };
+    const { notes, taken } = recordNotes(layouts, view, Object.keys(view.ms));
+    expect(taken.size).toBe(3);
+    expect(notes.map((n) => n.cat)).toEqual(['Quality', 'Process']);
   });
 });
