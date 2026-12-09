@@ -82,6 +82,25 @@ describe('SharePoint SOC', () => {
     expect(after.records.map((x) => x.recordId)).toEqual(['SOC-T/212/y', 'SOC-T/212/x']);
   });
 
+  it('saves although the list has a read-only "Type" field, and keeps the event type in EventType', async () => {
+    for (const list of ['PMD_SOC', 'PMD_SOCEvent', 'PMD_SOCHistory', 'PMD_SOCRecord', 'PMD_SpecialInstructions']) {
+      site.readOnlyField(list, 'Type', 'DocIcon');
+    }
+    await dal().importSocExport();
+    const a = dal();
+    const cur = pickSoc(await a.getSocBundle('212', '850T')).standard!;
+    const next = applyChanges(cur, [{ key: 'Inj1_SPD', from: 30, to: 32 }]);
+    const changes = socDiff(cur, next);
+    const ev = eventFromRow({ Title: 'SOC-T1', Type: 'Adjust', Die: '212', Press: '850T', SOCTitle: cur.title, At: '2026-12-09T10:00:00', SetBy: 'Karl' });
+    ev.changes = changes;
+    await a.saveSoc({ event: ev, history: historyRows(ev, changes), standard: { ...next, revision: 2, lastEventId: 'SOC-T1' } });
+    const row = site.rows('PMD_SOCEvent').find((r) => r.Title === 'SOC-T1')!;
+    expect(row.EventType).toBe('Adjust');
+    expect('Type' in row).toBe(false);
+    expect(eventFromRow(row).type).toBe('Adjust');
+    expect(JSON.parse(String(site.rows('PMD_SOC')[0].ValuesJson)).Inj1_SPD).toBe(32);
+  });
+
   it('says why when the export cannot be read', async () => {
     const b = await new SharePointDataLayer({ siteUrl: SITE, socFolderPath: '/sites/pmd/Shared Documents/Nowhere' }).getSocBundle('212', '850T');
     expect(b.records).toEqual([]);

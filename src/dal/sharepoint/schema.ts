@@ -102,7 +102,7 @@ export const SOC_COLUMNS: Record<
     t('FromPress'),
   ],
   socEvent: [
-    t('Type'), t('Die', true), t('Press'), t('PartNum'), t('JobNumber'), t('Product'), t('SOCTitle'), nr('RevFrom'),
+    t('EventType'), t('Die', true), t('Press'), t('PartNum'), t('JobNumber'), t('Product'), t('SOCTitle'), nr('RevFrom'),
     nr('RevTo'), t('Shift'), t('ShiftId'), t('Crew'), t('SetBy'), t('Supervisor'), t('SPUser'), t('At', true),
     t('ReasonCode'), note('Reason'), note('Note'), t('SourceRecord'), nr('AirTemp'), nr('RH'), nr('DewPoint'),
     nr('TowerWaterTemp'), nr('ChillerWaterTemp'), t('Material'), t('MaterialLot'), nr('MBPct'), nr('RegrindPct'),

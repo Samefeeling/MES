@@ -39,6 +39,10 @@ export class FakeSharePoint {
    *  ETag, and a MERGE naming a stale one is refused with 412 — as
    *  SharePoint does. Seeded lists keep the old untagged behaviour. */
   private versioned = new Set<string>();
+  /** Read-only fields listed by `/fields` under a display name that is not
+   *  their internal name ("list|Title" → internal), like SharePoint's own
+   *  "Type" (DocIcon) field on every list. */
+  private readOnly = new Map<string, string>();
   /** Columns added through POST /fields, per list. */
   private declared = new Map<string, Set<string>>();
   /** Folders made through POST /_api/web/folders. */
@@ -79,6 +83,16 @@ export class FakeSharePoint {
    */
   columnType(title: string, name: string, type: string, defaultValue: string | null = null): this {
     this.typed.set(`${title}|${name}`, { type, defaultValue });
+    return this;
+  }
+
+  /**
+   * A read-only field shown by `/fields` as `displayName` with another
+   * internal name — SharePoint's "Type" (DocIcon) on every list. A write that
+   * names `displayName` is refused unless a real column of that name was added.
+   */
+  readOnlyField(title: string, displayName: string, internalName: string): this {
+    this.readOnly.set(`${title}|${displayName}`, internalName);
     return this;
   }
 
@@ -197,15 +211,22 @@ export class FakeSharePoint {
         const v = rows.map((row) => row[name]).find((x) => x !== null && x !== undefined);
         return typeof v === 'boolean' ? 'Boolean' : typeof v === 'number' ? 'Number' : 'Text';
       };
+      const system = [...this.readOnly.entries()]
+        .filter(([k]) => k.startsWith(`${title}|`))
+        .map(([k, internal]) => ({ InternalName: internal, StaticName: internal, Title: k.slice(title.length + 1), TypeAsString: 'Computed', ReadOnlyField: true }));
       return json({
         d: {
-          results: [...names].map((name) => ({
-            InternalName: name,
-            StaticName: name,
-            Title: name,
-            TypeAsString: typeOf(name),
-            ...(this.typed.has(`${title}|${name}`) ? { DefaultValue: this.typed.get(`${title}|${name}`)!.defaultValue } : {}),
-          })),
+          results: [
+            ...[...names].map((name) => ({
+              InternalName: name,
+              StaticName: name,
+              Title: name,
+              TypeAsString: typeOf(name),
+              ReadOnlyField: false,
+              ...(this.typed.has(`${title}|${name}`) ? { DefaultValue: this.typed.get(`${title}|${name}`)!.defaultValue } : {}),
+            })),
+            ...system,
+          ],
         },
       });
     }
@@ -215,6 +236,15 @@ export class FakeSharePoint {
         return set && ((typeof v === 'boolean' && set.type !== 'Boolean') || (typeof v === 'number' && !/^(Number|Currency)$/.test(set.type)));
       });
       if (wrong) return spError(400, "An unexpected 'PrimitiveValue' node was found. Cannot convert a primitive value to the expected type 'Edm.String'.");
+      const noSuch = Object.keys(body ?? {}).find(
+        (name) => this.readOnly.has(`${title}|${name}`) && !this.declared.get(title)?.has(name),
+      );
+      if (noSuch) {
+        return spError(
+          400,
+          `The property '${noSuch}' does not exist on type 'SP.Data.${title.replace(/_/g, '_x005f_')}ListItem'. Make sure to only use property names that are defined by the type.`,
+        );
+      }
     }
     if (path === '/items' && method === 'GET') {
       const params = new URLSearchParams(query.replace(/\+/g, '%2B'));

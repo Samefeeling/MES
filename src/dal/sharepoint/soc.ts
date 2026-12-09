@@ -126,7 +126,9 @@ export class SharePointSoc extends SharePointRecords {
   }
 
   /** Make a SOC list ready: create it when missing, add missing columns.
-   *  Resolves to every column name (title and internal) the list has. */
+   *  Resolves to the internal names of the columns a write may set: a
+   *  read-only field (SharePoint's own "Type" icon field, a calculated column)
+   *  or a column known only by its display name would fail the whole write. */
   protected ensureSocList(key: SocList): Promise<Set<string>> {
     const hit = this.socLists.get(key);
     if (hit) return hit;
@@ -138,12 +140,18 @@ export class SharePointSoc extends SharePointRecords {
     return p;
   }
 
-  private async readFieldNames(list: string): Promise<Set<string> | null> {
+  /** `names`: every title and internal name (does the column exist?);
+   *  `writable`: internal names of the fields that are not read-only. */
+  private async readFieldNames(list: string): Promise<{ names: Set<string>; writable: Set<string> } | null> {
     try {
-      const env = await this.getJson<{ d: { results: Array<{ Title: string; InternalName: string }> } }>(
-        `${this.listUrl(list)}/fields?$filter=Hidden eq false&$select=Title,InternalName`,
+      const env = await this.getJson<{ d: { results: Array<{ Title: string; InternalName: string; ReadOnlyField?: boolean }> } }>(
+        `${this.listUrl(list)}/fields?$filter=Hidden eq false&$select=Title,InternalName,ReadOnlyField`,
       );
-      return new Set(env.d.results.flatMap((f) => [f.Title, f.InternalName]));
+      const fields = env.d.results;
+      return {
+        names: new Set(fields.flatMap((f) => [f.Title, f.InternalName])),
+        writable: new Set(fields.filter((f) => !f.ReadOnlyField).map((f) => f.InternalName)),
+      };
     } catch {
       return null;
     }
@@ -151,8 +159,8 @@ export class SharePointSoc extends SharePointRecords {
 
   private async provisionSocList(key: SocList): Promise<Set<string>> {
     const list = LISTS[key];
-    let present = await this.readFieldNames(list);
-    if (!present) {
+    let fields = await this.readFieldNames(list);
+    if (!fields) {
       if (!this.canWriteHook()) throw new Error(`${list} does not exist yet — open the SOC page on an iPad or as supervisor once to create it.`);
       await this.post(`${this.siteUrl}/_api/web/lists`, {
         __metadata: { type: 'SP.List' },
@@ -161,20 +169,28 @@ export class SharePointSoc extends SharePointRecords {
         Description: DESCRIPTIONS[key],
       });
       console.info(`[pmd] ${list} list created (auto-provisioned)`);
-      present = (await this.readFieldNames(list)) ?? new Set(['Title']);
+      fields = (await this.readFieldNames(list)) ?? { names: new Set(['Title']), writable: new Set(['Title']) };
     }
-    const missing = SOC_COLUMNS[key].filter((c) => !present!.has(c.name));
+    const { names, writable } = fields;
+    const missing = SOC_COLUMNS[key].filter((c) => !names.has(c.name));
     if (missing.length && this.canWriteHook()) {
-      for (const c of missing) await this.addSocColumn(list, c, present);
+      for (const c of missing) await this.addSocColumn(list, c, names, writable);
     }
-    return present;
+    const unwritable = SOC_COLUMNS[key].filter((c) => names.has(c.name) && !writable.has(c.name));
+    if (unwritable.length) {
+      console.warn(
+        `[pmd] ${list}: ${unwritable.map((c) => c.name).join(', ')} read-only or named differently in SharePoint — not saved there`,
+      );
+    }
+    return writable;
   }
 
-  private async addSocColumn(list: string, c: SocColumn, present: Set<string>): Promise<void> {
+  private async addSocColumn(list: string, c: SocColumn, names: Set<string>, writable: Set<string>): Promise<void> {
     const fieldsUrl = `${this.listUrl(list)}/fields`;
     try {
       await this.post(fieldsUrl, { __metadata: { type: 'SP.Field' }, Title: c.name, FieldTypeKind: c.kind });
-      present.add(c.name);
+      names.add(c.name);
+      writable.add(c.name);
       if (c.indexed) {
         await this.post(
           `${fieldsUrl}/getbyinternalnameortitle('${c.name}')`,
@@ -184,16 +200,17 @@ export class SharePointSoc extends SharePointRecords {
       }
     } catch (e) {
       const again = await this.readFieldNames(list);
-      if (again?.has(c.name)) {
-        again.forEach((x) => present.add(x));
+      if (again?.names.has(c.name)) {
+        again.names.forEach((x) => names.add(x));
+        again.writable.forEach((x) => writable.add(x));
         return;
       }
       console.warn(`[pmd] ${list}: could not add column ${c.name} — its values are not saved there`, e);
     }
   }
 
-  /** Only the columns the list has (a value for a missing one would fail the
-   *  whole write). */
+  /** Only the columns a write may set (a value for a missing or read-only
+   *  one would fail the whole write). */
   private fit(row: Row, present: Set<string>): Row {
     const out: Row = {};
     for (const [k, v] of Object.entries(row)) {

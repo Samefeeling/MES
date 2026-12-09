@@ -100,7 +100,7 @@ rules live in `src/core/soc-layout.ts`.
 | List | One row = | Key |
 |---|---|---|
 | `PMD_SOC` | current standard | Title `Die\|Press\|BASE` or `Die\|Press\|PartNum`; values in the value columns and `ValuesJson`, screen-only values in `MSJson`, equipment in `EquipJson` |
-| `PMD_SOCEvent` | one save / approval / note / import | Title = event id `SOC-YYYYMMDD-HHMMSS-dev` |
+| `PMD_SOCEvent` | one save / approval / note / import | Title = event id `SOC-YYYYMMDD-HHMMSS-dev`; event type in `EventType` |
 | `PMD_SOCHistory` | one value change | the list's existing columns: `Title` (SOC title), `ToolNum`, `Machine`, `Variant` (BASE/PART), `ColumnName`, `OldValue`/`NewValue` (+ `OldNumber`/`NewNumber` when numeric), `Unit`, `Revision`, `JobNumber`, `ChangedBy`, `ChangedAt`, `Reason`; added: `EventId` (indexed), `PartNum` |
 | `PMD_SOCRecord` | one digitised sheet or SOC-T photo set | `RecordId`; 650T rows have `Retired` = yes |
 | `PMD_SOCRead` | one photo batch from an iPad | `BatchId`; Status Waiting → Read → Accepted / Rejected |
@@ -209,6 +209,15 @@ order, the save note is prefilled with `Colour: <ActualColor>`, and **Copy
 from…** lists the die's records on this press, then the other presses in
 shop-floor order (`otherRecords` in the bundle); a record of another press
 still needs the cross-press confirmation.
+
+## Columns the MES writes
+
+Every SharePoint list has a read-only field shown as **Type** (the item
+icon). The MES never writes it: the SOC event type is kept in `EventType`
+(older rows: `Type` is still read), and a write only sets columns whose
+internal name exists and is not read-only. A column that is read-only or was
+created under another internal name is skipped, with a console warning naming
+it.
 
 ## Reading the export directly
 

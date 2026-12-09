@@ -198,7 +198,7 @@ export const SOC_EVENT_NUMBERS: readonly string[] = [
   'DryerTemp', 'DryerTime', 'CycleActual', 'WeightActual', 'ScrapQty', 'ChangeoverMin',
 ];
 export const SOC_EVENT_TEXT: readonly string[] = [
-  'Type', 'Die', 'Press', 'PartNum', 'JobNumber', 'Product', 'SOCTitle', 'Shift', 'ShiftId', 'Crew', 'SetBy',
+  'EventType', 'Die', 'Press', 'PartNum', 'JobNumber', 'Product', 'SOCTitle', 'Shift', 'ShiftId', 'Crew', 'SetBy',
   'Supervisor', 'SPUser', 'At', 'ReasonCode', 'SourceRecord', 'Material', 'MaterialLot', 'FirstOff', 'State',
   'NeedsApproval', 'PhotosFolder',
 ];
@@ -207,7 +207,9 @@ export const SOC_EVENT_NOTES: readonly string[] = ['Reason', 'Note', 'Defects', 
 export function eventToRow(e: SocEvent): Row {
   return {
     Title: e.id,
-    Type: e.type,
+    // Not "Type": every SharePoint list already has a read-only field of
+    // that display name (the item icon), and writing it fails the save.
+    EventType: e.type,
     Die: e.die,
     Press: e.press,
     PartNum: e.partNum,
@@ -256,7 +258,7 @@ export function eventFromRow(r: Row): SocEvent {
   const shift = s(r.Shift);
   return {
     id: s(r.Title),
-    type: (s(r.Type) || 'Adjust') as SocEvent['type'],
+    type: (s(r.EventType) || s(r.Type) || 'Adjust') as SocEvent['type'],
     die: s(r.Die),
     press: s(r.Press),
     partNum: s(r.PartNum),
