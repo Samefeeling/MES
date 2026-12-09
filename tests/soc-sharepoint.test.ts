@@ -77,7 +77,7 @@ describe('SharePoint SOC', () => {
     const saved = await a.saveSoc({ event: ev, history: historyRows(ev, changes), standard: { ...next, revision: 2, lastEventId: 'SOC-1' } });
     expect(saved.event.state).toBe('Done');
     expect(site.rows('PMD_SOCEvent')[0]).toMatchObject({ Title: 'SOC-1', State: 'Done' });
-    expect(site.rows('PMD_SOCHistory')).toEqual([expect.objectContaining({ EventId: 'SOC-1', Field: 'Inj1_SPD', OldValue: '30', NewValue: '32' })]);
+    expect(site.rows('PMD_SOCHistory')).toEqual([expect.objectContaining({ EventId: 'SOC-1', ColumnName: 'Inj1_SPD', OldValue: '30', NewValue: '32', OldNumber: 30, NewNumber: 32, Variant: 'BASE' })]);
     expect(JSON.parse(String(site.rows('PMD_SOC')[0].ValuesJson)).Inj1_SPD).toBe(32);
     // the same edit from a device that still holds the old etag
     await expect(

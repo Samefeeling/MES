@@ -101,7 +101,7 @@ rules live in `src/core/soc-layout.ts`.
 |---|---|---|
 | `PMD_SOC` | current standard | Title `Die\|Press\|BASE` or `Die\|Press\|PartNum`; values in the value columns and `ValuesJson`, screen-only values in `MSJson`, equipment in `EquipJson` |
 | `PMD_SOCEvent` | one save / approval / note / import | Title = event id `SOC-YYYYMMDD-HHMMSS-dev` |
-| `PMD_SOCHistory` | one value change | `EventId`, `Field`, `OldValue`, `NewValue` |
+| `PMD_SOCHistory` | one value change | the list's existing columns: `Title` (SOC title), `ToolNum`, `Machine`, `Variant` (BASE/PART), `ColumnName`, `OldValue`/`NewValue` (+ `OldNumber`/`NewNumber` when numeric), `Unit`, `Revision`, `JobNumber`, `ChangedBy`, `ChangedAt`, `Reason`; added: `EventId` (indexed), `PartNum` |
 | `PMD_SOCRecord` | one digitised sheet or SOC-T photo set | `RecordId`; 650T rows have `Retired` = yes |
 | `PMD_SOCRead` | one photo batch from an iPad | `BatchId`; Status Waiting → Read → Accepted / Rejected |
 | `PMD_SpecialInstructions` | one instruction | Die, Press, PartNum (optional), Priority MUST/INFO |

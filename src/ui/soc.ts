@@ -47,7 +47,7 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, pagesFor, recordNotes, resolvePages, robotOn, unshownCols } from '../core/soc-layout';
+import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, pagesFor, recordNotes, resolvePages, robotOn, unitOf, unshownCols } from '../core/soc-layout';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -954,7 +954,9 @@ async function doSave(form: HTMLFormElement, changes0: SocChange[]): Promise<voi
   };
   event.dewPoint = s.weather?.dewPoint ?? null;
   try {
-    await s.dal.saveSoc!({ event, history: historyRows(event, changes), standard: stored });
+    const v = viewOf(s.draft!);
+    const unitOfKey = (k: string): string => (isMsKey(k) ? (s.draft!.ms[k.slice(3)]?.[1] ?? s.base!.ms[k.slice(3)]?.[1] ?? '') : unitOf(v, k));
+    await s.dal.saveSoc!({ event, history: historyRows(event, changes, unitOfKey), standard: stored });
     if (s.pending.readBatch) {
       await s.dal.updateSocRead?.(s.pending.readBatch, { status: 'Accepted', reviewedBy: g('supervisor') || s.spUser, reviewedAt: at, eventId: id }).catch(() => undefined);
     }

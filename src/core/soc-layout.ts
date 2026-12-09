@@ -85,7 +85,8 @@ export type SocDevice = SocDeviceKey;
 const UNITS = /^(s|mm|%|kgf|k|mm\/s|°C|bar|t|kN|min|MPa|rpm)$/;
 const okU = (x: string | undefined): string => (x && !/no unit|^\(|unclear|\?/i.test(x) ? x : '');
 
-function unitOf(view: SocView, col: string): string {
+/** The unit a standard column is shown in (its own unit, else the press / speed unit). */
+export function unitOf(view: SocView, col: string): string {
   const u = view.units ?? {};
   if (u[col]) return okU(u[col]);
   const pu = String(view.values.PressUnit ?? u.PressUnit ?? '');

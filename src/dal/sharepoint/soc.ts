@@ -238,20 +238,25 @@ export class SharePointSoc extends SharePointRecords {
     const created = await this.createSocItem('socEvent', eventToRow(ev));
     const evId = Number(created.Id ?? created.ID);
     for (const h of save.history) {
+      const num = (v: string): number | null => (v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
       await this.createSocItem('socHistory', {
-        Title: `${h.eventId}|${h.field}`.slice(0, 255),
+        Title: h.socTitle.slice(0, 255),
         EventId: h.eventId,
-        SOCTitle: h.socTitle,
-        Die: h.die,
-        Press: h.press,
+        ToolNum: h.die,
+        Machine: h.press,
+        Variant: h.scope,
         PartNum: h.partNum,
-        Scope: h.scope,
-        Field: h.field.slice(0, 255),
+        ColumnName: h.field.slice(0, 255),
         OldValue: h.oldValue.slice(0, 255),
         NewValue: h.newValue.slice(0, 255),
+        Unit: h.unit.slice(0, 255),
+        OldNumber: num(h.oldValue),
+        NewNumber: num(h.newValue),
         ChangedAt: h.changedAt,
         ChangedBy: h.changedBy.slice(0, 255),
-        Reason: h.reason,
+        Reason: h.reason.slice(0, 255),
+        Revision: h.revision,
+        JobNumber: h.jobNumber.slice(0, 255),
       });
     }
     let stored: SocStandard | null = null;

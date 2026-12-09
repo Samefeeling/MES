@@ -219,9 +219,12 @@ export interface SocHistoryRow {
   field: string;
   oldValue: string;
   newValue: string;
+  unit: string;
   changedAt: string;
   changedBy: string;
   reason: string;
+  revision: number | null;
+  jobNumber: string;
 }
 
 export type SocReadStatus = 'Waiting' | 'Read' | 'Accepted' | 'Rejected';
@@ -622,7 +625,11 @@ export function recordDevices(r: Pick<SocRecord, 'values' | 'ms'>): SocDeviceKey
 }
 
 /** One history row per changed value (unchanged values are never written). */
-export function historyRows(event: Pick<SocEvent, 'id' | 'socTitle' | 'die' | 'press' | 'partNum' | 'at' | 'setBy' | 'reason'>, changes: readonly SocChange[]): SocHistoryRow[] {
+export function historyRows(
+  event: Pick<SocEvent, 'id' | 'socTitle' | 'die' | 'press' | 'partNum' | 'at' | 'setBy' | 'reason'> & Partial<Pick<SocEvent, 'revTo' | 'jobNumber'>>,
+  changes: readonly SocChange[],
+  unitOfKey: (key: string) => string = () => '',
+): SocHistoryRow[] {
   return changes.map((c) => ({
     eventId: event.id,
     socTitle: event.socTitle,
@@ -633,9 +640,12 @@ export function historyRows(event: Pick<SocEvent, 'id' | 'socTitle' | 'die' | 'p
     field: c.key,
     oldValue: c.from === null ? '' : String(c.from),
     newValue: c.to === null ? '' : String(c.to),
+    unit: unitOfKey(c.key),
     changedAt: event.at,
     changedBy: event.setBy,
     reason: (c.reason ?? '').trim() || event.reason,
+    revision: event.revTo ?? null,
+    jobNumber: event.jobNumber ?? '',
   }));
 }
 

@@ -110,9 +110,12 @@ export const SOC_COLUMNS: Record<
     nr('ScrapQty'), nr('ChangeoverMin'), t('PhotosFolder'), note('ChangesJson'), note('SnapshotJson'), t('State'),
     t('NeedsApproval'),
   ],
+  // The columns PMD_SOCHistory already had (same names as PMD_SOC: Title = SOC title,
+  // ToolNum / Machine / Variant), plus EventId and PartNum.
   socHistory: [
-    t('EventId', true), t('SOCTitle'), t('Die', true), t('Press'), t('PartNum'), t('Scope'), t('Field'),
-    t('OldValue'), t('NewValue'), t('ChangedAt'), t('ChangedBy'), note('Reason'),
+    t('EventId', true), t('ToolNum', true), t('Machine', true), t('Variant'), t('PartNum'), t('ColumnName', true),
+    t('OldValue'), t('NewValue'), t('Unit'), nr('OldNumber'), nr('NewNumber'), t('ChangedBy'), t('ChangedAt'),
+    t('Reason'), nr('Revision'), t('JobNumber'),
   ],
   socRecord: [
     t('RecordId'), t('Die', true), t('Press', true), yn('Retired'), t('Date'), t('Kind'), t('SetBy'), t('Product'),
