@@ -19,7 +19,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../../core/soc';
-import { isRetiredPress, otherPressCounts, otherRecordsOf, searchRecords, socDieKey } from '../../core/soc';
+import { isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socDieKey } from '../../core/soc';
 import { withCalibrated, type SocLayouts } from '../../core/soc-layout';
 import bundledLayouts from '../soc-layouts.json';
 import {
@@ -515,6 +515,28 @@ export class SharePointSoc extends SharePointRecords {
     if (patch.reviewedAt !== undefined) row.ReviewedAt = patch.reviewedAt;
     if (patch.eventId !== undefined) row.EventId = patch.eventId;
     await this.updateSocItem('socRead', id, row);
+  }
+
+  async saveSocInstruction(ins: SocInstruction): Promise<SocInstruction> {
+    const die = socDieKey(ins.die);
+    const title = ins.title || nextInstructionTitle(die, ins.press, await this.listSocInstructions(die));
+    const row: Row = {
+      Title: title,
+      Die: die,
+      Press: ins.press,
+      PartNum: ins.partNum,
+      Priority: ins.priority || 'INFO',
+      Category: ins.category,
+      Instruction: ins.instruction,
+      Source: ins.source || 'MES',
+      Date: ins.date || new Date().toISOString().slice(0, 10),
+      Active: ins.active,
+    };
+    const [hit] = await this.socItems('socInstruction', `Title eq '${odataString(title)}'`);
+    const id = Number(hit?.Id ?? hit?.ID ?? 0);
+    if (id) await this.updateSocItem('socInstruction', id, row);
+    else await this.createSocItem('socInstruction', row);
+    return instructionFromRow(row);
   }
 
   // ---- import ------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { auxPages, coreProfileAlias, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, withCalibrated, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, carryOver, coreProfileAlias, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, withCalibrated, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
@@ -303,5 +303,35 @@ describe('SOC screen values shown once, notes with the instructions', () => {
     const { notes, taken } = recordNotes(layouts, view, Object.keys(view.ms));
     expect(taken.size).toBe(3);
     expect(notes.map((n) => n.cat)).toEqual(['Quality', 'Process']);
+  });
+});
+
+describe('SOC carry-over: the newest photos, completed from the earlier settings', () => {
+  it('fills what the photos did not show, newest source first, and says where from', () => {
+    const got = carryOver(
+      { Inj1_PRES: 120, Cycle_s: '' },
+      { 'Core profile > Core 1-In stage 1 Pres': ['50'] },
+      [
+        { label: 'record 2026-03-10', values: { Inj1_PRES: 99, Inj2_PRES: 110, Cycle_s: 60 }, ms: { 'Core > Core 1-In Pres. 2': ['45'], 'Inj. Settings > Shot size': ['380'] } },
+        { label: 'record 2025-01-01', values: { Inj2_PRES: 80, Inj3_PRES: 70, Product: 'Old stool' }, ms: { 'Inj. Settings > Shot size': ['300'] } },
+      ],
+    );
+    expect(got.values.Inj1_PRES).toBe(120);
+    expect(got.values.Inj2_PRES).toBe(110);
+    expect(got.values.Inj3_PRES).toBe(70);
+    expect(got.values.Cycle_s).toBe(60);
+    expect(got.values.Product).toBeUndefined();
+    expect(got.ms['Inj. Settings > Shot size']).toEqual(['380']);
+    expect(got.ms['Core > Core 1-In Pres. 2']).toEqual(['45']);
+    expect(got.from).toMatchObject({ Inj2_PRES: 'record 2026-03-10', Inj3_PRES: 'record 2025-01-01', 'ms:Inj. Settings > Shot size': 'record 2026-03-10' });
+    expect(got.from.Inj1_PRES).toBeUndefined();
+  });
+
+  it('does not take a screen value the photos hold under another spelling', () => {
+    const got = carryOver({}, { 'Core profile > Core 1-In stage 2 Pres': ['5'] }, [
+      { label: 'record', values: {}, ms: { 'Core > Core 1 - In Pres 2': ['9'], 'Monitor > Cycle': ['61'] } },
+    ]);
+    expect(Object.keys(got.ms)).toEqual(['Core profile > Core 1-In stage 2 Pres']);
+    expect(got.from).toEqual({});
   });
 });

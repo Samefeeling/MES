@@ -349,6 +349,9 @@ export interface PmdDataLayer {
   importSocExport?(onProgress?: (done: number, total: number, what: string) => void): Promise<SocImportResult>;
   /** Special instructions of one die (every press). */
   listSocInstructions?(die: string): Promise<SocInstruction[]>;
+  /** Add, change or retire (active: false) one special instruction. A new
+   *  one comes with title ''; it is stored as `die|press|n`. */
+  saveSocInstruction?(ins: SocInstruction): Promise<SocInstruction>;
 
   // Identity
   whoAmI(): Promise<UserContext>;

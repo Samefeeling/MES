@@ -939,3 +939,11 @@ export function photoChecklist(press: string, robot = false): string[] {
   const list = PHOTO_CHECKLIST[press] ?? ['Every setting screen of the press', 'Hot runner (DME)'];
   return robot ? list.concat(['Robot cell setup (PanelView)']) : list;
 }
+
+/** The Title of a new special instruction: `die|press|n`, n one past the
+ *  highest in use for that die and press ('*' = every press). */
+export function nextInstructionTitle(die: string, press: string, have: readonly SocInstruction[]): string {
+  const head = `${die}|${press || '*'}|`;
+  const n = have.reduce((m, i) => (i.title.startsWith(head) ? Math.max(m, Number(i.title.slice(head.length)) || 0) : m), 0);
+  return head + (n + 1);
+}

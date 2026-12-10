@@ -1,8 +1,10 @@
 // SOC page — the machine setting of one die on one press, for the die setter:
-// special instructions, the die's equipment on this press, the press screens
-// with the standard's values, and its history. Setters adjust and record;
-// a supervisor approves. Opened from the operator sheet (SOC after Die#) as
-// #/soc/<press>/<die>?part=&job=, or from the review page. See docs/SOC.md.
+// special instructions and the press screens with the setting's values (the
+// newest photos, completed from the earlier settings), its history and the
+// photos that keep it current. Edit changes values, devices (double-tap) and
+// special instructions; a supervisor approves in the save dialog. Opened from
+// the operator sheet (SOC after Die#) as #/soc/<press>/<die>?part=&job=, or
+// from the review page. See docs/SOC.md.
 import type { PmdDataLayer } from '../dal/types';
 import { SocConflictError } from '../dal/types';
 import type { Operator } from '../types';
@@ -27,7 +29,6 @@ import {
   isMsKey,
   recordDevices,
   hrZoneCount,
-  HOT_RUNNER_MIN_ZONES,
   SOC_DEVICE_NAMES,
   SOC_DEVICES,
   type SocDeviceKey,
@@ -49,7 +50,7 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, msKeysOf, pagesFor, recordNotes, resolvePages, robotOn, unitOf, unshownCols } from '../core/soc-layout';
+import { type SocBlock, type SocCarrySource, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, msKeysOf, pagesFor, recordNotes, resolvePages, robotOn, unitOf, unshownCols } from '../core/soc-layout';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -63,7 +64,7 @@ export interface SocRoute {
   job: string;
 }
 
-type Tab = 'setting' | 'history' | 'search' | 'photos';
+type Tab = 'setting' | 'history' | 'photos';
 
 interface Pending {
   type: SocEventType;
@@ -102,10 +103,13 @@ interface State {
   /** Photo batches of this die on this press not reviewed yet; null when
    *  they could not be read. */
   queue: { waiting: number; read: number } | null;
-  /** The Refresh button is reading the export and lists again. */
-  refreshing: boolean;
-  /** When the page last read the SOC data (HH:MM). */
-  loadedAt: string;
+  /** Edit key → the earlier setting a value was taken from (not on the newest photos). */
+  carry: Record<string, string>;
+  /** The special instructions being edited (Edit mode). */
+  insDraft: SocInstruction[] | null;
+  /** What the last read saw, to tell whether a background read brought news. */
+  sig: string;
+  timer: number;
 }
 
 let S: State | null = null;
@@ -167,8 +171,10 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     spUser: '',
     legacyNotes: [],
     queue: null,
-    refreshing: false,
-    loadedAt: '',
+    carry: {},
+    insDraft: null,
+    sig: '',
+    timer: 0,
   };
   host.innerHTML = '<div class="soc"><div class="soc-loading">Loading SOC…</div></div>';
   if (isRetiredPress(route.press)) {
@@ -184,6 +190,7 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     S.pending = { ...freshPending(), type: 'AIRead', photosFolder: r.folder, sourceRecord: r.recordId, readBatch: r.batchId };
   }
   paint();
+  startAutoRefresh(S!);
   // Slow, optional extras after the first paint.
   void Promise.all([
     dal.listOperators().catch(() => []),
@@ -221,40 +228,114 @@ async function load(): Promise<void> {
         read: mine.filter((r) => r.status === 'Read').length,
       }
     : null;
-  s.loadedAt = new Date().toTimeString().slice(0, 5);
   s.choice = pickSoc(bundle);
-  s.base = s.choice.standard
+  const shown = s.choice.standard
     ? s.choice.standard
     : s.choice.record
       ? standardFromRecord(s.choice.record, s.route.die, s.route.press, '')
       : null;
+  const filled = shown ? completed(shown) : null;
+  s.base = filled?.std ?? null;
+  s.carry = filled?.from ?? {};
   s.windows = processWindows(bundle.records, s.route.press, s.base ? [s.base.values] : []);
   s.draft = null;
+  s.insDraft = null;
   s.reasons = {};
   s.pending = freshPending();
+  s.sig = signature(s);
 }
 
-/** The Refresh button: forget the cached export, read everything again and
- *  repaint the tab on screen. Not while editing (load() drops the draft). */
-async function refreshSoc(): Promise<void> {
-  const s = S;
-  if (!s || s.refreshing || s.draft) return;
-  s.refreshing = true;
-  paint();
-  try {
-    s.dal.refreshSocData?.();
-    await load();
-  } catch (e) {
-    console.warn('[pmd] SOC refresh failed:', e);
-    toast(`SOC refresh failed: ${(e as Error).message}`, 'err');
-  } finally {
-    if (S === s) {
-      s.refreshing = false;
-      s.viewRecord = null;
-      paint();
-      if (s.tab === 'photos') void paintBatches();
+/**
+ * The newest photos are the setting; what they did not show is taken from
+ * the earlier settings of the die on this press (records and the other
+ * standards, newest first) — only into the boxes of the press screens, never
+ * into "More on this screen" or "Other". Saving keeps the completed setting.
+ */
+function completed(std: SocStandard): { std: SocStandard; from: Record<string, string> } {
+  const s = S!;
+  const b = s.bundle!;
+  if (!s.layouts) return { std, from: {} };
+  const dated: Array<{ at: string; src: SocCarrySource }> = [
+    ...b.records.map((r) => ({ at: r.date, src: { label: `record ${r.date || r.recordId}`, values: r.values, ms: r.ms } })),
+    ...b.standards
+      .filter((x) => x !== std && x.title !== std.title && x.status !== 'Superseded')
+      .map((x) => ({
+        at: x.verifiedDate || x.sheetDate,
+        src: { label: x.partNum ? `part standard ${x.partNum}` : 'die standard', values: x.values, ms: x.ms },
+      })),
+  ];
+  dated.sort((a, c) => (c.at || '').localeCompare(a.at || ''));
+  const got = carryOver(std.values, std.ms, dated.map((d) => d.src));
+  const keys = Object.keys(got.from);
+  if (!keys.length) return { std, from: {} };
+  const out: SocStandard = { ...std, values: got.values, ms: got.ms };
+  const boxes = screenKeys(out);
+  const from: Record<string, string> = {};
+  for (const k of keys) {
+    if (boxes.has(k)) from[k] = got.from[k];
+    else if (isMsKey(k)) delete out.ms[k.slice(3)];
+    else delete out.values[k];
+  }
+  return { std: out, from };
+}
+
+/** Edit keys of every value in a box of the press screens and device pages. */
+function screenKeys(std: SocStandard): Set<string> {
+  const m = screenModel(std, S!.route.press);
+  const keys = new Set<string>();
+  for (const bl of [...m.shown.flat(), ...m.aux.flatMap((a) => a.blocks)]) {
+    for (const c of bl.rows.flat()) {
+      if (c.kind !== 'value') continue;
+      if (c.value) keys.add(c.key);
+      for (const k of c.also ?? []) keys.add(k);
     }
   }
+  return keys;
+}
+
+/** What a background read compares: new standards, records, instructions, events or photo readings. */
+function signature(s: State): string {
+  const b = s.bundle!;
+  return JSON.stringify([
+    b.standards.map((x) => `${x.title}|${x.revision}|${x.etag ?? ''}|${x.status}`),
+    b.records.map((r) => r.recordId),
+    b.instructions.map((i) => `${i.title}|${i.instruction}|${i.priority}|${i.active}`),
+    b.events.map((e) => `${e.id}|${e.state}`),
+    s.queue,
+  ]);
+}
+
+/**
+ * New SOC data comes in the background (photos read on the office PC, then
+ * the lists): read again every few minutes and when the iPad wakes the page,
+ * never while editing or with a dialog open. Repaint only when it changed.
+ */
+const AUTO_REFRESH_MS = 4 * 60_000;
+function startAutoRefresh(s: State): void {
+  const quiet = async (): Promise<void> => {
+    if (S !== s) return stop();
+    if (s.draft || document.hidden || document.getElementById('modal')?.classList.contains('open')) return;
+    const was = s.sig;
+    const page = s.page;
+    try {
+      await load();
+    } catch (e) {
+      console.warn('[pmd] SOC background read failed:', e);
+      return;
+    }
+    if (S !== s || s.sig === was) return;
+    s.page = page;
+    paint();
+    if (s.tab === 'photos') void paintBatches();
+    toast('SOC updated', 'ok');
+  };
+  const onVis = (): void => void (!document.hidden && quiet());
+  const stop = (): void => {
+    window.clearInterval(s.timer);
+    document.removeEventListener('visibilitychange', onVis);
+  };
+  s.timer = window.setInterval(() => void quiet(), AUTO_REFRESH_MS);
+  document.addEventListener('visibilitychange', onVis);
 }
 
 // ---- painting ------------------------------------------------------------
@@ -262,96 +343,77 @@ async function refreshSoc(): Promise<void> {
 function paint(): void {
   const s = S;
   if (!s) return;
-  const b = s.bundle!;
   const editing = !!s.draft;
-  const tabs: Array<[Tab, string]> = [
-    ['setting', 'Setting'],
-    ['history', `History${b.events.length ? ` (${b.events.length})` : ''}`],
-    ['search', 'Search'],
-    ['photos', 'Photos'],
-  ];
-  s.host.innerHTML = `<div class="soc${editing ? ' soc-editing' : ''}">
-    ${header()}
-    <nav class="soc-tabs">${tabs
-      .map(([k, l]) => `<button type="button" data-tab="${k}" class="${s.tab === k ? 'on' : ''}">${escapeHtml(l)}</button>`)
-      .join('')}${isSupervisor() ? '<a class="soc-tablink" href="#/soc/review">Review &amp; import</a>' : ''}</nav>
-    <div class="soc-body">${s.tab === 'setting' ? settingTab() : s.tab === 'history' ? historyTab() : s.tab === 'search' ? searchTab() : photosTab()}</div>
-    ${editing ? editBar() : ''}
-  </div>`;
+  const body = s.tab === 'setting' ? settingTab() : s.tab === 'history' ? historyTab() : photosTab();
+  s.host.innerHTML = `<div class="soc${editing ? ' soc-editing' : ''}">${header()}<div class="soc-body">${body}</div>${editing ? editBar() : ''}</div>`;
   wire();
 }
 
+/** Back · Die and product · Setting / History / Photos · Edit. */
 function header(): string {
   const s = S!;
   const r = s.route;
-  const c = s.choice!;
   const std = s.base;
-  const product = s.ctx?.product || std?.product || s.bundle!.records[0]?.product || '';
-  let badge = '';
-  if (c.source === 'part') badge = `<span class="soc-src soc-src-part">Part standard ${escapeHtml(std!.partNum)} · ${escapeHtml(std!.status)} r${std!.revision}</span>`;
-  else if (c.source === 'base') badge = `<span class="soc-src soc-src-base">Die standard (all parts) · ${escapeHtml(std!.status)} r${std!.revision}</span>`;
-  else if (c.source === 'legacy') badge = `<span class="soc-src">Old SOC row — not a standard yet</span>`;
-  else if (c.source === 'record') badge = `<span class="soc-src soc-src-rec">Latest record ${escapeHtml(c.record!.date || '')} — not a standard yet</span>`;
-  // no SOC: the page itself says so ("No SOC for die … yet")
+  const b = s.bundle!;
+  const product = s.ctx?.product || std?.product || b.records[0]?.product || '';
   const back = s.ctx ? `<a class="soc-back" href="#/op/${encodeURIComponent(s.ctx.machine)}">← Operator</a>` : `<a class="soc-back" href="#/">← MES</a>`;
-  // Refresh: read the export and the lists again (new SOC data from the
-  // office PC's reader or a fresh export), without leaving the page.
-  const queue = s.queue;
-  const queueText = queue
-    ? [
-        queue.waiting ? `${queue.waiting} photo batch${queue.waiting === 1 ? '' : 'es'} waiting to be read` : '',
-        queue.read ? `${queue.read} read, waiting for review` : '',
-      ]
-        .filter(Boolean)
-        .join(' · ')
+  const q = s.queue;
+  const pending = q ? q.waiting + q.read : 0;
+  const tabs: Array<[Tab, string, string]> = [
+    ['setting', 'Setting', ''],
+    ['history', 'History', ''],
+    ['photos', 'Photos', pending ? `<span class="soc-tabn" title="${q!.waiting} batch(es) being read, ${q!.read} read and waiting for review">${pending}</span>` : ''],
+  ];
+  const editing = !!s.draft;
+  const canEdit = !!std && s.tab === 'setting' && !s.viewRecord && !editing;
+  // where the setting comes from, for whoever asks (hover / long-press): not shown to the setter
+  const c = s.choice!;
+  const from =
+    c.source === 'part' ? `Part standard ${std!.partNum}, ${std!.status} r${std!.revision}`
+    : c.source === 'base' ? `Die standard, ${std!.status} r${std!.revision}`
+    : c.source === 'legacy' ? 'Old SOC row'
+    : c.source === 'record' ? `Record ${c.record!.date}`
     : '';
-  const queueHtml = queueText
-    ? isSupervisor() && queue!.read
-      ? `<a class="soc-queue" href="#/soc/review">${escapeHtml(queueText)}</a>`
-      : `<span class="soc-queue">${escapeHtml(queueText)}</span>`
-    : '';
-  const loaded = s.loadedAt
-    ? `Loaded ${escapeHtml(s.loadedAt)}${s.bundle?.exportBuilt ? ` · export ${escapeHtml(s.bundle.exportBuilt)}` : ''}`
-    : '';
-  const refresh = `<div class="soc-refresh-box">
-      <button type="button" class="soc-refresh" data-soc-refresh ${s.refreshing || s.draft ? 'disabled' : ''} title="${
-        s.draft ? 'Save or cancel the edit first' : 'Read the SOC export and lists again, with any new SOC data waiting'
-      }">${s.refreshing ? 'Refreshing…' : '⟳ Refresh'}</button>
-      <div class="soc-loaded">${loaded}${queueHtml ? `<br>${queueHtml}` : ''}</div>
-    </div>`;
   return `<header class="soc-head">${back}
-    <div class="soc-title">SOC · Die <b>${escapeHtml(r.die)}</b><div class="soc-sub">${escapeHtml(product)}</div></div>
-    ${badge}${refresh}</header>${
-      std?.fromPress
-        ? `<div class="soc-banner soc-warn">Values taken from <b>${escapeHtml(std.fromPress)}</b>${isRetiredPress(std.fromPress) ? ' (scrapped press)' : ''} — a starting point only: units, screw and press differ. Trial shot and first-off needed.</div>`
-        : ''
-    }${std?.status === 'Provisional' && std.toConfirm ? `<details class="soc-banner soc-info"><summary>To confirm on this standard</summary><pre>${escapeHtml(std.toConfirm)}</pre></details>` : ''}`;
+    <div class="soc-title" title="${escapeHtml(from)}"><span class="soc-die">Die <b>${escapeHtml(r.die)}</b><span class="soc-press">${escapeHtml(r.press)}</span></span><span class="soc-sub">${escapeHtml(product)}</span></div>
+    <nav class="soc-tabs" aria-label="SOC">${tabs
+      .map(([k, l, n]) => `<button type="button" data-tab="${k}" class="${s.tab === k ? 'on' : ''}" ${editing && k !== 'setting' ? 'disabled' : ''}>${escapeHtml(l)}${n}</button>`)
+      .join('')}</nav>
+    ${canEdit ? '<button type="button" class="soc-edit" data-edit>Edit</button>' : '<span class="soc-edit-gap"></span>'}
+  </header>${
+    std?.fromPress
+      ? `<div class="soc-banner soc-warn">Values taken from <b>${escapeHtml(std.fromPress)}</b>${isRetiredPress(std.fromPress) ? ' (scrapped press)' : ''} — a starting point only: units, screw and press differ. Trial shot and first-off needed.</div>`
+      : ''
+  }`;
 }
 
 function settingTab(): string {
   const s = S!;
   const b = s.bundle!;
-  const view = s.viewRecord;
-  if (view) return recordView(view);
-  const ins = instructionsFor(b.instructions, s.route.press, s.route.part);
+  const insAll = s.insDraft ?? b.instructions;
+  const ins = instructionsFor(insAll, s.route.press, s.route.part);
   const notes = s.base && s.layouts ? screenModel(s.draft ?? s.base, s.route.press).notes : [];
-  const insHtml = siPanel(ins, notes, s.route.press);
+  const insHtml = siPanel(ins, notes, s.route.press, !!s.insDraft);
   if (!s.base) {
     const others = b.otherPressRecords;
     return `${insHtml}<section class="soc-empty">
-      <p>No SOC for die <b>${escapeHtml(s.route.die)}</b> on <b>${escapeHtml(s.route.press)}</b> yet.</p>
+      <h2>No setting for die ${escapeHtml(s.route.die)} on ${escapeHtml(s.route.press)} yet</h2>
+      <p>Photograph each screen of the press once it runs good parts. The setting shows here by itself once the photos are read and checked.</p>
+      <button type="button" class="btn-primary-big" data-tab="photos">Take photos</button>
       ${
         others.length
-          ? `<p>Records on other presses: ${others
-              .map((o) => `<b>${escapeHtml(o.press)}</b>${o.retired ? ' (scrapped)' : ''} ${o.count}×, latest ${escapeHtml(o.latest || '—')}`)
-              .join(' · ')}</p><p>A setting from another press can be used as a starting point — confirm it, and the first shots are a trial.</p>`
+          ? `<p class="soc-mu">Records on other presses: ${others
+              .map((o) => `${escapeHtml(o.press)}${o.retired ? ' (scrapped)' : ''} ${o.count}×, latest ${escapeHtml(o.latest || '—')}`)
+              .join(', ')} — open one in History to start from it (a trial only).</p>`
           : ''
       }
-      ${others.length ? `<button type="button" class="btn-primary-big" data-basis>Copy from another press…</button>` : ''}
       ${b.exportProblem ? `<p class="soc-mu">${escapeHtml(b.exportProblem)}</p>` : ''}
     </section>`;
   }
-  return `${insHtml}${equipPanel(s.draft ?? s.base)}${screens(s.draft ?? s.base, s.route.press, true)}${actions()}`;
+  const inh = Object.keys(s.carry).length;
+  return `${insHtml}${screens(s.draft ?? s.base, s.route.press, true)}${
+    inh ? `<p class="soc-mu soc-inh-key"><span class="soc-inh-sw"></span>${inh} value${inh === 1 ? '' : 's'} not on the latest photos — taken from the earlier setting (tap for where).</p>` : ''
+  }`;
 }
 
 /** Most hot-runner zones with a set point in any standard or record of this
@@ -369,44 +431,6 @@ function devicePages(std: SocStandard, hand: boolean): Set<string> {
   if (!L) return new Set();
   const equip = hand ? std.equip : { ...(std.equip ?? {}), on: {} };
   return new Set(auxPages(L, S!.route.press, viewOf(std), { equip, today: localIso(new Date()).slice(0, 10), dieZones: dieZones() }).map((a) => a.aux));
-}
-
-function equipPanel(std: SocStandard): string {
-  const s = S!;
-  const e = std.equip ?? {};
-  const on = e.on ?? {};
-  if (s.draft && !s.viewRecord) {
-    // adding or removing a device is a change like any value: it goes to History.
-    // "In use" is exactly what the device pages below show.
-    const auto = devicePages(std, false);
-    const rows = SOC_DEVICES.map((d) => {
-      const inUse = on[d] ?? auto.has(d);
-      return `<div class="soc-eqt"><span><b>${escapeHtml(SOC_DEVICE_NAMES[d])}</b>${on[d] !== undefined ? ' <span class="soc-mu">(set by hand)</span>' : ''}</span>
-        <button type="button" data-eqdev="${d}" data-on="${inUse ? 1 : 0}" class="${inUse ? 'on' : ''}">${inUse ? 'In use' : 'Not used'}</button></div>`;
-    }).join('');
-    return `<section class="soc-equip"><div class="soc-h">Equipment for this die on ${escapeHtml(s.route.press)} — tap to add or remove</div>${rows}</section>`;
-  }
-  const item = (key: 'dme' | 'gas' | 'vg', name: string): string => {
-    const it = e[key];
-    if (on[key] === false) return '';
-    if (!it) return on[key] ? `<div class="soc-eq"><b>${name}</b> <span class="soc-eq-ok">Added by hand</span></div>` : '';
-    const extra = key === 'vg' && it.VG_Count ? ` · ${escapeHtml(String(it.VG_Count))} gates` : '';
-    const ctl = key === 'vg' && it.VG_Controller ? ` · ${escapeHtml(String(it.VG_Controller))}` : '';
-    const state =
-      it.state === 'press'
-        ? `<span class="soc-eq-ok">Needed on this press</span>`
-        : it.state === 'other'
-          ? `<span class="soc-eq-chk">Used on ${escapeHtml(it.presses.join(', '))} — check before the first shot</span>`
-          : `<span class="soc-eq-chk">Tooling list says the die has it — check</span>`;
-    return `<div class="soc-eq"><b>${name}</b>${extra}${ctl} ${state}</div>`;
-  };
-  const hand = (d: 'heat' | 'robot'): string => (on[d] ? `<div class="soc-eq"><b>${SOC_DEVICE_NAMES[d]}</b> <span class="soc-eq-ok">Added by hand</span></div>` : '');
-  // 1–3 heated zones on every sheet of the die: nozzle heaters, not a hot runner
-  const zones = dieZones();
-  const dmeName =
-    zones > 0 && zones < HOT_RUNNER_MIN_ZONES && !devicePages(std, true).has('dme') ? `Nozzle heaters (${zones} zone${zones === 1 ? '' : 's'})` : 'Hot runner (DME)';
-  const html = item('dme', dmeName) + item('gas', 'Gas assist (Airmould)') + item('vg', 'Valve gates') + (dmeName.startsWith('Nozzle') && e.dme ? '' : hand('heat')) + hand('robot');
-  return html ? `<section class="soc-equip"><div class="soc-h">Connect before start-up</div>${html}</section>` : '';
 }
 
 /** DME / Gas / Robot / VG chips of a record (what the die uses), instead of the record's source. */
@@ -436,30 +460,36 @@ const NOT_SCREEN = /^(MachineSpecific|ToConfirm|Product|Material|Colour|SetBy|It
 const SI_CATS = ['Quality', 'Setup', 'Material', 'Process'] as const;
 const siCat = (c: string): (typeof SI_CATS)[number] => (/Packing|Quality/i.test(c) ? 'Quality' : /Material/i.test(c) ? 'Material' : /Setup/i.test(c) ? 'Setup' : 'Process');
 
-/** Special instructions and the record's notes, grouped Quality / Setup / Material / Process; MUST first. */
-function siPanel(ins: { here: SocInstruction[]; other: SocInstruction[] }, notes: readonly SocRecordNote[], press: string): string {
+/** Special instructions and the record's notes, grouped Quality / Setup / Material / Process; MUST first.
+ *  `editing`: the instructions (not the notes read off the screens) can be tapped to change, and added. */
+function siPanel(ins: { here: SocInstruction[]; other: SocInstruction[] }, notes: readonly SocRecordNote[], press: string, editing = false): string {
   const ord: Record<string, number> = { MUST: 0, CHECK: 1, INFO: 2 };
-  type Row = { pri: string; text: string; src: string };
+  type Row = { pri: string; text: string; src: string; at: number };
   const by = new Map<string, Row[]>();
   const add = (c: string, r: Row): void => void (by.get(c) ?? by.set(c, []).get(c)!).push(r);
+  const at = (i: SocInstruction): number => (editing ? S!.insDraft!.indexOf(i) : -1);
   // quality, packing and material apply on any press; other setup notes stay folded away
   const dieWide = ins.other.filter((i) => /Quality|Material/.test(siCat(i.category)));
   const otherSetup = ins.other.filter((i) => !dieWide.includes(i));
-  for (const i of ins.here.concat(dieWide)) add(siCat(i.category), { pri: i.priority, text: i.instruction, src: i.press && i.press !== press ? i.press : '' });
-  for (const n of notes) add(n.cat, { pri: '', text: n.text, src: 'on this record' });
-  const row = (r: Row): string =>
-    `<div class="soc-si-row soc-si-${escapeHtml((r.pri || 'note').toLowerCase())}">${r.pri && r.pri !== 'INFO' ? `<span class="soc-pri">${escapeHtml(r.pri)}</span>` : ''}<span class="soc-si-t">${escapeHtml(r.text)}</span>${
-      r.src ? `<span class="soc-si-src">${escapeHtml(r.src)}</span>` : ''
-    }</div>`;
+  for (const i of ins.here.concat(dieWide)) add(siCat(i.category), { pri: i.priority, text: i.instruction, src: i.press && i.press !== press ? i.press : '', at: at(i) });
+  for (const n of notes) add(n.cat, { pri: '', text: n.text, src: 'on this record', at: -1 });
+  const row = (r: Row): string => {
+    const tag = r.at >= 0 ? 'button type="button"' : 'div';
+    return `<${tag} class="soc-si-row soc-si-${escapeHtml((r.pri || 'note').toLowerCase())}${r.at >= 0 ? ' ed' : ''}"${r.at >= 0 ? ` data-si="${r.at}"` : ''}>${
+      r.pri && r.pri !== 'INFO' ? `<span class="soc-pri">${escapeHtml(r.pri)}</span>` : ''
+    }<span class="soc-si-t">${escapeHtml(r.text)}</span>${r.src ? `<span class="soc-si-src">${escapeHtml(r.src)}</span>` : ''}</${tag.split(' ')[0]}>`;
+  };
   const cats = SI_CATS.filter((c) => by.get(c)?.length);
-  if (!cats.length && !otherSetup.length) return '';
-  return `<section class="soc-si"><div class="soc-sih">Special instructions</div><div class="soc-sig">${cats
+  if (!cats.length && !otherSetup.length && !editing) return '';
+  return `<section class="soc-si${editing ? ' soc-si-edit' : ''}"><div class="soc-sih">Special instructions${
+    editing ? '<button type="button" class="soc-si-add" data-si-add>+ Add</button>' : ''
+  }</div><div class="soc-sig">${cats
     .map((c) => {
       const rows = by.get(c)!.sort((a, b) => (ord[a.pri] ?? 3) - (ord[b.pri] ?? 3));
       const m = rows.filter((r) => r.pri === 'MUST').length;
       return `<div class="soc-sic"><h4>${c}${m ? ` <span class="soc-mustn">${m} MUST</span>` : ''}</h4>${rows.map(row).join('')}</div>`;
     })
-    .join('')}</div>${
+    .join('')}${editing && !cats.length ? '<p class="soc-mu">None yet — add what the next setter must know.</p>' : ''}</div>${
     otherSetup.length
       ? `<details class="soc-si-other"><summary>${otherSetup.length} from other presses</summary>${otherSetup
           .map((i) => `<div class="soc-si-row"><span class="soc-cat">${escapeHtml(i.press)} · ${siCat(i.category)}</span><span>${escapeHtml(i.instruction)}</span></div>`)
@@ -492,18 +522,37 @@ function screenModel(std: SocStandard | SocRecord, press: string) {
   return { layout, pages, view, aux, shown, notes, extraMs: left.filter((k) => !taken.has(k)), extraCols: cols.filter((c) => !/^Cool_/.test(c)) };
 }
 
+const DEVICE_TAB: Record<SocDeviceKey, string> = { dme: 'HOT RUNNER', gas: 'AIR MOULD', vg: 'VALVE GATES', heat: 'NOZZLE HEATERS', robot: 'ROBOT CELL' };
+
 function screens(std: SocStandard | SocRecord, press: string, editable: boolean): string {
   const s = S!;
   if (!s.layouts) return '<p class="soc-mu">Press screens unavailable.</p>';
   const L = s.layouts;
   const { layout, pages, aux, shown, extraMs, extraCols, view } = screenModel(std, press);
   const nav = L.machines?.[press]?.nav ?? [];
-  const all: Array<{ label: string; title: string; dev?: boolean; blocks: () => SocBlock[] }> = pages.map((p, i) => ({
+  const all: Array<{ label: string; title: string; dev?: boolean; device?: SocDeviceKey; off?: boolean; blocks: () => SocBlock[] }> = pages.map((p, i) => ({
     label: nav[i] ?? p.tab.replace(/\n/g, ' '),
     title: (p.title ?? p.tab).replace(/[[\]]/g, '').replace(/\n/g, ' '),
     blocks: () => shown[i],
   }));
-  for (const a of aux) all.push({ label: a.tab, title: a.tab, dev: true, blocks: () => a.blocks });
+  for (const a of aux) all.push({ label: a.tab, title: a.tab, dev: true, device: a.aux as SocDeviceKey, blocks: () => a.blocks });
+  // The die's own setting: every device a double-tap can switch on or off.
+  // Editing shows the ones not in use too (struck through).
+  const own = editable && !s.viewRecord && 'equip' in std;
+  if (own && s.draft) {
+    const robot = robotOn(L, press, localIso(new Date()).slice(0, 10));
+    for (const d of SOC_DEVICES) {
+      if (aux.some((a) => a.aux === d) || (d === 'robot' && !robot)) continue;
+      all.push({
+        label: DEVICE_TAB[d],
+        title: `${SOC_DEVICE_NAMES[d]} — not used`,
+        dev: true,
+        device: d,
+        off: true,
+        blocks: () => [{ title: '', span: 12, plain: true, rows: [] }],
+      });
+    }
+  }
   if (extraMs.length || extraCols.length) {
     all.push({
       label: 'Other',
@@ -522,20 +571,27 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
       ],
     });
   }
-  const page = Math.min(s.page, all.length - 1);
+  let page = Math.min(s.page, all.length - 1);
+  if (all[page].off) page = 0;
   const cur = all[page];
   const name = L.machines?.[press]?.name ?? layout?.brand ?? press;
   return `<section class="soc-scr t-${escapeHtml(layout?.theme ?? 'paper')}" aria-label="${escapeHtml(press)} screens">
     <div class="soc-stitle"><span>${escapeHtml(cur.title)}</span><span class="soc-strec">${escapeHtml(name)}</span></div>
     <div class="soc-sbody"><div class="soc-grid">${blocksHtml(cur.blocks(), editable)}</div></div>
     <nav class="soc-snav">${all
-      .map((t, i) => `<button type="button" data-page="${i}" class="${i === page ? 'on' : ''}${t.dev ? ' dev' : ''}">${escapeHtml(t.label)}</button>`)
+      .map(
+        (t, i) =>
+          `<button type="button" data-page="${i}" class="${i === page ? 'on' : ''}${t.dev ? ' dev' : ''}${t.off ? ' off' : ''}"${
+            own && t.device ? ` data-dev="${t.device}" title="Double-tap: ${t.off ? 'in use' : 'not used'} on this die"` : ''
+          }>${escapeHtml(t.label)}</button>`,
+      )
       .join('')}</nav></section>${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}`;
 }
 
 function blocksHtml(blocks: SocBlock[], editable: boolean): string {
   const s = S!;
   const editing = editable && !!s.draft && !s.viewRecord;
+  const own = editable && !s.viewRecord;
   const changed = editing ? new Map(markWindows(socDiff(s.base!, s.draft!), s.windows).map((c) => [c.key, c])) : new Map<string, SocChange>();
   const valueAttrs = (c: Extract<SocCell, { kind: 'value' }>, base: string[]): string => {
     const ch = changed.get(c.key);
@@ -545,6 +601,8 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
     // greyed like the press greys a field it does not use
     if (c.note && /\boff\b/i.test(c.note)) cls.push('off');
     if (ch) cls.push(ch.outOfWindow ? 'oow' : 'chg');
+    const inh = own && !ch ? [c.key, ...(c.also ?? [])].map((k) => s.carry[k]).find(Boolean) : '';
+    if (inh) cls.push('inh');
     if (editing && c.key) cls.push('ed');
     const note = !c.note
       ? ''
@@ -553,8 +611,9 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
         : /\boff\b/i.test(c.note)
           ? `Not in use on the press (${c.note})`
           : c.note;
-    const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : ''].filter(Boolean).join('\n');
-    return `class="${cls.join(' ')}"${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
+    const from = inh ? `Not on the latest photos — from the ${inh}` : '';
+    const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : '', from].filter(Boolean).join('\n');
+    return `class="${cls.join(' ')}"${inh && !editing ? ` data-inh="${escapeHtml(from)}"` : ''}${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
   };
   const cellHtml = (c: SocCell): string => {
     if (c.kind === 'empty') return '<td></td>';
@@ -602,36 +661,36 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
     .join('');
 }
 
-function actions(): string {
+/** Special instructions added, changed or removed in Edit. */
+function insChanges(): SocInstruction[] {
   const s = S!;
-  if (s.draft) return '';
-  const std = s.base!;
-  const sv = isSupervisor();
-  const canApprove = sv && (std.status !== 'Approved' || !std.id);
-  return `<div class="soc-actions">
-    <button type="button" class="btn-primary-big" data-edit>Adjust / record setting</button>
-    <button type="button" class="btn-ghost-big" data-basis>Copy from…</button>
-    ${canApprove ? `<button type="button" class="btn-ghost-big soc-approve" data-approve>Approve as standard</button>` : ''}
-    <button type="button" class="btn-ghost-big" data-note>Add note</button>
-  </div>`;
+  if (!s.insDraft) return [];
+  const was = new Map(s.bundle!.instructions.map((i) => [i.title, JSON.stringify(i)]));
+  return s.insDraft.filter((i) => !i.title || was.get(i.title) !== JSON.stringify(i));
 }
 
 function editBar(): string {
   const s = S!;
-  const n = socDiff(s.base!, s.draft!).length;
+  const n = socDiff(s.base!, s.draft!).length + insChanges().length;
+  const approve = isSupervisor() && !!s.base && (s.base.status !== 'Approved' || !s.base.id);
   const label =
     s.pending.type === 'CrossPress'
       ? `Setting from ${escapeHtml(s.pending.crossPress?.fromPress ?? '')} — check, then save`
       : s.pending.type === 'AIRead'
         ? 'AI reading applied — check each value, then save'
-        : 'Tap a value to change it';
-  return `<div class="soc-editbar"><span>${label} · <b>${n}</b> change${n === 1 ? '' : 's'}</span>
+        : s.pending.type === 'Revert'
+          ? 'Older version restored — check, then save'
+          : 'Tap a value or an instruction to change it · double-tap a device to switch it on or off';
+  const go = n || s.pending.type === 'CrossPress' || s.pending.type === 'Revert' || approve;
+  return `<div class="soc-editbar"><span class="soc-eb-t">${label}</span><span class="soc-eb-n"><b>${n}</b> change${n === 1 ? '' : 's'}</span>
     <button type="button" class="btn-ghost-big" data-cancel>Cancel</button>
-    <button type="button" class="btn-save" data-review ${n || s.pending.type === 'CrossPress' ? '' : 'disabled'}>Review &amp; save</button></div>`;
+    <button type="button" class="btn-save" data-review ${go ? '' : 'disabled'}>${!n && approve && s.pending.type === 'Adjust' ? 'Approve…' : 'Save…'}</button></div>`;
 }
 
+/** What changed and when, the digitised records, and a search over every record (any press). */
 function historyTab(): string {
   const s = S!;
+  if (s.viewRecord) return recordView(s.viewRecord);
   const evs = s.bundle!.events;
   const sv = isSupervisor();
   const rows = evs
@@ -659,14 +718,8 @@ function historyTab(): string {
     ? `<details class="soc-legacy"><summary>Older SOC notes (Die page) — ${s.legacyNotes.length}</summary><ul>${s.legacyNotes.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></details>`
     : '';
   const recs = s.bundle!.records
-    .map((r) => `<li><button type="button" class="soc-link" data-open-rec="${escapeHtml(r.recordId)}">${escapeHtml(r.date || '—')}${r.setBy ? ` · ${escapeHtml(r.setBy)}` : ''} ${devChips(r)}</button></li>`)
+    .map((r) => `<li><button type="button" class="soc-link" data-open-rec="${escapeHtml(r.recordId)}">${escapeHtml(r.date || '—')}${r.setBy ? ` · ${escapeHtml(r.setBy)}` : ''}${r.product ? ` · ${escapeHtml(r.product)}` : ''} ${devChips(r)}</button></li>`)
     .join('');
-  return `<section class="soc-hist">${rows || '<p class="soc-mu">No changes recorded in the MES yet.</p>'}${legacy}
-    <div class="soc-h">Digitised records on ${escapeHtml(s.route.press)}</div><ul class="soc-recs">${recs || '<li class="soc-mu">none</li>'}</ul></section>`;
-}
-
-function searchTab(): string {
-  const s = S!;
   const res = s.search.results
     .map(
       (r) => `<li><button type="button" class="soc-link" data-open-rec="${escapeHtml(r.recordId)}"><b>${escapeHtml(r.die)}</b> · ${escapeHtml(r.press)}${
@@ -674,10 +727,12 @@ function searchTab(): string {
       } · ${escapeHtml(r.date || '—')} · ${escapeHtml(r.product)} ${devChips(r)}</button></li>`,
     )
     .join('');
-  return `<section class="soc-search"><form data-search-form><input type="search" name="q" value="${escapeHtml(s.search.q)}" placeholder="Die no., product, press…" autocomplete="off">
-    <button type="submit" class="btn-load">Search</button></form>
-    <p class="soc-mu">Every digitised record, the scrapped 650T included. A record of another press is shown on its own press's screens; using it here asks you to confirm it is only a starting point.</p>
-    ${s.search.busy ? '<p>Searching…</p>' : res ? `<ul class="soc-results">${res}</ul>` : ''}</section>`;
+  return `<section class="soc-hist">
+    <form class="soc-search" data-search-form role="search"><input type="search" name="q" value="${escapeHtml(s.search.q)}" placeholder="Search records: die, product, press…" autocomplete="off" aria-label="Search records">
+      <button type="submit" class="btn-load">Search</button></form>
+    ${s.search.busy ? '<p class="soc-mu">Searching…</p>' : res ? `<div class="soc-h">Found ${s.search.results.length}</div><ul class="soc-results">${res}</ul>` : ''}
+    <div class="soc-h">Changes</div>${rows || '<p class="soc-mu">No changes recorded in the MES yet.</p>'}${legacy}
+    <div class="soc-h">Records on ${escapeHtml(s.route.press)}</div><ul class="soc-recs">${recs || '<li class="soc-mu">none</li>'}</ul></section>`;
 }
 
 function recordView(r: SocRecord): string {
@@ -696,7 +751,13 @@ function recordView(r: SocRecord): string {
 function photosTab(): string {
   const s = S!;
   const list = photoChecklist(s.route.press, !!s.layouts && robotOn(s.layouts, s.route.press, localIso(new Date()).slice(0, 10)));
-  return `<section class="soc-photos"><p>Photograph each screen of <b>${escapeHtml(s.route.press)}</b> (and the hot runner / gas controllers). The photos go to PMDSOC; the reading comes back for a supervisor to check — nothing changes until it is accepted.</p>
+  const q = s.queue;
+  const status = q && (q.waiting || q.read)
+    ? `<p class="soc-qline">${[q.waiting ? `${q.waiting} batch${q.waiting === 1 ? '' : 'es'} being read` : '', q.read ? `${q.read} read, waiting for a supervisor` : ''].filter(Boolean).join(' · ')}${
+        isSupervisor() && q.read ? ' — <a href="#/soc/review">review</a>' : ''
+      }</p>`
+    : '';
+  return `<section class="soc-photos">${status}<p>Photograph each screen of <b>${escapeHtml(s.route.press)}</b> and the hot runner, gas and robot screens the die uses. The newest photos become the setting; screens not photographed keep the earlier values. This page picks up the reading by itself.</p>
     <ol class="soc-check">${list.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ol>
     <label class="btn-primary-big soc-file">📷 Add photos<input type="file" accept="image/*" capture="environment" multiple data-photo-input hidden></label>
     <div class="soc-thumbs">${s.photos.map((p, i) => `<figure><img src="${p}" alt=""><button type="button" data-photo-del="${i}">✕</button></figure>`).join('')}</div>
@@ -710,7 +771,6 @@ function wire(): void {
   const s = S!;
   const q = <T extends HTMLElement>(sel: string): T | null => s.host.querySelector<T>(sel);
   const all = (sel: string): HTMLElement[] => [...s.host.querySelectorAll<HTMLElement>(sel)];
-  q('[data-soc-refresh]')?.addEventListener('click', () => void refreshSoc());
   all('[data-tab]').forEach((b) =>
     b.addEventListener('click', () => {
       s.tab = b.dataset.tab as Tab;
@@ -721,36 +781,42 @@ function wire(): void {
   );
   all('[data-page]').forEach((b) =>
     b.addEventListener('click', () => {
+      // a device tab: a second tap within DOUBLE_TAP_MS switches the device on or off
+      const dev = b.dataset.dev as SocDeviceKey | undefined;
+      const now = Date.now();
+      if (dev && lastTap.dev === dev && now - lastTap.at < DOUBLE_TAP_MS) {
+        lastTap.dev = '';
+        toggleDevice(dev);
+        return;
+      }
+      lastTap.dev = dev ?? '';
+      lastTap.at = now;
+      if (b.classList.contains('off')) {
+        toast(`${SOC_DEVICE_NAMES[dev!]} is not used on this die — double-tap to use it`);
+        return;
+      }
       s.page = Number(b.dataset.page);
       paint();
     }),
   );
   all('.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!, td.dataset.also ? td.dataset.also.split('\n') : [])));
-  all('[data-eqdev]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const d = b.dataset.eqdev as SocDeviceKey;
-      const was = s.draft!.equip?.on?.[d];
-      const to = b.dataset.on === '1' ? 'No' : 'Yes';
-      s.draft = applyChanges(s.draft!, [{ key: equipKey(d), from: was === undefined ? null : was ? 'Yes' : 'No', to }]);
-      paint();
-    }),
-  );
+  all('[data-inh]').forEach((td) => td.addEventListener('click', () => toast(td.dataset.inh!)));
+  all('[data-si]').forEach((b) => b.addEventListener('click', () => editInstruction(Number(b.dataset.si))));
+  q('[data-si-add]')?.addEventListener('click', () => editInstruction(-1));
   q('[data-edit]')?.addEventListener('click', () => {
     startEdit();
     paint();
   });
   q('[data-cancel]')?.addEventListener('click', () => {
-    if (socDiff(s.base!, s.draft!).length && !confirm('Drop the changes?')) return;
+    if ((socDiff(s.base!, s.draft!).length || insChanges().length) && !confirm('Drop the changes?')) return;
     void load().then(paint);
   });
-  q('[data-review]')?.addEventListener('click', openSaveDialog);
-  q('[data-basis]')?.addEventListener('click', openBasisDialog);
-  q('[data-approve]')?.addEventListener('click', () => {
-    s.draft = JSON.parse(JSON.stringify(s.base)) as SocStandard;
-    s.pending = { ...freshPending(), type: 'Approve' };
+  q('[data-review]')?.addEventListener('click', () => {
+    if (!socDiff(s.base!, s.draft!).length && insChanges().length && s.pending.type === 'Adjust') return openInstructionSave();
+    if (s.pending.type === 'Approve') s.pending = freshPending();
+    if (!socDiff(s.base!, s.draft!).length && !insChanges().length && s.pending.type === 'Adjust') s.pending = { ...freshPending(), type: 'Approve' };
     openSaveDialog();
   });
-  q('[data-note]')?.addEventListener('click', openNoteDialog);
   q<HTMLFormElement>('[data-search-form]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[name=q]')!.value;
@@ -776,8 +842,73 @@ function wire(): void {
 function startEdit(): void {
   const s = S!;
   s.draft = JSON.parse(JSON.stringify(s.base)) as SocStandard;
+  s.insDraft = JSON.parse(JSON.stringify(s.bundle!.instructions)) as SocInstruction[];
   s.reasons = {};
   if (s.pending.type === 'Approve') s.pending = freshPending();
+}
+
+const DOUBLE_TAP_MS = 450;
+const lastTap = { dev: '', at: 0 };
+
+/** In use ⇄ not used, for this die on this press: a change like any value (saved, in History).
+ *  From the plain view it starts Edit. */
+function toggleDevice(d: SocDeviceKey): void {
+  const s = S!;
+  if (!s.base || s.viewRecord) return;
+  if (!s.draft) startEdit();
+  const inUse = s.draft!.equip?.on?.[d] ?? devicePages(s.draft!, false).has(d);
+  const was = s.draft!.equip?.on?.[d];
+  s.draft = applyChanges(s.draft!, [{ key: equipKey(d), from: was === undefined ? null : was ? 'Yes' : 'No', to: inUse ? 'No' : 'Yes' }]);
+  if (inUse) s.page = 0;
+  toast(`${SOC_DEVICE_NAMES[d]}: ${inUse ? 'not used' : 'in use'} — save to keep it`);
+  paint();
+}
+
+const SI_PRI = ['MUST', 'CHECK', 'INFO'] as const;
+
+/** Change, remove or (at = -1) add a special instruction. */
+function editInstruction(at: number): void {
+  const s = S!;
+  const list = s.insDraft!;
+  const cur: SocInstruction =
+    at >= 0
+      ? list[at]
+      : { title: '', die: s.route.die, press: s.route.press, partNum: '', priority: 'MUST', category: 'Setup', instruction: '', source: 'MES', date: '', active: true };
+  const cat = siCat(cur.category);
+  const mc = openModal(`<form class="soc-modal soc-si-form" data-si-form><h3>${at >= 0 ? 'Special instruction' : 'Add special instruction'}</h3>
+    <textarea name="text" rows="3" class="soc-input" placeholder="What the setter must do or check" required>${escapeHtml(cur.instruction)}</textarea>
+    <fieldset class="soc-seg"><legend>Priority</legend>${SI_PRI.map((p) => `<label><input type="radio" name="pri" value="${p}" ${cur.priority === p ? 'checked' : ''}><span>${p}</span></label>`).join('')}</fieldset>
+    <fieldset class="soc-seg"><legend>Group</legend>${SI_CATS.map((c) => `<label><input type="radio" name="cat" value="${c}" ${cat === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</fieldset>
+    <fieldset class="soc-seg"><legend>Applies on</legend>
+      <label><input type="radio" name="press" value="${escapeHtml(s.route.press)}" ${cur.press ? 'checked' : ''}><span>${escapeHtml(cur.press || s.route.press)}</span></label>
+      <label><input type="radio" name="press" value="" ${cur.press ? '' : 'checked'}><span>Every press</span></label></fieldset>
+    ${s.route.part ? `<label class="soc-chk"><input type="checkbox" name="part" ${cur.partNum ? 'checked' : ''}> Only part ${escapeHtml(s.route.part)}</label>` : ''}
+    <div class="soc-modal-btns">${at >= 0 ? '<button type="button" class="btn-ghost-big soc-del" data-del>Remove</button>' : ''}<button type="button" class="btn-ghost-big" data-x>Cancel</button><button type="submit" class="btn-primary-big">OK</button></div></form>`);
+  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
+  mc.querySelector('[data-del]')?.addEventListener('click', () => {
+    closeModal();
+    if (cur.title) list[at] = { ...cur, active: false };
+    else list.splice(at, 1);
+    paint();
+  });
+  mc.querySelector<HTMLFormElement>('[data-si-form]')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget as HTMLFormElement);
+    const text = String(f.get('text') ?? '').trim();
+    if (!text) return;
+    const next: SocInstruction = {
+      ...cur,
+      instruction: text,
+      priority: String(f.get('pri') || 'INFO'),
+      category: String(f.get('cat') || 'Setup'),
+      press: String(f.get('press') ?? ''),
+      partNum: f.get('part') === 'on' ? s.route.part : '',
+    };
+    closeModal();
+    if (at >= 0) list[at] = next;
+    else list.push(next);
+    paint();
+  });
 }
 
 /** `also`: screen names holding the same value as the column: kept equal to it. */
@@ -831,7 +962,7 @@ async function openRecord(id: string): Promise<void> {
   if (!r) r = (await s.dal.searchSocRecords!({ q: id })).find((x) => x.recordId === id) ?? null;
   if (!r) return;
   s.viewRecord = r;
-  s.tab = 'setting';
+  s.tab = 'history';
   s.page = 0;
   paint();
 }
@@ -847,31 +978,10 @@ function useRecord(r: SocRecord): void {
     r.press !== s.route.press
       ? { ...freshPending(), type: 'CrossPress', sourceRecord: r.recordId, crossPress: { fromPress: r.press, recordId: r.recordId, confirmed: false, reason: '' } }
       : { ...freshPending(), type: 'Setup', sourceRecord: r.recordId };
+  s.insDraft ??= JSON.parse(JSON.stringify(s.bundle!.instructions)) as SocInstruction[];
   s.viewRecord = null;
   s.tab = 'setting';
   paint();
-}
-
-/** "Copy from…": any record of this die — this press first, then the other presses in shop-floor order
- *  (a record of another press goes through the cross-press confirmation). */
-function openBasisDialog(): void {
-  const s = S!;
-  const others = s.bundle!.otherRecords ?? [];
-  const recs = [...s.bundle!.records, ...others];
-  const li = (r: SocRecord): string =>
-    `<li><button type="button" class="soc-link" data-pick="${escapeHtml(r.recordId)}">${r.press !== s.route.press ? `<b>${escapeHtml(r.press)}</b>${isRetiredPress(r.press) ? ' (scrapped)' : ''} · ` : ''}${escapeHtml(r.date || '—')}${r.setBy ? ' · ' + escapeHtml(r.setBy) : ''} ${devChips(r)}${r.recordId === s.base?.basisRecord ? ' (current basis)' : ''}</button></li>`;
-  const mc = openModal(`<div class="soc-modal"><h3>Copy from a record of die ${escapeHtml(s.route.die)}</h3>
-    ${s.bundle!.records.length ? `<div class="soc-h">${escapeHtml(s.route.press)}</div><ul class="soc-results">${s.bundle!.records.map(li).join('')}</ul>` : `<p>No records on ${escapeHtml(s.route.press)}.</p>`}
-    ${others.length ? `<div class="soc-h">Other presses — settings differ: confirm before use</div><ul class="soc-results">${others.map(li).join('')}</ul>` : ''}
-    <div class="soc-modal-btns"><button type="button" class="btn-ghost-big" data-x>Close</button></div></div>`);
-  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
-  mc.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) =>
-    b.addEventListener('click', () => {
-      closeModal();
-      const r = recs.find((x) => x.recordId === b.dataset.pick);
-      if (r) useRecord(r);
-    }),
-  );
 }
 
 function restoreVersion(eventId: string): void {
@@ -880,6 +990,7 @@ function restoreVersion(eventId: string): void {
   if (!e?.snapshot || !s.base) return;
   s.draft = { ...JSON.parse(JSON.stringify(s.base)), values: { ...e.snapshot.values }, ms: { ...e.snapshot.ms } } as SocStandard;
   s.pending = { ...freshPending(), type: 'Revert', sourceRecord: eventId };
+  s.insDraft ??= JSON.parse(JSON.stringify(s.bundle!.instructions)) as SocInstruction[];
   s.tab = 'setting';
   paint();
 }
@@ -927,6 +1038,7 @@ function openSaveDialog(): void {
   const mc = openModal(`<form class="soc-modal soc-save" data-save-form><h3>${type === 'Approve' ? 'Approve SOC standard' : 'Save SOC change'}</h3>
     ${cross ? `<div class="soc-banner soc-warn">Using a setting from <b>${escapeHtml(cross.fromPress)}</b>${isRetiredPress(cross.fromPress) ? ' (scrapped press)' : ''} on ${escapeHtml(s.route.press)}.<label class="soc-chk"><input type="checkbox" name="xconf"> I understand units, screw and press differ — this is a starting point; the first shots are a trial.</label><label>Reason<input name="xreason" placeholder="e.g. product moved from 650T"></label></div>` : ''}
     ${changes.length ? `<details ${many ? '' : 'open'}><summary>${changes.length} change(s)${changes.some((x) => x.outOfWindow) ? ' — some outside the usual range' : ''}</summary><table class="soc-chtab"><tr><th>Value</th><th>Was</th><th>Now</th><th>Usual</th><th></th></tr>${chRows}</table></details>` : type === 'Approve' ? '<p>No values change — the shown setting becomes the approved standard.</p>' : ''}
+    ${insChanges().length ? `<details><summary>${insChanges().length} special instruction change(s)</summary><ul class="soc-ch">${insSummary(insChanges()).split('\n').map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></details>` : ''}
     <fieldset><legend>Save as</legend>
       ${part ? `<label class="soc-chk"><input type="radio" name="saveas" value="part" ${defaultPart ? 'checked' : ''}> Standard of part <b>${escapeHtml(part)}</b></label>` : ''}
       <label class="soc-chk"><input type="radio" name="saveas" value="base" ${!defaultPart ? 'checked' : ''}> Die standard on ${escapeHtml(s.route.press)} (every part without its own)</label>
@@ -1062,6 +1174,7 @@ async function doSave(form: HTMLFormElement, changes0: SocChange[]): Promise<voi
     const v = viewOf(s.draft!);
     const unitOfKey = (k: string): string => (isMsKey(k) ? (s.draft!.ms[k.slice(3)]?.[1] ?? s.base!.ms[k.slice(3)]?.[1] ?? '') : unitOf(v, k));
     await s.dal.saveSoc!({ event, history: historyRows(event, changes, unitOfKey), standard: stored });
+    await saveInstructions(g('setBy')).catch((err) => toast(`Setting saved; special instructions not saved: ${(err as Error).message}`, 'err'));
     if (s.pending.readBatch) {
       await s.dal.updateSocRead?.(s.pending.readBatch, { status: 'Accepted', reviewedBy: g('supervisor') || s.spUser, reviewedAt: at, eventId: id }).catch(() => undefined);
     }
@@ -1080,23 +1193,25 @@ async function doSave(form: HTMLFormElement, changes0: SocChange[]): Promise<voi
   }
 }
 
-function openNoteDialog(): void {
+/** One line per changed special instruction, for the History note. */
+function insSummary(list: readonly SocInstruction[]): string {
+  return list
+    .map((i) => `${!i.title ? 'Added' : i.active ? 'Changed' : 'Removed'} instruction (${i.priority} ${siCat(i.category)}${i.press ? '' : ', every press'}): ${i.instruction}`)
+    .join('\n');
+}
+
+/** Store the changed special instructions; a note in History says what changed and who. */
+async function saveInstructions(by: string): Promise<void> {
   const s = S!;
-  const mc = openModal(`<form class="soc-modal" data-note-form><h3>SOC note — die ${escapeHtml(s.route.die)} on ${escapeHtml(s.route.press)}</h3>
-    <textarea name="note" rows="4" class="soc-input" placeholder="What did you see or change?"></textarea>
-    <label>By<select name="setBy">${personOptions(s.operators, s.ctx?.operator ?? '')}</select></label>
-    <div class="soc-problems" data-problems></div>
-    <div class="soc-modal-btns"><button type="button" class="btn-ghost-big" data-x>Cancel</button><button type="submit" class="btn-primary-big">Add note</button></div></form>`);
-  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
-  mc.querySelector<HTMLFormElement>('[data-note-form]')!.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget as HTMLFormElement);
-    const note = String(f.get('note') ?? '').trim();
-    const by = String(f.get('setBy') ?? '').trim();
-    if (!note) return;
-    const now = new Date();
-    const st = shiftStamp(now);
-    const ev: SocEvent = {
+  const list = insChanges();
+  if (!list.length) return;
+  if (!s.dal.saveSocInstruction) throw new Error('This backend cannot store special instructions.');
+  const today = localIso(new Date()).slice(0, 10);
+  for (const i of list) await s.dal.saveSocInstruction({ ...i, die: s.route.die, source: i.source || 'MES', date: i.title ? i.date : today });
+  const now = new Date();
+  const st = shiftStamp(now);
+  await s.dal.saveSoc!({
+    event: {
       ...emptyConditions(),
       ...emptyOutcome(),
       id: newSocEventId(now, s.dal.getDeviceId?.() ?? 'web'),
@@ -1112,7 +1227,7 @@ function openNoteDialog(): void {
       at: localIso(now),
       reasonCode: '',
       reason: '',
-      note,
+      note: insSummary(list),
       sourceRecord: '',
       photosFolder: '',
       changes: [],
@@ -1127,18 +1242,47 @@ function openNoteDialog(): void {
       airTemp: s.weather?.airTemp ?? null,
       rh: s.weather?.rh ?? null,
       dewPoint: s.weather?.dewPoint ?? null,
-    };
-    void s.dal
-      .saveSoc!({ event: ev, history: [], standard: null })
+    },
+    history: [],
+    standard: null,
+  });
+}
+
+/** Save when only special instructions changed: who, then store. */
+function openInstructionSave(): void {
+  const s = S!;
+  const list = insChanges();
+  const mc = openModal(`<form class="soc-modal" data-ins-form><h3>Save special instructions</h3>
+    <ul class="soc-ch">${insSummary(list)
+      .split('\n')
+      .map((l) => `<li>${escapeHtml(l)}</li>`)
+      .join('')}</ul>
+    <label>By<select name="setBy">${personOptions(s.operators, s.ctx?.operator ?? '')}</select></label>
+    <div class="soc-problems" data-problems></div>
+    <div class="soc-modal-btns"><button type="button" class="btn-ghost-big" data-x>Back</button><button type="submit" class="btn-save" data-go>Save</button></div></form>`);
+  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
+  mc.querySelector<HTMLFormElement>('[data-ins-form]')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const by = String(new FormData(e.currentTarget as HTMLFormElement).get('setBy') ?? '').trim();
+    const probs = mc.querySelector<HTMLElement>('[data-problems]')!;
+    if (!by) {
+      probs.textContent = 'Choose who made the change (By).';
+      return;
+    }
+    const btn = mc.querySelector<HTMLButtonElement>('[data-go]')!;
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    void saveInstructions(by)
       .then(async () => {
         closeModal();
-        toast('Note added', 'ok');
+        toast('Special instructions saved', 'ok');
         await load();
-        s.tab = 'history';
         paint();
       })
       .catch((err) => {
-        mc.querySelector('[data-problems]')!.textContent = `Not saved: ${(err as Error).message}`;
+        btn.disabled = false;
+        btn.textContent = 'Save';
+        probs.textContent = `Not saved: ${(err as Error).message}`;
       });
   });
 }

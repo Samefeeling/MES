@@ -719,3 +719,53 @@ export function unshownCols(pages: readonly SocLayoutPage[], aux: readonly SocAu
       for (const c of row) if (c.kind === 'value') for (const k of [c.key, ...(c.also ?? [])]) if (k && !k.startsWith('ms:')) seen.add(k);
   return Object.keys(view.values).filter((k) => !seen.has(k) && has(view, k) && !skip.test(k));
 }
+
+// ---- carry-over -------------------------------------------------------------
+
+/** An earlier setting of the same die on the same press (a record or another standard). */
+export interface SocCarrySource {
+  label: string;
+  values: Record<string, SocValue>;
+  ms: SocMs;
+}
+
+/** Product-bound values (and screen headers) that never come from another setting. */
+const NO_CARRY_COL = /^(Hold_Total_s|GasDelay_minus_Hold_s|Variant|Product|Material|Colour|ItemNumbers|SetBy|Weight_g|SpecialInstruction|MachineSpecific|ToConfirm|Notes)$/;
+const NO_CARRY_MS = /^(\[[^\]]*\] *)?(Monitor|Header|Screen|Notes?)\b/i;
+
+const msNorm = (k: string): string => (coreProfileAlias(k) ?? k).toLowerCase().replace(/[^a-z0-9>]+/g, '');
+
+/**
+ * The newest photos are the setting; what they did not show comes from the
+ * earlier settings of the die on this press, newest first, so the screens
+ * stay complete. Returns the filled values and, per filled edit key
+ * (`ms:<label>` or a column), the setting it came from. A screen value is
+ * not taken when the setting already holds it under another spelling.
+ */
+export function carryOver(
+  values: Record<string, SocValue>,
+  ms: SocMs,
+  sources: readonly SocCarrySource[],
+): { values: Record<string, SocValue>; ms: SocMs; from: Record<string, string> } {
+  const outV = { ...values };
+  const outM: SocMs = { ...ms };
+  const from: Record<string, string> = {};
+  const have = new Set(Object.keys(ms).map(msNorm));
+  const filled = (v: SocValue | undefined): boolean => v !== undefined && v !== null && v !== '';
+  for (const src of sources) {
+    for (const [k, v] of Object.entries(src.values)) {
+      if (NO_CARRY_COL.test(k) || filled(outV[k]) || !filled(v)) continue;
+      outV[k] = v;
+      from[k] = src.label;
+    }
+    for (const [k, a] of Object.entries(src.ms)) {
+      if (NO_CARRY_MS.test(k) || !normMsValue(a)[0]) continue;
+      const n = msNorm(k);
+      if (k in outM || have.has(n)) continue;
+      outM[k] = a;
+      have.add(n);
+      from['ms:' + k] = src.label;
+    }
+  }
+  return { values: outV, ms: outM, from };
+}

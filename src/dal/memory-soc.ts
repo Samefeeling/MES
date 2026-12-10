@@ -15,7 +15,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../core/soc';
-import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, searchRecords, socDieKey } from '../core/soc';
+import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socDieKey } from '../core/soc';
 import type { SocLayouts } from '../core/soc-layout';
 import { SocConflictError, type SocImportResult } from './types';
 import { instructionFromRow, recordFromRow, standardFromRow } from './soc-export';
@@ -196,6 +196,18 @@ export class MemorySocStore {
       built: 'demo data',
       errors: [],
     };
+  }
+
+  async saveSocInstruction(ins: SocInstruction): Promise<SocInstruction> {
+    await this.load();
+    const real = this.real(ins.die);
+    const own = this.instructions.filter((i) => i.die === real);
+    const title = ins.title || nextInstructionTitle(socDieKey(ins.die), ins.press, own);
+    const row: SocInstruction = { ...clone(ins), die: real, title, priority: ins.priority || 'INFO', source: ins.source || 'MES', date: ins.date || new Date().toISOString().slice(0, 10) };
+    const at = this.instructions.findIndex((i) => i.die === real && i.title === title);
+    if (at >= 0) this.instructions[at] = row;
+    else this.instructions.push(row);
+    return { ...clone(row), die: socDieKey(ins.die) };
   }
 
   async listSocInstructions(die: string): Promise<SocInstruction[]> {

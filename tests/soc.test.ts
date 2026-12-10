@@ -34,6 +34,7 @@ import {
 } from '../src/core/soc';
 import { importMayReplace, standardFromRow, standardToRow, eventFromRow, eventToRow } from '../src/dal/soc-export';
 import { MemoryDataLayer } from '../src/dal/memory';
+import { nextInstructionTitle } from '../src/core/soc';
 import { SocConflictError } from '../src/dal/types';
 
 function rec(p: Partial<SocRecord>): SocRecord {
@@ -331,5 +332,30 @@ describe('SOC record chips and press order', () => {
   it('orders presses 1600T, 1300T, Batt1, Batt2, 850T, 550T, 320T, 150T, 125T', () => {
     const order = ['125T', '850T', 'Batt2', '1600T', '150T', '320T', 'Batt1', '550T', '1300T'].sort((a, b) => pressRank(a) - pressRank(b));
     expect(order).toEqual(['1600T', '1300T', 'Batt1', 'Batt2', '850T', '550T', '320T', '150T', '125T']);
+  });
+});
+
+describe('SOC special instructions written from the page', () => {
+  it('numbers a new instruction after the highest of its die and press', () => {
+    const have = [{ title: '65|650T|1' }, { title: '65|650T|4' }, { title: '65|850T|9' }] as never[];
+    expect(nextInstructionTitle('65', '650T', have)).toBe('65|650T|5');
+    expect(nextInstructionTitle('65', '', have)).toBe('65|*|1');
+  });
+
+  it('adds, changes and retires an instruction in the memory store', async () => {
+    const dal = new MemoryDataLayer();
+    const before = await dal.listSocInstructions('65');
+    const added = await dal.saveSocInstruction({
+      title: '', die: '65', press: '650T', partNum: '', priority: 'MUST', category: 'Quality', instruction: 'Check gate vestige', source: '', date: '', active: true,
+    });
+    expect(added.title).toBe('65|650T|3');
+    expect(added.source).toBe('MES');
+    await dal.saveSocInstruction({ ...added, instruction: 'Check gate vestige < 0.5 mm' });
+    let now = await dal.listSocInstructions('65');
+    expect(now).toHaveLength(before.length + 1);
+    expect(now.find((i) => i.title === added.title)?.instruction).toBe('Check gate vestige < 0.5 mm');
+    await dal.saveSocInstruction({ ...added, active: false });
+    now = await dal.listSocInstructions('65');
+    expect(now.find((i) => i.title === added.title)?.active).toBe(false);
   });
 });

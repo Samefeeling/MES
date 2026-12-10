@@ -10,7 +10,39 @@ in. The goal is one standard SOC per part number.
   header (24 px away from Die #, so it is not tapped by mistake). Shown only
   when the job has a die number and a press.
 - **Route**: `#/soc/<press>/<die>?part=<PartNum>&job=<JobNumber>`.
-- **Supervisor review and import**: `#/soc/review` (link on the SOC page).
+- **Supervisor review and import**: `#/soc/review` (link on the SOC page's
+  Photos tab when readings wait for review).
+
+## The page
+
+One header: **← back**, **Die nnn** with the press and the product, the tabs
+**Setting / History / Photos**, and **Edit** on the right. Nothing else: the
+standard's status and revision are in the die title's tooltip, not on the page.
+
+- **Setting**: special instructions, then the press screens (the HMI replica)
+  with the device pages beside them as dashed tabs. Empty die: "No setting …
+  yet" and **Take photos**.
+- **History**: a search over every record (any press, 650T included), the
+  changes made in the MES, the old Die-page notes and this press's records.
+  Opening a record shows it on its own press's screens with **Start from this
+  record** / **Use on <press>…** (the old "Copy from").
+- **Photos**: the screen checklist and upload; a count on the tab and a line on
+  top while batches are being read or wait for review.
+- **Edit**: every value cell, every special instruction (tap to change or
+  remove; **+ Add**) and the devices can be changed; the dark bar at the bottom
+  counts the changes and has **Cancel** / **Save…**. Only instructions changed:
+  a short dialog asks who, saves them and notes it in History. A supervisor
+  with nothing changed sees **Approve…** (the save dialog's approval); the
+  save dialog also keeps "Approve now".
+- **Devices**: double-tap a device tab (hot runner, air mould, valve gates,
+  nozzle heaters, robot cell) to switch it between in use and not used for
+  this die on this press. From the plain view this starts Edit. While editing,
+  devices not in use show struck through so they can be switched back on.
+- **Background reading**: the page reads the SOC data again every 4 minutes
+  and when the iPad wakes it (never while editing or with a dialog open), and
+  repaints with "SOC updated" only when something changed. The export itself
+  is re-read when its `manifest.json` changes (checked at most every 5
+  minutes), so a reading shows within about 10 minutes without a button.
 
 ## Rules
 
@@ -18,7 +50,7 @@ in. The goal is one standard SOC per part number.
   another press automatically.
 - **650T is scrapped.** Its products moved to 550T, 850T or Batt1. 650T has
   no standard and appears in no press list; its digitised records are found
-  only by **Search**.
+  only by the search in **History**.
 - **Saving needs no supervisor.** Anyone picks who set the press and saves;
   a supervisor only approves a standard (optional).
 - **Using another press's record** (650T included) needs a ticked
@@ -30,7 +62,16 @@ in. The goal is one standard SOC per part number.
   2. the die standard `Die|Press|BASE`
   3. a Legacy row of PMD_SOC (the old 46 rows without the new key)
   4. the newest digitised record on this press
-  5. nothing — with a count of records on other presses and a search button.
+  5. nothing — with **Take photos** and a count of records on other presses.
+- **Newest photos, completed from before.** The setting shown is the one
+  above; every value its photos did not show is taken from the earlier
+  settings of the die on this press (its records and its other standards,
+  newest first), and only into a box of the press screens or device pages —
+  never into "More on this screen" or "Other". Such a cell has an amber
+  corner; tapping it says where the value came from. A screen value held under
+  another spelling is not taken twice, product fields (product, material,
+  colour, weight, set by) and derived totals never are. Saving stores the
+  completed setting (`carryOver` in `src/core/soc-layout.ts`).
 - **Usual range** = 5th–95th percentile of this press's records (at least 3
   readings). A value outside it needs a reason; saved without a supervisor
   it is marked "needs approval".
@@ -80,11 +121,10 @@ in. The goal is one standard SOC per part number.
   150T, 125T (`SOC_PRESS_ORDER`). 650T is retired and only found by search.
 - **Record chips** show what the die uses — DME / Gas / Robot / VG
   (`recordDevices`) — not whether the record came from a SOC-T or a sheet.
-- **Equipment added or removed by hand**: while editing, "Equipment for this
-  die on <press>" has an In use / Not used button per device (hot runner, gas
-  (Airmould), valve gates, nozzle heaters, robot cell). The choice is saved in
-  `EquipJson.on` and goes to History as `equip:<device>` (Yes / No), like any
-  value. A removed device's page disappears; an added one shows "Added by hand".
+- **Equipment added or removed by hand**: double-tap a device tab (see The
+  page). The choice is saved in `EquipJson.on` and goes to History as
+  `equip:<device>` (Yes / No), like any value. A removed device's page
+  disappears; an added one is drawn even with nothing recorded.
 
 **Why the layouts are a JSON file and not TypeScript**: the layouts are data,
 not code. The SOC skill (Python) builds them from the press photos and uses
@@ -104,7 +144,7 @@ rules live in `src/core/soc-layout.ts`.
 | `PMD_SOCHistory` | one value change | the list's existing columns: `Title` (SOC title), `ToolNum`, `Machine`, `Variant` (BASE/PART), `ColumnName`, `OldValue`/`NewValue` (+ `OldNumber`/`NewNumber` when numeric), `Unit`, `Revision`, `JobNumber`, `ChangedBy`, `ChangedAt`, `Reason`; added: `EventId` (indexed), `PartNum` |
 | `PMD_SOCRecord` | one digitised sheet or SOC-T photo set | `RecordId`; 650T rows have `Retired` = yes |
 | `PMD_SOCRead` | one photo batch from an iPad | `BatchId`; Status Waiting → Read → Accepted / Rejected |
-| `PMD_SpecialInstructions` | one instruction | Die, Press, PartNum (optional), Priority MUST/INFO |
+| `PMD_SpecialInstructions` | one instruction | Title = die, press and a number joined by a bar (press `*` = every press), Die, Press, PartNum (optional), Priority MUST/CHECK/INFO, Category, Active (removed = false). Written from Edit (`saveSocInstruction`), Source `MES` |
 
 Column definitions live only in `src/dal/sharepoint/schema.ts`
 (`SOC_COLUMNS`). Missing columns are added on first use; a device that is
@@ -230,8 +270,7 @@ still needs the cross-press confirmation.
   controller, not set per die: they are not shown.
 - **Hot runner or nozzle heaters.** A hot runner has 4 heated zones or more
   (usually 6+). One to three zones are nozzle heaters: they show on the
-  NOZZLE HEATERS page (same `HR_Zone*` columns) and "Connect before
-  start-up" names them *Nozzle heaters (n zones)*, judged on every record of
+  NOZZLE HEATERS page (same `HR_Zone*` columns), judged on every record of
   the die on any press. Exception: a set point above 0 read off a DME module
   (label naming DME / DSS / DSA / SSA; not a slashed box, not a Eurotherm)
   means the hot runner is in use, however few modules are lit (e.g. only
@@ -241,9 +280,9 @@ still needs the cross-press confirmation.
   NOZZLE HEATERS page has one row per heater: the `NozzleExt` column, a
   1-3 zone sheet row and the Eurotherm set point of the same heater are one
   row when they agree; a different reading gets its own row.
-- **Equipment "In use" = the pages drawn.** While adjusting, a device shows
-  *In use* exactly when its page is drawn; tapping it sets it by hand, and a
-  device set *In use* by hand always gets its page.
+- **Equipment "In use" = the pages drawn.** A device is in use exactly when
+  its page is drawn; a double-tap sets it by hand, and a device set in use by
+  hand always gets its page.
 - **One value, shown once.** When a standard column and a screen label hold
   the same value, the cell shows it and the label is not listed again; an
   edit of the cell updates both. A different value stays listed under "More
@@ -278,12 +317,8 @@ The folder is `VITE_SOC_FOLDER_PATH`, else `PMDSOC` beside the folder of
 `VITE_PLANNING_CSV_PATH`. If the export cannot be read, the empty SOC page says
 so and names the path it tried.
 
-**⟳ Refresh** (SOC page header) drops the cached export and reads the export
-files and the lists again, so new SOC data shows at once instead of after the
-5-minute check. It is disabled while a setting is being edited. Beside it: when
-the data was loaded, the export's `built`, and the photo batches of this die on
-this press still waiting to be read or read and waiting for review (a link to
-`#/soc/review` for a supervisor).
+There is no refresh button: the SOC page reads again by itself (see The page).
+`refreshSocData()` (drop the cached export) stays in the data layer for tools.
 
 ## Importing the SOC data
 
