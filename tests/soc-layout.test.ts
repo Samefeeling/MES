@@ -37,13 +37,20 @@ describe('SOC screen layouts', () => {
     expect(vp).toMatchObject({ value: '' });
   });
 
-  it('lists screen values no block names under "More on this screen"', () => {
-    const { pages } = pagesFor(layouts, '850T');
-    const pg = pages.find((p) => p.more)!;
-    const label = `${pg.title} > Something new`;
-    const blocks = resolvePage(pg, { values: {}, ms: { [label]: ['7'] } });
-    expect(cells(blocks).some((c) => c.key === `ms:${label}`)).toBe(true);
-    expect(unshownMs(pages, { values: {}, ms: { [label]: ['7'], 'Elsewhere > X': ['1'] } })).toEqual(['Elsewhere > X']);
+  it('has no "More on this screen" list: a value no box names goes to the Other list', () => {
+    for (const press of Object.keys(layouts.layouts)) {
+      const { pages } = pagesFor(layouts, press);
+      const label = `${pages[0].title ?? pages[0].tab} > Something new`;
+      const shown = resolvePages(pages, { values: {}, ms: { [label]: ['7'] } });
+      expect(shown.flat().some((b) => b.title === 'More on this screen')).toBe(false);
+      expect(unshownMs(pages, { values: {}, ms: { [label]: ['7'] } })).toEqual([label]);
+    }
+  });
+
+  it('draws the 320T Ejte and Air blocks side by side', () => {
+    const pg = pagesFor(layouts, '320T').pages.find((p) => p.blocks.some((b) => b.t === '2Air'))!;
+    const spans = pg.blocks.map((b) => b.span ?? 12);
+    expect(spans.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(12);
   });
 
   it('falls back to the setting sheet for a press without screens', () => {
@@ -135,7 +142,7 @@ describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
     expect(same.find((b) => b.title === 'More on this screen')).toBeUndefined();
     const diff = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } });
     expect(cells(diff).find((x) => x.key === 'Core2_In_PRES')!.also).toBeUndefined();
-    expect(unshownMs([core], { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } })).toEqual([]);
+    expect(unshownMs([core], { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } })).toEqual(['Core > Core 2 In Pres.']);
   });
 
   it('does not repeat in a cell the unit its column head or row label shows', () => {
@@ -292,11 +299,12 @@ describe('SOC devices beside the press', () => {
 });
 
 describe('SOC screen values shown once, notes with the instructions', () => {
-  it('shows a screen value on one page only, and loads form-tagged settings onto the screens', () => {
+  it('lists a paper-form value with no box on the press screens under Other, not on a screen', () => {
     const view = { values: {}, ms: { '[Battenfeld-profile form] Injection unit > FORWARD stroke 1': ['20', 'mm'] as [string, string], 'Charge > SUCK BACK': ['5', 'mm'] as [string, string] } };
     const { pages } = pagesFor(layouts, 'Batt1');
     const shown = resolvePages(pages, view).flatMap((bl) => bl.flatMap((b) => b.rows.flat())).filter((c) => c.kind === 'value' && c.key.startsWith('ms:'));
-    expect(shown.map((c) => (c as { key: string }).key).sort()).toEqual(['ms:Charge > SUCK BACK', 'ms:[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
+    expect(shown).toEqual([]);
+    expect(unshownMs(pages, view).sort()).toEqual(['Charge > SUCK BACK', '[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
   });
   it('puts packing and notes with the instructions, by category, and drops header dates', () => {
     const view = { values: {}, ms: { 'Packing > Bag': ['50 per bag'] as [string], 'Header > DATE': ['1/2/20'] as [string], 'Notes > check gate': ['yes'] as [string] } };

@@ -21,6 +21,7 @@ export interface SocLayoutPage {
   tab: string;
   title?: string;
   blocks: SocLayoutBlock[];
+  /** Old catch-all list ("More on this screen"); no longer drawn. */
   more?: string;
   aux?: string;
 }
@@ -266,26 +267,26 @@ class Resolver {
       lu = c.slice(i + 1);
     }
     let firstCol = '';
-    const parts = src[0] === '~' ? [src] : src.split(',');
-    for (const raw of parts) {
-      const t = raw.trim();
-      if (!t) continue;
-      if (t[0] === '~') {
-        const r = this.ms(t.slice(1));
-        if (r) {
-          let value = r.v;
-          if (/^(selected|ticked|checked)$/i.test(value)) value = r.key.split(' > ').pop()!.replace(/^Charge /, '');
-          return { kind: 'value', key: msKey(r.key), value, unit: okU(r.u) || lu, note: r.note || undefined };
-        }
-      } else {
-        const col = t.replace(/^=/, '');
-        if (!firstCol) firstCol = col;
-        const v = this.view.values[col];
-        if (v !== undefined && v !== '') {
-          this.used.add('f:' + col);
-          const also = this.sameOnScreen(parts, fmt(v));
-          return { kind: 'value', key: col, value: fmt(v), unit: lu || unitOf(this.view, col), flag: this.view.flags?.[col], ...(also.length ? { also } : {}) };
-        }
+    const parts = (src[0] === '~' ? [src] : src.split(',')).map((x) => x.trim()).filter(Boolean);
+    // the record's own columns first, then its screen readings (as the lookup page)
+    for (const t of parts) {
+      if (t[0] === '~') continue;
+      const col = t.replace(/^=/, '');
+      if (!firstCol) firstCol = col;
+      const v = this.view.values[col];
+      if (v !== undefined && v !== '') {
+        this.used.add('f:' + col);
+        const also = this.sameOnScreen(parts, fmt(v));
+        return { kind: 'value', key: col, value: fmt(v), unit: lu || unitOf(this.view, col), flag: this.view.flags?.[col], ...(also.length ? { also } : {}) };
+      }
+    }
+    for (const t of parts) {
+      if (t[0] !== '~') continue;
+      const r = this.ms(t.slice(1));
+      if (r) {
+        let value = r.v;
+        if (/^(selected|ticked|checked)$/i.test(value)) value = r.key.split(' > ').pop()!.replace(/^Charge /, '');
+        return { kind: 'value', key: msKey(r.key), value, unit: okU(r.u) || lu, note: r.note || undefined };
       }
     }
     return { kind: 'value', key: firstCol, value: '', unit: lu, flag: firstCol ? this.view.flags?.[firstCol] : undefined };
@@ -359,9 +360,11 @@ export function pagesFor(layouts: SocLayouts, press: string): { layout: SocLayou
 }
 
 /**
- * One screen as rows of cells. Blocks are resolved in order; the "more on this
- * screen" list (page.more) and `ms` blocks pick up whatever screen values the
- * blocks before them did not show, so nothing read from a photo is hidden.
+ * One screen as rows of cells. Blocks are resolved in order; `ms` blocks pick
+ * up the screen values of their topic the blocks before them did not show.
+ * Every value read from a press photo has a box on that press's screens (user
+ * 2026-12-10): there is no "More on this screen" list; a value no box names is
+ * listed on the last "Other" page (unshownMs / unshownCols).
  */
 const namesUnit = (t: string | undefined): boolean => !!t && t.split(/[\s()]+/).some((w) => UNITS.test(w));
 
@@ -386,64 +389,30 @@ export function resolvePage(page: SocLayoutPage, view: SocView): SocBlock[] {
   return resolvePages([page], view)[0];
 }
 
-const moreOf = (page: SocLayoutPage): SocLayoutBlock[] => page.blocks.concat(page.more ? [{ t: 'More on this screen', span: 12, ms: page.more }] : []);
-
 /**
  * All screens of a press, sharing what is shown: first every fixed block of
- * every page, then the "more on this screen" lists in page order, so a screen
- * value is shown once — on the first page whose topic matches it.
+ * every page, then the `ms` lists in page order, so a screen value is shown
+ * once — on the first page whose topic matches it.
  */
 export function resolvePages(pages: readonly SocLayoutPage[], view: SocView): SocBlock[][] {
   const r = new Resolver(view);
   const res = pages.map(() => new Map<number, SocBlock>());
   pages.forEach((p, pi) =>
-    moreOf(p).forEach((b, i) => {
+    p.blocks.forEach((b, i) => {
       if (b.ms) return;
       const rows = b.meiki ? r.meikiRows() : b.dyn ? r.dynRows(b.dyn) : b.rows ?? [];
       res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
     }),
   );
   pages.forEach((p, pi) =>
-    moreOf(p).forEach((b, i) => {
+    p.blocks.forEach((b, i) => {
       if (!b.ms) return;
       const rows = r.msRows(b.ms);
-      if (rows.length) res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
+      if (rows.length) res[pi].set(i, { title: b.t ?? '', span: 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
     }),
   );
-  // standard columns no block showed (more segments than the screen draws): onto the page of their topic
-  const extra = pages.map(() => [] as SocCell[][]);
-  for (const col of Object.keys(view.values)) {
-    const v = view.values[col];
-    if (v === undefined || v === null || v === '' || r.used.has('f:' + col)) continue;
-    const topic = COL_TOPICS.find(([rx]) => rx.test(col))?.[1];
-    if (!topic) continue;
-    const pi = pages.findIndex((p) => {
-      const rx = p.more ? rxOrNull(p.more) : null;
-      return !!rx && rx.test(`${topic} > ${col}`);
-    });
-    if (pi >= 0) extra[pi].push([{ kind: 'label', text: col.replace(/_/g, ' ') }, r.cell('=' + col)]);
-  }
-  return pages.map((p, pi) => {
-    const out = moreOf(p).flatMap((_, i) => (res[pi].has(i) ? [unitsInHeads(res[pi].get(i)!)] : []));
-    if (!extra[pi].length) return out;
-    const more = out.find((b) => b.title === 'More on this screen');
-    if (more) more.rows.push(...extra[pi]);
-    else out.push({ title: 'More on this screen', span: 12, rows: extra[pi] });
-    return out;
-  });
+  return pages.map((p, pi) => p.blocks.flatMap((_, i) => (res[pi].has(i) ? [unitsInHeads(res[pi].get(i)!)] : [])));
 }
-
-/** Topic of a standard column, matched against each page's "more" list. */
-const COL_TOPICS: Array<[RegExp, string]> = [
-  [/^(Inj|Fill|VP|V_P|Injection)/i, 'Injection'],
-  [/^Hold/i, 'Hold'],
-  [/^(Charge|Screw|BackPres|Back_Pres|Decomp|SuckBack|Plast)/i, 'Charge'],
-  [/^(Temp_|Barrel|Nozzle_?Temp|Oil)/i, 'Temperature'],
-  [/^(Clamp|Mold|Mould|Open|Close|StartSlow|FastSlow)/i, 'Mold'],
-  [/^(Eject|Ejt)/i, 'Ejector'],
-  [/^Core/i, 'Core'],
-  [/^(Cycle|Cool_?Time|Timer)/i, 'Timers'],
-];
 
 /** Screen values no page of the press shows (shown in a last "Other" list). */
 export function unshownMs(pages: readonly SocLayoutPage[], view: SocView): string[] {
