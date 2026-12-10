@@ -168,6 +168,20 @@ describe('SharePoint SOC', () => {
     expect((await dal().listSocReads({ status: ['Accepted'] }))[0].reviewedBy).toBe('Sam');
   });
 
+  it('lets only one device claim a batch for the background intake (If-Match on the read row)', async () => {
+    await dal().uploadSocPhotos(
+      { batchId: 'B2', die: '212', press: '850T', partNum: '', jobNumber: 'SFM2', setter: 'Karl', shift: 'Day', takenAt: '2026-12-08T09:00:00', photosFolder: 'Photos/212/850T/2026-12-08 SFM2 Karl', photoCount: 0, status: 'Waiting', reviewedBy: '', reviewedAt: '', eventId: '' },
+      [{ name: '01.jpg', data: new Blob(['jpeg']) }],
+    );
+    const won = await Promise.all([dal().claimSocRead('B2', 'A'), dal().claimSocRead('B2', 'B')]);
+    expect(won.filter(Boolean)).toHaveLength(1);
+    const winner = won[0] ? 'A' : 'B';
+    expect(site.rows('PMD_SOCRead')[0].ReviewedBy).toBe(`auto:${winner}`);
+    expect(await dal().claimSocRead('B2', winner === 'A' ? 'B' : 'A')).toBe(false);
+    await dal().updateSocRead('B2', { status: 'Accepted', reviewedBy: 'auto' });
+    expect(await dal().claimSocRead('B2', winner)).toBe(false);
+  });
+
   it('adds operator photos one by one to the PMDSOC folder, without a signed-off row', async () => {
     const batch = { batchId: 'OP-2026-12-08-Day-850T-SFM1', die: '212', press: '850T', partNum: 'G1', jobNumber: 'SFM1', setter: 'Tin', shift: 'Day', takenAt: '2026-12-08T08:00:00', photosFolder: 'Photos/212/850T/2026-12-08 Day SFM1', photoCount: 0, status: 'Waiting' as const, reviewedBy: '', reviewedAt: '', eventId: '', source: 'operator' as const };
     const a = await dal().addSocPhoto(batch, { name: 'p1.jpg', data: new Blob(['1']) });

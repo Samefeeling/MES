@@ -11,6 +11,7 @@ import { showAssembly } from './ui/assembly';
 import { renderKpi, unmountKpi } from './ui/kpi';
 import { mountDieTab, type MaintTab } from './ui/die';
 import { parseSocRoute, renderSoc, socTick, unmountSoc, type SocRoute } from './ui/soc';
+import { socIntakeTick } from './ui/soc-intake';
 import { LIVE_TICK_MS } from './core/cadence';
 import { renderSocReview } from './ui/soc-review';
 import { closeModal, openModal } from './ui/modal';
@@ -99,10 +100,12 @@ let pollTimer: ReturnType<typeof setInterval> | undefined;
 // DAL's pushLiveSnapshot no-ops on read-only devices, skips non-authored
 // tuples, and carries its own stuck-guard watchdog, so an unconditional
 // tick here is safe and cheap.
-// The same beat checks an open SOC page for new SOC data (no timer of its own).
+// The same beat takes in SOC photo readings plant-wide (soc-intake: one
+// PMD_SOCRead query, then read.json only for batches still waiting), then
+// checks an open SOC page for new SOC data. No timers of their own.
 const MIRROR_MS = LIVE_TICK_MS;
 function mirrorTick(): void {
-  socTick();
+  void socIntakeTick(dal).finally(socTick);
   if (!dal.pushLiveSnapshot) return;
   void dal.pushLiveSnapshot()
     .catch(() => {})

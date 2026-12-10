@@ -43,11 +43,12 @@ standard's status and revision are in the die title's tooltip, not on the page.
   devices not in use show struck through so they can be switched back on.
 - **Background reading**: no timer of its own. The page is checked on the
   app's one background beat (`LIVE_TICK_MS` in `src/core/cadence.ts`, 5
-  minutes, the same tick that pushes `PMD_LiveStatus`) and when the iPad wakes
-  it; never while editing, hidden or with a dialog open. Each check costs one
-  `$top=1` query per SOC list (`socStamp`: the newest `Modified` of the die's
-  rows plus the export's build) and, for batches still being read, a look for
-  their `read.json`. Only when that changes is the die read again, and the
+  minutes, the same tick that pushes `PMD_LiveStatus`), right after the
+  plant-wide reading intake, and when the iPad wakes it; never while editing,
+  hidden or with a dialog open. Each check costs one `$top=1` query per SOC
+  list (`socStamp`: the newest `Modified` of the die's rows plus the export's
+  build); a reading taken in anywhere changes it. Only when that changes is
+  the die read again, and the
   page repaints with "SOC updated" only when something changed. The export is
   re-read when its `manifest.json` changes (checked at most every 5 minutes),
   so a reading shows within about 10 minutes without a button.
@@ -211,10 +212,17 @@ Photos reach PMDSOC two ways:
    shift has ended), reads them with Claude in Claude Code and writes
    `read.json` beside the photos. A batch with no setting screen gets
    `intake.py nosettings "<folder>"` (read.json with `noSettings`).
-3. **No review.** The SOC page of that die and press takes the reading in by
-   itself the next time it is opened (or, while it stays open, on the
-   background beat), oldest batch first. Until then the batch stays Waiting.
-   The values read become a new revision of the part's standard
+3. **No review, plant-wide.** On the app's background beat (every 5 minutes,
+   and when an iPad wakes) every device that may write (iPads, supervisor)
+   lists the batches still Waiting (one `PMD_SOCRead` query) and looks for
+   `read.json` only for those; a SOC page that opens does the same for its die
+   at once. Nobody has to open the die. Several iPads run the same beat, so a
+   batch is first **claimed** on its `PMD_SOCRead` row (`ReviewedBy`
+   `auto:<device id>`, written with If-Match on the row's ETag): only the
+   device that wins writes the setting; the others skip the batch. A claim
+   older than 15 minutes (a device that went to sleep mid-way) may be taken
+   over; a device that failed tries the batch again after 30 minutes
+   (`src/ui/soc-intake.ts`). Oldest batch first. The values read become a new revision of the part's standard
    (the die's base standard when the batch has no part; a new one when there
    is none yet), screens not photographed keep the earlier values, and the
    batch's setter, shift and job are recorded on an **AIRead** event in
@@ -361,8 +369,8 @@ rows take a few minutes (rows are written one by one).
 2. Condition: *File name with extension* is equal to `read.json`.
 3. *Microsoft Teams — Post message in a chat or channel*, to the PMD
    supervisors' chat: "SOC photos read: {Folder path}. The MES takes it in
-   when the die's SOC page is next open" with a link to the PMD Operator page
-   (optional now that readings need no review).
+   within 5 minutes" with a link to the PMD Operator page (optional now that
+   readings need no review).
 
 **Flow 2 — a SOC change needs approval**
 1. Trigger: *SharePoint — When an item is created*, list `PMD_SOCEvent`.
@@ -401,6 +409,7 @@ a daylight-saving change is 0.5 h off).
 | `src/dal/sharepoint/soc.ts` | lists, ETag saves, folders, uploads, import |
 | `src/dal/memory-soc.ts` | demo backend (seed: dies 212/254/280/65, aliases 3597/689/1422) |
 | `src/dal/weather.ts` | Open-Meteo |
-| `src/ui/soc.ts`, `src/ui/soc-review.ts` | SOC page, supervisor review |
+| `src/ui/soc.ts`, `src/ui/soc-review.ts` | SOC page, readings list |
+| `src/ui/soc-intake.ts` | Photo readings taken in on the background beat (claim, AIRead) |
 | `src/ui/operator/photos.ts` | operator sheet 📷 → PMDSOC (`addSocPhoto`) |
 | `tests/soc*.test.ts` | core, layout, SharePoint (fake site) |

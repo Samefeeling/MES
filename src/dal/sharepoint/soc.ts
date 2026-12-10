@@ -19,7 +19,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../../core/soc';
-import { isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socDieKey } from '../../core/soc';
+import { isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socClaimFree, socDieKey } from '../../core/soc';
 import { withCalibrated, type SocLayouts } from '../../core/soc-layout';
 import bundledLayouts from '../soc-layouts.json';
 import {
@@ -515,6 +515,22 @@ export class SharePointSoc extends SharePointRecords {
     if (patch.reviewedAt !== undefined) row.ReviewedAt = patch.reviewedAt;
     if (patch.eventId !== undefined) row.EventId = patch.eventId;
     await this.updateSocItem('socRead', id, row);
+  }
+
+  async claimSocRead(batchId: string, device: string): Promise<boolean> {
+    const rows = await this.socItems('socRead', `BatchId eq '${odataString(batchId)}'`);
+    const row = rows[0];
+    const id = Number(row?.Id ?? row?.ID);
+    if (!row || !Number.isFinite(id) || !socClaimFree(readFromRow(row), device, Date.now())) return false;
+    const etag = (row.__metadata as { etag?: string } | undefined)?.etag;
+    if (!etag) return false; // without the row's version two devices could both win
+    try {
+      await this.updateSocItem('socRead', id, { ReviewedBy: `auto:${device}`, ReviewedAt: new Date().toISOString() }, etag);
+      return true;
+    } catch (e) {
+      if (/412/.test((e as Error).message)) return false; // another device claimed it first
+      throw e;
+    }
   }
 
   async socStamp(die: string): Promise<string> {

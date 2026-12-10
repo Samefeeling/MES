@@ -736,6 +736,18 @@ export function newSocEventId(now: Date, device: string): string {
 }
 
 /** Local ISO time without a zone (the site's own clock), as text. */
+/** How long a device's claim on a photo batch holds; after that another device may take the batch in. */
+export const SOC_CLAIM_MS = 15 * 60_000;
+
+/** True when `device` may claim the batch now: still waiting, and not claimed by another device in the last SOC_CLAIM_MS. */
+export function socClaimFree(r: SocRead, device: string, now: number): boolean {
+  if (r.status !== 'Waiting' && r.status !== 'Read') return false;
+  const by = r.reviewedBy ?? '';
+  if (!by.startsWith('auto:') || by === `auto:${device}`) return true;
+  const t = Date.parse(r.reviewedAt ?? '');
+  return !Number.isFinite(t) || now - t >= SOC_CLAIM_MS;
+}
+
 export function localIso(d: Date): string {
   const p = (n: number): string => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;

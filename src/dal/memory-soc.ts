@@ -15,7 +15,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../core/soc';
-import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socDieKey } from '../core/soc';
+import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socClaimFree, socDieKey } from '../core/soc';
 import type { SocLayouts } from '../core/soc-layout';
 import { SocConflictError, type SocImportResult } from './types';
 import { instructionFromRow, recordFromRow, standardFromRow } from './soc-export';
@@ -182,6 +182,13 @@ export class MemorySocStore {
   async updateSocRead(batchId: string, patch: Partial<Pick<SocRead, 'status' | 'reviewedBy' | 'reviewedAt' | 'eventId'>>): Promise<void> {
     const r = this.reads.find((x) => x.batchId === batchId);
     if (r) Object.assign(r, patch);
+  }
+
+  async claimSocRead(batchId: string, device: string): Promise<boolean> {
+    const r = this.reads.find((x) => x.batchId === batchId);
+    if (!r || !socClaimFree(r, device, Date.now())) return false;
+    Object.assign(r, { reviewedBy: `auto:${device}`, reviewedAt: new Date().toISOString() });
+    return true;
   }
 
   async getWeatherNow(): Promise<SocWeather | null> {

@@ -104,6 +104,7 @@ export class MemoryDataLayer implements PmdDataLayer {
   listSocReads = this.soc.listSocReads.bind(this.soc);
   getSocReadResult = this.soc.getSocReadResult.bind(this.soc);
   updateSocRead = this.soc.updateSocRead.bind(this.soc);
+  claimSocRead = this.soc.claimSocRead.bind(this.soc);
   getWeatherNow = this.soc.getWeatherNow.bind(this.soc);
   importSocExport = this.soc.importSocExport.bind(this.soc);
   listSocInstructions = this.soc.listSocInstructions.bind(this.soc);

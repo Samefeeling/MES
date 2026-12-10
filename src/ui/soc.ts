@@ -15,7 +15,6 @@ import {
   type SocEvent,
   type SocEventType,
   type SocRecord,
-  type SocRead,
   type SocInstruction,
   type SocStandard,
   type SocWeather,
@@ -44,8 +43,6 @@ import {
   photoChecklist,
   pickSoc,
   processWindows,
-  readProposals,
-  uncertainKeys,
   shiftStamp,
   socDiff,
   socDieKey,
@@ -59,6 +56,7 @@ import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
 import { peekSocContext, type SocContext } from './nav-context';
 import { compressPhoto, dataUrlToBlob } from './photo';
+import { takeInReadings } from './soc-intake';
 
 export interface SocRoute {
   press: string;
@@ -115,7 +113,6 @@ interface State {
   /** socStamp at the last read. */
   stamp: string;
   /** Photo batches of this press not taken in yet. */
-  waiting: SocRead[];
   /** PMD_ProductDieColor.ActualColor of the part (header), when the operator sheet did not hand it over. */
   colour: string;
 }
@@ -183,7 +180,6 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     insDraft: null,
     sig: '',
     stamp: '',
-    waiting: [],
     colour: '',
   };
   host.innerHTML = '<div class="soc"><div class="soc-loading">Loading SOC…</div></div>';
@@ -237,12 +233,11 @@ async function load(): Promise<void> {
     ]);
   let [bundle, layouts, reads, stamp] = await fetch();
   // Readings of this press that are ready become the setting now (no review).
-  if (reads && (await acceptReadings(s, reads.filter((r) => r.press === s.route.press)))) [bundle, layouts, reads, stamp] = await fetch();
+  if (reads && (await takeInReadings(s.dal, reads.filter((r) => r.press === s.route.press), s.spUser)).length) [bundle, layouts, reads, stamp] = await fetch();
   s.bundle = bundle;
   s.layouts = layouts;
   s.stamp = stamp;
   const mine = reads?.filter((r) => r.press === s.route.press) ?? null;
-  s.waiting = mine?.filter((r) => r.status === 'Waiting' || r.status === 'Read') ?? [];
   s.queue = mine
     ? {
         waiting: mine.filter((r) => r.status === 'Waiting').length,
@@ -264,126 +259,6 @@ async function load(): Promise<void> {
   s.reasons = {};
   s.pending = freshPending();
   s.sig = signature(s);
-}
-
-/** Batches tried this session (a failed one is not tried again on every tick). */
-const triedReads = new Set<string>();
-
-/**
- * Photo readings become the setting without review — the first aim is to
- * collect. Oldest batch first, each onto the part's standard (the die
- * standard when the batch has no part). A value the reader was unsure of
- * only fills a gap; it never replaces a value already there. Saved as an
- * AIRead event in the photographer's name; the batch becomes Accepted.
- * Returns how many batches changed something.
- */
-async function acceptReadings(s: State, reads: readonly SocRead[]): Promise<number> {
-  if (!s.dal.getSocReadResult || !s.dal.saveSoc) return 0;
-  let n = 0;
-  const open = reads.filter((r) => (r.status === 'Waiting' || r.status === 'Read') && !triedReads.has(r.batchId));
-  for (const r of [...open].sort((a, b) => a.takenAt.localeCompare(b.takenAt))) {
-    const read = await s.dal.getSocReadResult(r).catch(() => null);
-    if (!read) continue; // not read yet
-    triedReads.add(r.batchId);
-    const now = new Date();
-    const at = localIso(now);
-    const done = (eventId: string): Promise<void> =>
-      s.dal.updateSocRead?.(r.batchId, { status: 'Accepted', reviewedBy: 'auto', reviewedAt: at, eventId }).catch(() => undefined) ?? Promise.resolve();
-    try {
-      if (read.noSettings) {
-        await done('');
-        continue;
-      }
-      const part = r.partNum.trim().toUpperCase();
-      const b = await s.dal.getSocBundle!(r.die, r.press, part);
-      const live = b.standards.filter((x) => x.status !== 'Superseded');
-      const own = part ? live.find((x) => x.partNum.toUpperCase() === part) : live.find((x) => x.partNum === '' && x.status !== 'Legacy');
-      const c = pickSoc(b);
-      const shown = c.standard ?? (c.record ? standardFromRecord(c.record, r.die, r.press, '') : null);
-      const target: SocStandard = own
-        ? own
-        : shown
-          ? part
-            ? standardForPart(shown, part)
-            : { ...shown, title: socTitle(r.die, r.press), partNum: '', id: undefined, etag: undefined, status: 'Provisional', revision: 0, lastEventId: '' }
-          : blankStandard(r.die, r.press, part);
-      const unsure = uncertainKeys(read);
-      const has = (k: string): boolean => (isMsKey(k) ? !!target.ms[k.slice(3)]?.[0] : target.values[k] !== undefined && target.values[k] !== '');
-      const changes = readProposals(target, read).filter((ch) => !unsure.has(ch.key) || !has(ch.key));
-      if (!changes.length) {
-        await done('');
-        continue;
-      }
-      const id = newSocEventId(now, s.dal.getDeviceId?.() ?? 'web');
-      const stored = nextStandard({ ...applyChanges(target, changes), product: target.product || b.records[0]?.product || '' }, { eventId: id, approve: false, approver: '', at });
-      const st = shiftStamp(now);
-      const event: SocEvent = {
-        ...emptyConditions(),
-        ...emptyOutcome(),
-        id,
-        type: 'AIRead',
-        die: s.route.die,
-        press: r.press,
-        partNum: stored.partNum,
-        jobNumber: r.jobNumber,
-        product: stored.product,
-        socTitle: stored.title,
-        revFrom: target.revision || null,
-        revTo: stored.revision,
-        at,
-        reasonCode: '',
-        reason: `Photos ${r.takenAt.replace('T', ' ').slice(0, 16)} read (${read.reader}), taken in without review`,
-        note: '',
-        sourceRecord: read.recordId,
-        photosFolder: r.photosFolder,
-        changes,
-        snapshot: { values: stored.values, ms: stored.ms },
-        state: 'Saving',
-        needsApproval: false,
-        shift: (r.shift as SocEvent['shift']) || st.shift,
-        shiftId: st.shiftId,
-        setBy: r.setter,
-        supervisor: '',
-        spUser: s.spUser,
-        airTemp: null,
-        rh: null,
-        dewPoint: null,
-      };
-      const view = { values: stored.values, ms: stored.ms };
-      const unitOfKey = (k: string): string => (isMsKey(k) ? (stored.ms[k.slice(3)]?.[1] ?? '') : unitOf(view, k));
-      await s.dal.saveSoc({ event, history: historyRows(event, changes, unitOfKey), standard: stored });
-      await done(id);
-      n++;
-    } catch (e) {
-      // another iPad took it in first (conflict), or the save failed: the batch stays for the next look
-      console.warn('[pmd] SOC reading not taken in:', r.batchId, e);
-    }
-  }
-  return n;
-}
-
-/** A standard with nothing on it yet (first photos of a die on a press). */
-function blankStandard(die: string, press: string, part: string): SocStandard {
-  return {
-    title: socTitle(die, press, part || undefined),
-    die,
-    press,
-    partNum: part,
-    status: 'Provisional',
-    revision: 0,
-    product: '',
-    values: {},
-    ms: {},
-    equip: {},
-    basisRecord: '',
-    sheetDate: '',
-    setBy: '',
-    verifiedBy: '',
-    verifiedDate: '',
-    toConfirm: '',
-    notes: '',
-    lastEventId: '',
-  };
 }
 
 /**
@@ -448,10 +323,11 @@ function signature(s: State): string {
 
 /**
  * New SOC data comes in the background. No timer of its own: main.ts calls
- * this on the app's 60-second Live Status tick and when the iPad wakes. Each
- * call costs one small request per SOC list (newest change only) plus, while
- * photos of this press wait, a look for their reading; the SOC data is read
- * again only when one of those changed. Never while editing or with a dialog
+ * this on the app's background beat (LIVE_TICK_MS) after the plant-wide
+ * reading intake, and when the iPad wakes. Each call costs one small request
+ * per SOC list (newest change only); the SOC data is read again only when
+ * one of those changed (a reading taken in changes PMD_SOCRead and the
+ * standard). Never while editing or with a dialog
  * open; repaints only when what is shown changed.
  */
 let ticking = false;
@@ -461,16 +337,8 @@ export function socTick(): void {
   ticking = true;
   void (async () => {
     const stamp = (await s.dal.socStamp?.(s.route.die).catch(() => null)) ?? null;
-    let fresh = stamp !== null && stamp !== s.stamp;
-    if (!fresh && s.waiting.length && s.dal.getSocReadResult) {
-      for (const r of s.waiting) {
-        if (triedReads.has(r.batchId)) continue;
-        if (await s.dal.getSocReadResult(r).catch(() => null)) {
-          fresh = true;
-          break;
-        }
-      }
-    }
+    // readings are taken in plant-wide on the same beat (soc-intake), which changes the stamp
+    const fresh = stamp !== null && stamp !== s.stamp;
     if (!fresh || S !== s || s.draft) return;
     const was = s.sig;
     const page = s.page;

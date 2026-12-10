@@ -344,6 +344,9 @@ export interface PmdDataLayer {
   getSocReadResult?(read: SocRead): Promise<SocReadResult | null>;
   /** Mark a batch Read / Accepted / Rejected. */
   updateSocRead?(batchId: string, patch: Partial<Pick<SocRead, 'status' | 'reviewedBy' | 'reviewedAt' | 'eventId'>>): Promise<void>;
+  /** Claims a waiting batch for taking in its reading on this device (ReviewedBy `auto:<device>`, If-Match on the row).
+   *  False when it is no longer waiting, another device claimed it in the last 15 minutes, or lost the race. */
+  claimSocRead?(batchId: string, device: string): Promise<boolean>;
   /** Air temperature / humidity now at the plant (Open-Meteo); null when it
    *  cannot be had (offline, blocked). */
   getWeatherNow?(): Promise<SocWeather | null>;
