@@ -131,7 +131,7 @@ describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
   it('shows a value held both as a column and under its screen name once; a different one stays listed', () => {
     const same = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['140', 'bar'] } });
     const c = cells(same).find((x) => x.key === 'Core2_In_PRES')!;
-    expect(c.also).toEqual(['Core > Core 2 In Pres.']);
+    expect(c.also).toEqual(['ms:Core > Core 2 In Pres.']);
     expect(same.find((b) => b.title === 'More on this screen')).toBeUndefined();
     const diff = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } });
     expect(cells(diff).find((x) => x.key === 'Core2_In_PRES')!.also).toBeUndefined();
@@ -173,6 +173,20 @@ describe('SOC devices beside the press', () => {
     }
     // without controller values one zone is still a nozzle heater
     expect(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms: {} }, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }).some((a) => a.aux === 'dme')).toBe(false);
+  });
+
+  it('puts Eurotherm set points on the nozzle heaters, one row per heater, a different reading kept apart', () => {
+    const heat = (values: Record<string, number>, ms: Record<string, string[]>) =>
+      auxPages(layouts, 'Batt1', { values, ms } as never, { today, dieZones: 2 }).find((a) => a.aux === 'heat')!;
+    const a = heat({ HR_Zone1: 260, HR_Zone2: 230 }, { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'], 'Hot runner Eurotherm 2208L > controller 2 setpoint': ['230', 'C'], 'Monitor (actual) > Eurotherm 1 process': ['261', 'C'] });
+    const rows = (p: typeof a) => p.blocks[0].rows.map((r) => [(r[0] as { text: string }).text, r[1].kind === 'value' ? r[1].value : '']);
+    expect(rows(a)).toEqual([['Nozzle heater 1', '260'], ['Nozzle heater 2', '230'], ['Nozzle heater 3', '']]);
+    expect(auxPages(layouts, 'Batt1', { values: { HR_Zone1: 260, HR_Zone2: 230 }, ms: { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'] } } as never, { today, dieZones: 2 }).some((p) => p.aux === 'dme')).toBe(false);
+    const b = heat({ NozzleExt1: 235 }, { 'External controllers > Eurotherm 1': ['270'], 'External controllers > Eurotherm 2': ['235'] });
+    expect(rows(b)).toEqual([['Nozzle heater 1', '235'], ['Eurotherm 1', '270'], ['Nozzle heater 2', '235'], ['Nozzle heater 3', '']]);
+    expect(rows(heat({}, { 'Eurotherm 2208L controller > SP': ['310'] }))[0]).toEqual(['Nozzle heater 1', '310']);
+    // the dryer's Eurotherm is no nozzle heater
+    expect(auxPages(layouts, 'Batt1', { values: {}, ms: { 'Auxiliary > Dryer DR-04 Eurotherm 2208L': ['75', 'C'] } } as never, { today }).some((p) => p.aux === 'heat')).toBe(false);
   });
 
   it('leaves the controller alarm tolerances out: they are not set per die', () => {

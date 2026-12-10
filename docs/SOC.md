@@ -236,6 +236,11 @@ still needs the cross-press confirmation.
   (label naming DME / DSS / DSA / SSA; not a slashed box, not a Eurotherm)
   means the hot runner is in use, however few modules are lit (e.g. only
   zone 12 on the 1600T rack). `Zone 12 setpoint` lands on zone 12.
+- **Eurotherm = nozzle heaters.** A Eurotherm set point (not the dryer's,
+  not a monitor value) is a nozzle heater, never a hot-runner value. The
+  NOZZLE HEATERS page has one row per heater: the `NozzleExt` column, a
+  1-3 zone sheet row and the Eurotherm set point of the same heater are one
+  row when they agree; a different reading gets its own row.
 - **Equipment "In use" = the pages drawn.** While adjusting, a device shows
   *In use* exactly when its page is drawn; tapping it sets it by hand, and a
   device set *In use* by hand always gets its page.

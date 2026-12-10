@@ -97,14 +97,15 @@ export type SocCell =
       unit: string;
       flag?: [string, string];
       note?: string;
-      /** Screen names that held the same value as the cell's column: shown here. */
+      /** Edit keys (`ms:<label>` or a column) holding the same value as the
+       *  cell: shown here, and kept equal to it when the cell is edited. */
       also?: string[];
     };
 
 /** The screen values (ms labels) a cell shows. */
 export function msKeysOf(c: SocCell): string[] {
   if (c.kind !== 'value') return [];
-  return (c.key.startsWith('ms:') ? [c.key.slice(3)] : []).concat(c.also ?? []);
+  return [c.key, ...(c.also ?? [])].filter((k) => k.startsWith('ms:')).map((k) => k.slice(3));
 }
 
 export interface SocBlock {
@@ -236,7 +237,7 @@ class Resolver {
         const a = normMsValue(this.view.ms[k])[0] ?? '';
         if (a === v || (a !== '' && Number(a) === Number(v))) {
           this.used.add(k);
-          out.push(k);
+          out.push('ms:' + k);
         }
       }
     }
@@ -507,7 +508,7 @@ export function dmeSetPoint(view: SocView): boolean {
 }
 
 /** Screen values read off a hot-runner (DME) controller. */
-const DME_MS = '^(\\[[^\\]]*\\] *)?(Hot runner|DME|Dme Setting)';
+const DME_MS = '^(\\[[^\\]]*\\] *)?(?!.*eurotherm)(Hot runner|DME|Dme Setting)';
 const ROBOT_ITEMS: Array<[string, string]> = [
   ['Setup Cell', 'Robot cell[^>]*> *(Robot cell[^>]* )?Setup Cell|Setup Cell|cell (no|number|program)'],
   ['Program', 'KUKA program|ABB program|RAPID|Robot[^>]*program'],
@@ -646,16 +647,54 @@ export function auxPages(
     if (vgOther.length) blocks.push({ title: 'Also on the controller', span: 12, rows: vgOther.map((row) => row.map((c) => r.cell(c))) });
     out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks });
   }
-  // nozzle heaters (not the dryer's Eurotherm): three set points to fill in
-  const heatMs = r.msRows('Eurotherm|External controllers|third nozzle').filter((row) => !/Dryer/i.test(row[1]));
-  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || heatMs.length > 0 || nozzleZones > 0;
+  // nozzle heaters (Eurotherm controllers; not the dryer's Eurotherm). One
+  // heater can be read three ways: the NozzleExt column, a 1-3 zone "hot
+  // runner" row of a sheet, and the Eurotherm's own set point. Same value:
+  // one row. Different values: each shown, so the conflict is seen.
+  const euro = new Map<number, string>();
+  const euroKeys = Object.keys(view.ms).filter((k) => /eurotherm/i.test(k) && !MONITOR.test(k) && !/dryer/i.test(k) && !r.used.has(k) && !!normMsValue(view.ms[k])[0]);
+  for (const k of euroKeys) {
+    const lab = k.split(' > ').slice(1).join(' > ') || k;
+    const m = lab.match(/(?:controller|eurotherm|no\.?|zone|channel|heater)\s*(\d+)\b/i)?.[1] ?? (euroKeys.length === 1 ? '1' : null);
+    if (m && !euro.has(Number(m))) euro.set(Number(m), k);
+  }
+  const heatMs0 = r.msRows('External controllers|third nozzle').filter((row) => !/Dryer/i.test(row[1]));
+  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || euro.size > 0 || heatMs0.length > 0 || nozzleZones > 0;
   if (show('heat', anyHeat || (nozzleOnly && (!!eq.dme || eq.on?.dme === true)))) {
-    const heat: SocCell[][] = [1, 2, 3].map((i) => [{ kind: 'label', text: `Nozzle ext. ${i}` } as SocCell, r.cell(`=NozzleExt${i}|°C`)]);
-    // zones the sheet listed as "hot runner" that are nozzle heaters
-    for (let i = 1; i <= nozzleZones; i++) {
-      heat.push([{ kind: 'label', text: `Nozzle heater ${i} (sheet: zone ${i})` } as SocCell, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
+    const heat: SocCell[][] = [];
+    const n = Math.max(3, nozzleZones, ...euro.keys());
+    const esc = (k: string): string => '~^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$|°C';
+    for (let i = 1; i <= n; i++) {
+      const cands: Array<{ src: string; label: string; v: string; ms?: string }> = [];
+      if (i <= 3 && has(view, `NozzleExt${i}`)) cands.push({ src: `=NozzleExt${i}|°C`, label: `NozzleExt${i}`, v: fmt(view.values[`NozzleExt${i}`]) });
+      if (i <= nozzleZones && has(view, `HR_Zone${i}`)) cands.push({ src: `=HR_Zone${i}|°C`, label: `Nozzle heater ${i} (sheet: zone ${i})`, v: fmt(view.values[`HR_Zone${i}`]) });
+      if (i <= nozzleZones) {
+        const zrx = new RegExp(ZONE_MS(i).slice(1).replace(/\|°C$/, ''), 'i');
+        const zk = Object.keys(view.ms).find((k) => !MONITOR.test(k) && !r.used.has(k) && zrx.test(k) && !!normMsValue(view.ms[k])[0]);
+        if (zk) cands.push({ src: esc(zk), label: `Nozzle heater ${i} (sheet: zone ${i})`, v: normMsValue(view.ms[zk])[0] ?? '', ms: zk });
+      }
+      const ek = euro.get(i);
+      if (ek) cands.push({ src: esc(ek), label: ek.split(' > ').slice(1).join(' > ') || ek, v: normMsValue(view.ms[ek])[0] ?? '', ms: ek });
+      const main = cands[0];
+      const cell = r.cell(main ? main.src : i <= 3 ? `=NozzleExt${i}|°C` : `=HR_Zone${i}|°C`);
+      const same = (a: string, b: string): boolean => a === b || (a !== '' && b !== '' && Number(a) === Number(b));
+      const also: string[] = [];
+      for (const c of cands.slice(1)) {
+        if (!same(c.v, main.v)) continue;
+        const key = c.src.slice(1).replace(/\|.*$/, '');
+        if (c.ms) {
+          r.used.add(c.ms);
+          also.push('ms:' + c.ms);
+        } else {
+          r.used.add('f:' + key);
+          also.push(key);
+        }
+      }
+      if (cell.kind === 'value' && also.length) cell.also = (cell.also ?? []).concat(also);
+      heat.push([{ kind: 'label', text: `Nozzle heater ${i}` } as SocCell, cell]);
+      for (const c of cands.slice(1)) if (main && !same(c.v, main.v)) heat.push([{ kind: 'label', text: c.label } as SocCell, r.cell(c.src)]);
     }
-    for (const row of heatMs) heat.push(row.map((c) => r.cell(c)));
+    for (const row of heatMs0) if (!r.used.has(row[1].slice(2, -1).replace(/\\(.)/g, '$1'))) heat.push(row.map((c) => r.cell(c)));
     out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters (Eurotherm) · set point', span: 12, rows: heat, dev: 'heat' }] });
   }
   // robot cell (ABB on Batt1, KUKA on Batt2 and 1600T)
@@ -675,6 +714,8 @@ export function auxPages(
 export function unshownCols(pages: readonly SocLayoutPage[], aux: readonly SocAuxPage[], view: SocView, skip: RegExp): string[] {
   const seen = new Set<string>();
   const blocks = pages.flatMap((p) => resolvePage(p, view)).concat(aux.flatMap((a) => a.blocks));
-  for (const b of blocks) for (const row of b.rows) for (const c of row) if (c.kind === 'value' && c.key && !c.key.startsWith('ms:')) seen.add(c.key);
+  for (const b of blocks)
+    for (const row of b.rows)
+      for (const c of row) if (c.kind === 'value') for (const k of [c.key, ...(c.also ?? [])]) if (k && !k.startsWith('ms:')) seen.add(k);
   return Object.keys(view.values).filter((k) => !seen.has(k) && has(view, k) && !skip.test(k));
 }

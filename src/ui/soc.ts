@@ -800,7 +800,7 @@ function editCell(key: string, also: string[] = []): void {
     const to = parseSocInput(val);
     s.draft = applyChanges(d, [
       { key, from: cur === '' ? null : cur, to },
-      ...also.map((k) => ({ key: 'ms:' + k, from: d.ms[k]?.[0] ?? null, to: to === null ? null : String(to) })),
+      ...also.map((k) => (isMsKey(k) ? { key: k, from: d.ms[k.slice(3)]?.[0] ?? null, to: to === null ? null : String(to) } : { key: k, from: d.values[k] ?? null, to })),
     ]);
     paint();
   };
