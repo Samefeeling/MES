@@ -106,6 +106,8 @@ export interface SocBlock {
   dev?: SocDevice;
   /** A plain list (values no screen shows), not drawn in the screen's colours. */
   plain?: boolean;
+  /** Index of the layout block it was drawn from (fixed rows only): row r, cell c = layout rows[r][c]. */
+  bi?: number;
 }
 
 /** Controllers beside the press, each with a page after the press screens. */
@@ -174,6 +176,81 @@ export function onceOf(a: string): string {
   return m && m[1] === m[2] ? m[1] : a;
 }
 
+/**
+ * A readable screen label a `~pattern` box accepts, so an empty box can be
+ * typed into and the value lands in that same box next time (user
+ * 2026-12-11: every box of a press template is writable). Takes the first
+ * alternative, keeps optional letters ("2nd ?Cnt" -> "2nd Cnt", "D(e)?l(a)?y"
+ * -> "Delay"), drops `\w*` / `.*`. A pattern without a section gets the
+ * page's (`section > label`). Null when no label fits the pattern.
+ */
+export function boxLabel(rx: string, section = ''): string | null {
+  let i = 0;
+  const seq = (): string => {
+    let out = '';
+    while (i < rx.length && rx[i] !== '|' && rx[i] !== ')') {
+      let tok: string;
+      const c = rx[i];
+      if (c === '(') {
+        i++;
+        if (rx.startsWith('?:', i)) i += 2;
+        tok = seq();
+        while (i < rx.length && rx[i] === '|') {
+          i++;
+          seq();
+        }
+        i++; // ')'
+      } else if (c === '[') {
+        const end = rx.indexOf(']', i + 1);
+        const body = rx.slice(i + 1, end < 0 ? rx.length : end);
+        tok = body[0] === '^' ? 'x' : body[0] === '\\' ? body[1] ?? '' : body[0] ?? '';
+        i = end < 0 ? rx.length : end + 1;
+      } else if (c === '\\') {
+        const e = rx[i + 1] ?? '';
+        tok = e === 'd' ? '1' : e === 'w' ? 'a' : e === 's' ? ' ' : e === 'b' || e === 'B' ? '' : e;
+        i += 2;
+      } else if (c === '^' || c === '$') {
+        tok = '';
+        i++;
+      } else if (c === '.') {
+        tok = 'x';
+        i++;
+      } else {
+        tok = c;
+        i++;
+      }
+      const q = rx[i];
+      if (q === '*') {
+        tok = '';
+        i++;
+      } else if (q === '?' || q === '+') i++;
+      else if (q === '{') {
+        const m = /^\{(\d+)(,\d*)?\}/.exec(rx.slice(i));
+        if (m) {
+          tok = tok.repeat(Number(m[1]));
+          i += m[0].length;
+        }
+      }
+      if (rx[i] === '?') i++; // lazy
+      out += tok;
+    }
+    return out;
+  };
+  const label = seq().replace(/\s+/g, ' ').trim();
+  let test: RegExp;
+  try {
+    test = new RegExp(rx, 'i');
+  } catch {
+    return null;
+  }
+  if (!label) return null;
+  if (!label.includes(' > ') && section && rx[0] !== '^') {
+    const withSec = `${section} > ${label}`;
+    if (test.test(withSec)) return withSec;
+  }
+  return test.test(label) ? label : null;
+}
+
 class Resolver {
   constructor(
     readonly view: SocView,
@@ -181,6 +258,9 @@ class Resolver {
   ) {}
 
   private aliases: Map<string, string> | null = null;
+
+  /** Section of the page being drawn: names a typed-in value of an empty box. */
+  section = '';
   /** Readings a box knows by name but that hold a different value than the
    *  box shows: a conflict, left under "Other", never in a catch-all list. */
   readonly conflicts = new Set<string>();
@@ -300,7 +380,9 @@ class Resolver {
         return { kind: 'value', key: msKey(r.key), value, unit: okU(r.u) || lu, note: r.note || undefined, ...(also.length ? { also } : {}) };
       }
     }
-    return { kind: 'value', key: firstCol, value: '', unit: lu, flag: firstCol ? this.view.flags?.[firstCol] : undefined };
+    // an empty box: its column, else a screen label its pattern takes, so it can be typed into
+    const typed = firstCol ? '' : parts.filter((t) => t[0] === '~').map((t) => boxLabel(t.slice(1), this.section)).find((x) => !!x) ?? '';
+    return { kind: 'value', key: firstCol || (typed ? msKey(typed) : ''), value: '', unit: lu, flag: firstCol ? this.view.flags?.[firstCol] : undefined };
   }
 
   segN(pre: string, fields: string[], max: number, msrx: string): number {
@@ -408,13 +490,15 @@ export function resolvePage(page: SocLayoutPage, view: SocView): SocBlock[] {
 export function resolvePages(pages: readonly SocLayoutPage[], view: SocView): SocBlock[][] {
   const r = new Resolver(view);
   const res = pages.map(() => new Map<number, SocBlock>());
+  const sectionOf = (p: SocLayoutPage): string => (p.title ?? p.tab).replace(/\n/g, ' ').replace(/^[\d\s)[\].]+|[[\]]/g, '').trim();
   pages.forEach((p, pi) =>
     p.blocks.forEach((b, i) => {
       if (b.ms) return;
+      r.section = sectionOf(p);
       const rows = b.meiki ? r.meikiRows() : b.dyn ? r.dynRows(b.dyn) : b.rows ?? [];
       const cells = rows.map((row) => row.map((c) => r.cell(c)));
       if (b.optional && !cells.some((row) => row.some((c) => c.kind === 'value' && c.value !== ''))) return;
-      res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: cells });
+      res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: cells, ...(b.rows && !b.meiki && !b.dyn ? { bi: i } : {}) });
     }),
   );
   pages.forEach((p, pi) =>

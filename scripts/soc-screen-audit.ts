@@ -5,8 +5,21 @@
 //
 //   npm run audit:soc -- path/to/PMD_SOC.csv
 //
+// Paper-to-screen calibration (user 2026-12-11): with the record export
+// (PMDSOC/Export/PMD_SOCRecord.json) it learns, from dies that have both a
+// paper setting sheet and HMI photos on the same press, which screen box each
+// paper value belongs in. Workers write down only the key values, so a paper
+// sheet is a small part of the screens; the mapping lets a new SOC start from
+// a paper sheet on the right boxes.
+//
+//   npm run audit:soc -- PMD_SOCRecord.json [--out map.json] [--apply]
+//
+//   --apply adds the paper labels found (2 dies or more, agreeing in most
+//   pairs) as alternatives of their box in src/dal/soc-layouts.json.
+//
 // The export holds production settings: keep it out of the repository.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { calibrate } from './soc-paper-calibrate';
 import { standardFromRow } from '../src/dal/soc-export';
 import { auxPages, msKeysOf, pagesFor, recordNotes, resolvePages, unshownCols, type SocLayouts, type SocView } from '../src/core/soc-layout';
 import { hrZoneCount } from '../src/core/soc';
@@ -28,50 +41,56 @@ function parseCsv(t: string): string[][] {
   if (f || row.length) { row.push(f); out.push(row); }
   return out;
 }
-const [head, ...body] = parseCsv(readFileSync(process.argv[2], 'utf8').replace(/^﻿/, ''));
-const rows = body.filter((r) => r.length > 5).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
-const stds = rows.map((r) => standardFromRow(r as never));
-const byTool = new Map<string, number>();
-for (const s of stds) byTool.set(s.die, Math.max(byTool.get(s.die) ?? 0, hrZoneCount(s.values)));
+function auditCsv(file: string): void {
+  const [head, ...body] = parseCsv(readFileSync(file, 'utf8').replace(/^﻿/, ''));
+  const rows = body.filter((r) => r.length > 5).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+  const stds = rows.map((r) => standardFromRow(r as never));
+  const byTool = new Map<string, number>();
+  for (const s of stds) byTool.set(s.die, Math.max(byTool.get(s.die) ?? 0, hrZoneCount(s.values)));
 
-type Rep = { n: number; more: Map<string, number>; other: Map<string, number>; cols: Map<string, number>; dev: string[] };
-const rep = new Map<string, Rep>();
-for (const std of stds) {
-  const press = std.press;
-  const R = rep.get(press) ?? { n: 0, more: new Map(), other: new Map(), cols: new Map(), dev: [] };
-  rep.set(press, R); R.n++;
-  const { layout, pages } = pagesFor(L, press);
-  const view: SocView = { values: std.values, ms: std.ms };
-  const aux = auxPages(L, press, view, { equip: std.equip, today, dieZones: byTool.get(std.die) });
-  const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap(msKeysOf).concat(aux.flatMap((a) => a.hidden ?? [])));
-  const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
-  const seen = new Set<string>();
-  shown.forEach((bl, pi) => bl.forEach((b) => b.rows.flat().forEach((c) => {
-    if (c.kind !== 'value') return;
-    msKeysOf(c).forEach((k) => seen.add(k));
-    if (!c.key.startsWith('ms:')) return;
-    if (pages[pi].blocks.some((x) => x.ms && x.t === b.title) && c.value) { const k = `${pages[pi].tab.replace(/\n/g, " ")} :: ${c.key.slice(3)}`; R.more.set(k, (R.more.get(k) ?? 0) + 1); }
-  })));
-  const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
-  const { taken } = recordNotes(L, view, left);
-  for (const k of left.filter((k) => !taken.has(k))) R.other.set(k, (R.other.get(k) ?? 0) + 1);
-  const derived = L.machines?.[press]?.derived ?? {};
-  for (const c of unshownCols(pages, aux, view, NOT_SCREEN).filter((c) => !/^Cool_/.test(c) && !(c in derived))) R.cols.set(c, (R.cols.get(c) ?? 0) + 1);
-  const eq = std.equip ?? {};
-  if ((process.env.FOCUS ?? '').split(',').includes(std.title.split('|')[0])) console.log('FOCUS', std.title, 'pages:', aux.map((a) => a.aux).join(','), 'equip:', JSON.stringify(std.equip ?? {}).slice(0, 120));
-  const autoAux = new Set(auxPages(L, press, view, { equip: { ...eq, on: {} }, today, dieZones: byTool.get(std.die) }).map((a) => a.aux));
-  for (const d of ['dme', 'gas', 'vg', 'heat', 'robot'] as const) {
-    const inUse = eq.on?.[d] ?? autoAux.has(d);
-    const page = aux.some((a) => a.aux === d);
-    if (inUse !== page) R.dev.push(`${std.title}: ${d} panel=${inUse ? 'in use' : 'not used'} page=${page ? 'shown' : 'hidden'}`);
+  type Rep = { n: number; more: Map<string, number>; other: Map<string, number>; cols: Map<string, number>; dev: string[] };
+  const rep = new Map<string, Rep>();
+  for (const std of stds) {
+    const press = std.press;
+    const R = rep.get(press) ?? { n: 0, more: new Map(), other: new Map(), cols: new Map(), dev: [] };
+    rep.set(press, R); R.n++;
+    const { layout, pages } = pagesFor(L, press);
+    const view: SocView = { values: std.values, ms: std.ms };
+    const aux = auxPages(L, press, view, { equip: std.equip, today, dieZones: byTool.get(std.die) });
+    const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap(msKeysOf).concat(aux.flatMap((a) => a.hidden ?? [])));
+    const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
+    const seen = new Set<string>();
+    shown.forEach((bl, pi) => bl.forEach((b) => b.rows.flat().forEach((c) => {
+      if (c.kind !== 'value') return;
+      msKeysOf(c).forEach((k) => seen.add(k));
+      if (!c.key.startsWith('ms:')) return;
+      if (pages[pi].blocks.some((x) => x.ms && x.t === b.title) && c.value) { const k = `${pages[pi].tab.replace(/\n/g, " ")} :: ${c.key.slice(3)}`; R.more.set(k, (R.more.get(k) ?? 0) + 1); }
+    })));
+    const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
+    const { taken } = recordNotes(L, view, left);
+    for (const k of left.filter((k) => !taken.has(k))) R.other.set(k, (R.other.get(k) ?? 0) + 1);
+    const derived = L.machines?.[press]?.derived ?? {};
+    for (const c of unshownCols(pages, aux, view, NOT_SCREEN).filter((c) => !/^Cool_/.test(c) && !(c in derived))) R.cols.set(c, (R.cols.get(c) ?? 0) + 1);
+    const eq = std.equip ?? {};
+    if ((process.env.FOCUS ?? '').split(',').includes(std.title.split('|')[0])) console.log('FOCUS', std.title, 'pages:', aux.map((a) => a.aux).join(','), 'equip:', JSON.stringify(std.equip ?? {}).slice(0, 120));
+    const autoAux = new Set(auxPages(L, press, view, { equip: { ...eq, on: {} }, today, dieZones: byTool.get(std.die) }).map((a) => a.aux));
+    for (const d of ['dme', 'gas', 'vg', 'heat', 'robot'] as const) {
+      const inUse = eq.on?.[d] ?? autoAux.has(d);
+      const page = aux.some((a) => a.aux === d);
+      if (inUse !== page) R.dev.push(`${std.title}: ${d} panel=${inUse ? 'in use' : 'not used'} page=${page ? 'shown' : 'hidden'}`);
+    }
+    if (!layout) R.dev.push(`${std.title}: no HMI layout for press ${press}`);
   }
-  if (!layout) R.dev.push(`${std.title}: no HMI layout for press ${press}`);
+  const top = (m: Map<string, number>, n = 400) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([k, v]) => `    ${v}x ${k}`).join('\n');
+  for (const [p, R] of [...rep].sort()) {
+    console.log(`\n=== ${p}: ${R.n} standards; more ${R.more.size} labels, other ${R.other.size}, cols ${R.cols.size}, device mismatches ${R.dev.length}`);
+    if (R.dev.length) console.log('  DEVICES\n' + R.dev.map((d) => '    ' + d).join('\n'));
+    if (R.cols.size) console.log('  COLUMNS NOT ON A SCREEN\n' + top(R.cols));
+    if (R.more.size) console.log('  MORE ON THIS SCREEN\n' + top(R.more));
+    if (R.other.size) console.log('  OTHER\n' + top(R.other));
+  }
 }
-const top = (m: Map<string, number>, n = 400) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([k, v]) => `    ${v}x ${k}`).join('\n');
-for (const [p, R] of [...rep].sort()) {
-  console.log(`\n=== ${p}: ${R.n} standards; more ${R.more.size} labels, other ${R.other.size}, cols ${R.cols.size}, device mismatches ${R.dev.length}`);
-  if (R.dev.length) console.log('  DEVICES\n' + R.dev.map((d) => '    ' + d).join('\n'));
-  if (R.cols.size) console.log('  COLUMNS NOT ON A SCREEN\n' + top(R.cols));
-  if (R.more.size) console.log('  MORE ON THIS SCREEN\n' + top(R.more));
-  if (R.other.size) console.log('  OTHER\n' + top(R.other));
-}
+
+const arg = process.argv[2] ?? '';
+if (arg.endsWith('.json')) calibrate(arg, process.argv.slice(3), L, { readFileSync, writeFileSync });
+else auditCsv(arg);

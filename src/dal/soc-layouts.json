@@ -57,7 +57,7 @@
         ],
         [
          "=EjecBwd_PRES,~>\\s*PER$|%",
-         "=EjecBwd_SPD,~>\\s*VR1$|%",
+         "=EjecBwd_SPD,~>\\s*VR1$|Ejector > PER VF2$|%",
          "~VR2|%",
          ""
         ],

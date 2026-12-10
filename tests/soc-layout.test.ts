@@ -316,7 +316,7 @@ describe('SOC screen values shown once, notes with the instructions', () => {
   it('lists a value of a paper form of another machine under Other, not on a screen; a sheet name of a box goes in the box', () => {
     const view = { values: {}, ms: { '[Battenfeld-profile form] Injection unit > FORWARD stroke 1': ['20', 'mm'] as [string, string], 'Charge > SUCK BACK': ['5', 'mm'] as [string, string] } };
     const { pages } = pagesFor(layouts, 'Batt1');
-    const shown = resolvePages(pages, view).flatMap((bl) => bl.flatMap((b) => b.rows.flat())).filter((c) => c.kind === 'value' && c.key.startsWith('ms:'));
+    const shown = resolvePages(pages, view).flatMap((bl) => bl.flatMap((b) => b.rows.flat())).filter((c) => c.kind === 'value' && c.key.startsWith('ms:') && c.value !== '');
     expect(shown.map((c) => c.kind === 'value' && c.key)).toEqual(['ms:Charge > SUCK BACK']);
     expect(unshownMs(pages, view)).toEqual(['[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
   });

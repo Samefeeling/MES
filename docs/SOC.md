@@ -366,6 +366,20 @@ still needs the cross-press confirmation.
   the screen model over every standard of an export and lists, per press, the
   readings in each page's last list, the readings under Other and the columns
   no screen shows. Keep the export out of the repository.
+- **Every box is writable.** An empty box whose cell is only a pattern
+  (`~regex`) gets the key `ms:<label>`, where `boxLabel` builds a label the
+  pattern itself matches (prefixed with the page's section when the pattern
+  is not anchored). A value typed there comes back in the same box.
+- **Paper → screen calibration.** `npm run audit:soc -- PMD_SOCRecord.json
+  [--out map.json] [--apply]` (record export from `PMDSOC/Export`) compares,
+  per press and die, paper-sheet values with the HMI-photo boxes: a paper
+  label counts for a box only when exactly one box of the same quantity
+  (pressure, speed, position, time, temperature) holds that value. It also
+  checks paper columns against their own box, and lists paper values in no
+  box on 3 dies or more with the closest box by name. `--apply` adds strong
+  matches (2 dies, or 1 die whose label names the box) as
+  `~^(\[form\] )?label$` alternatives in `src/dal/soc-layouts.json`. Code:
+  `scripts/soc-paper-calibrate.ts`.
 
 ## Columns the MES writes
 
