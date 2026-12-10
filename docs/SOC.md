@@ -335,9 +335,27 @@ still needs the cross-press confirmation.
   that no box takes. Notes written on a sheet (unlabelled, beside, below,
   header, raw …) and readings of another machine's paper form (`[… form]`)
   are not taken: they stay under Other.
-- **Boxes only some dies have** (`"optional": true` blocks, e.g. Batt1
-  injection stages 5–7, core positions/counts, stage pressures from setting
-  sheets) are drawn only when one of them holds a value.
+- **Boxes only some dies have** (`"optional": true` blocks) are drawn only
+  when one of them holds a value. No layout uses one at the moment.
+- **Boxes come from HMI photos, not from paper sheets.** A box is added only
+  when an HMI photo shows it. Values transcribed from the A4 paper templates
+  (SourceType "Paper sheet", and the old SOC rows with a blank SourceType)
+  that have no box on the HMI stay under Other until a photo of that screen
+  is mapped. On 2026-12-10 the boxes added from paper sheets alone were taken
+  out again (Batt1/1600T start slow, PH3 time, H8Z/H9Z, HE, stages 5–7, stage
+  and charge pressures; 1300T plast stage 2, ejector 2nd stage, zones 6–8;
+  320T charge 3; 550T/850T injection times per stage, closing fast→slow and
+  clamp high-pressure, ejector forward pressure; Batt2 01 fac., 05 injection
+  time, 07 switch/robot). Batt1's screens changed with a system update: its
+  layout waits for new photos.
+- **Batt2 06 METERING** (photo 11.12.26): one *max.press* box, under column 1.
+  The paper sheets copy max.press into each stage (Charge1/2_PRES); those two
+  columns are `derived` on Batt2, so the screen reading fills the box and a
+  paper copy is not listed again.
+- **Mapping new photos.** `npm run audit:soc -- <PMD_SOC export.csv>` runs
+  the screen model over every standard of an export and lists, per press, the
+  readings in each page's last list, the readings under Other and the columns
+  no screen shows. Keep the export out of the repository.
 
 ## Columns the MES writes
 

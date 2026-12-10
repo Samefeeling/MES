@@ -310,7 +310,7 @@ class Resolver {
   }
 
   meikiRows(): string[][] {
-    const nf = Math.max(this.segN('Inj', ['SPD', 'PRES', 'ENDPOS', 'TIME'], 10, 'Fill\\. Speed seg'), 1);
+    const nf = Math.max(this.segN('Inj', ['SPD', 'PRES', 'ENDPOS'], 10, 'Fill\\. Speed seg'), 1);
     const nh = Math.max(this.segN('Hold', ['SPD', 'PRES', 'TIME'], 5, 'Hold Pres\\. seg'), 1);
     const H: number[] = [];
     const F: number[] = [];
@@ -320,7 +320,7 @@ class Resolver {
       [''].concat(H.map((i) => `#Hold ${i}`), F.map((i) => `#${i}`)),
       ['Speed %'].concat(H.map((i) => `=Hold${i}_SPD`), F.map((i) => `=Inj${i}_SPD`)),
       ['  mode'].concat(H.map((i) => `~hold ${i} speed mode`), F.map((i) => `~stage ${i} speed mode`)),
-      ['Time s'].concat(H.map((i) => `=Hold${i}_TIME`), F.map((i, j) => (j === 0 ? `=Inj${i}_TIME,~fill time|s` : `=Inj${i}_TIME|s`))),
+      ['Time s'].concat(H.map((i) => `=Hold${i}_TIME`), F.map((_, j) => (j === 0 ? '~fill time|s' : ''))),
       ['Pressure MPa'].concat(H.map((i) => `=Hold${i}_PRES`), F.map((i) => `=Inj${i}_PRES`)),
       ['  mode'].concat(H.map((i) => `~hold ${i} pressure mode`), F.map((i) => `~stage ${i} pressure mode`)),
       ['Position mm'].concat(H.map((i) => `=Hold${i}_ENDPOS`), F.map((i) => `=Inj${i}_ENDPOS`)),

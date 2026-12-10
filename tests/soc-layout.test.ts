@@ -321,10 +321,10 @@ describe('SOC screen values shown once, notes with the instructions', () => {
     expect(unshownMs(pages, view)).toEqual(['[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
   });
   it('draws a block of boxes only some dies have only when one holds a value', () => {
-    const { pages } = pagesFor(layouts, 'Batt1');
+    const pages = [{ tab: 'A', blocks: [{ t: 'Fixed', rows: [['Speed', '=Inj1_SPD|%']] }, { t: 'Extra', optional: true, rows: [['Speed 5', '=Inj5_SPD|%']] }] }];
     const titles = (values: Record<string, number>) => resolvePages(pages, { values, ms: {} }).flat().map((b) => b.title);
-    expect(titles({ Inj1_SPD: 30 })).not.toContain('Injection stages 5-7');
-    expect(titles({ Inj1_SPD: 30, Inj5_SPD: 10 })).toContain('Injection stages 5-7');
+    expect(titles({ Inj1_SPD: 30 })).toEqual(['Fixed']);
+    expect(titles({ Inj1_SPD: 30, Inj5_SPD: 10 })).toEqual(['Fixed', 'Extra']);
   });
   it('takes a value written twice on a sheet as the value once', () => {
     expect(onceOf('200/200')).toBe('200');

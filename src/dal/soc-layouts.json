@@ -14,12 +14,6 @@
        "span": 5,
        "rows": [
         [
-         "Ejector",
-         "~Ejector > (EJECTOR|on/off)$",
-         "",
-         ""
-        ],
-        [
          "Count",
          "=EjectorCount",
          "Eje.B Pos",
@@ -121,15 +115,13 @@
          "#VO3",
          "#VO2",
          "#VO1",
-         "#POH",
-         "#Start slow"
+         "#POH"
         ],
         [
          "=EndSlow_SPD,~>\\s*VO3$|%",
          "=HiSpd3rd_SPD,~>\\s*VO2$|%",
          "=HiSpd2nd_SPD,~>\\s*VO1$|%",
-         "=StartSlow_PRES,~>\\s*POH$|kgf",
-         "=StartSlow_SPD|%"
+         "=StartSlow_PRES,~>\\s*POH$|kgf"
         ],
         [
          "#LS3",
@@ -148,37 +140,6 @@
          "~INT\\.? ?TIME|s",
          "Clamp force",
          "=ClampForce"
-        ]
-       ]
-      },
-      {
-       "t": "Mold — stage pressures (from setting sheets)",
-       "span": 7,
-       "optional": true,
-       "rows": [
-        [
-         "#Close 1",
-         "#Close 2",
-         "#Prot. speed",
-         "#"
-        ],
-        [
-         "=ClsHiSpd1_PRES|kgf",
-         "=ClsHiSpd2_PRES|kgf",
-         "=MoldProt_SPD|%",
-         "=ClsHiPres_SPD|%"
-        ],
-        [
-         "#Open 3",
-         "#Open 2",
-         "#Open 1",
-         ""
-        ],
-        [
-         "=EndSlow_PRES|kgf",
-         "=HiSpd3rd_PRES|kgf",
-         "=HiSpd2nd_PRES|kgf",
-         ""
         ]
        ]
       },
@@ -404,11 +365,11 @@
          ""
         ],
         [
-         "#PH3Time",
+         "",
          "#PH3"
         ],
         [
-         "=Hold3_TIME,~>\\s*PH3 ?Time$|s",
+         "",
          "=Hold3_PRES,~>\\s*PH3$|kgf"
         ],
         [
@@ -416,7 +377,7 @@
          ""
         ],
         [
-         "=Hold1_SPD,=Hold2_SPD,=Hold3_SPD,~>\\s*VH$|%",
+         "=Hold1_SPD,~>\\s*VH$|%",
          ""
         ]
        ]
@@ -426,13 +387,13 @@
        "span": 6,
        "rows": [
         [
-         "#IP4",
+         "",
          "#IP3",
          "#IP2",
          "#IP1"
         ],
         [
-         "=Inj4_PRES,~>\\s*IP4$|%",
+         "",
          "=Inj3_PRES,~>\\s*IP3$|%",
          "=Inj2_PRES,~>\\s*IP2$|%",
          "=Inj1_PRES,~>\\s*IP1$|%"
@@ -460,37 +421,6 @@
          "=Inj3_ENDPOS,~>\\s*LS4C$|mm",
          "=Inj2_ENDPOS,~>\\s*LS4B$|mm",
          "=Inj1_ENDPOS,~>\\s*LS4A$|mm"
-        ]
-       ]
-      },
-      {
-       "t": "Injection stages 5-7",
-       "span": 6,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#7",
-         "#6",
-         "#5"
-        ],
-        [
-         "Pre.",
-         "=Inj7_PRES|kgf",
-         "=Inj6_PRES|kgf",
-         "=Inj5_PRES|kgf"
-        ],
-        [
-         "IV",
-         "=Inj7_SPD|%",
-         "=Inj6_SPD|%",
-         "=Inj5_SPD|%"
-        ],
-        [
-         "LS",
-         "=Inj7_ENDPOS|mm",
-         "=Inj6_ENDPOS|mm",
-         "=Inj5_ENDPOS|mm"
         ]
        ]
       },
@@ -585,25 +515,6 @@
        ]
       },
       {
-       "t": "Charge pressure (from setting sheets)",
-       "span": 4,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#1",
-         "#2",
-         "#3"
-        ],
-        [
-         "Pres.",
-         "=Charge1_PRES",
-         "=Charge2_PRES",
-         "=Charge3_PRES"
-        ]
-       ]
-      },
-      {
        "t": "Transfer",
        "span": 4,
        "rows": [
@@ -649,13 +560,6 @@
          "#Hi_ALM"
         ],
         [
-         "HE",
-         "~HE-? ?Set ?Val|°C",
-         "~HE-? ?Pre ?Heat",
-         "~HE-? ?Low",
-         "~HE-? ?Hi"
-        ],
-        [
          "NHZ",
          "=Temp_Nozzle|°C",
          "~(HNZ|NHZ) Pre[ _]?Heat",
@@ -689,25 +593,6 @@
          "~H4Z Pre[ _]?Heat",
          "~H4Z Low",
          "~H4Z Hi"
-        ]
-       ]
-      },
-      {
-       "t": "Heater zones 5-6 (from setting sheets)",
-       "span": 4,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#SetValue"
-        ],
-        [
-         "H5Z",
-         "=Temp_Zone5,~>\\s*H5Z SET ?V(al(ue)?)?$|°C"
-        ],
-        [
-         "H6Z",
-         "=Temp_Zone6,~>\\s*H6Z SET ?V(al(ue)?)?$|°C"
         ]
        ]
       },
@@ -828,11 +713,11 @@
          ""
         ],
         [
-         "#PH3Time",
+         "",
          "#PH3"
         ],
         [
-         "=Hold3_TIME,~>\\s*PH3 ?Time$|s",
+         "",
          "=Hold3_PRES,~>\\s*PH3$|kgf"
         ],
         [
@@ -840,7 +725,7 @@
          ""
         ],
         [
-         "=Hold1_SPD,=Hold2_SPD,=Hold3_SPD,~>\\s*VH$|%",
+         "=Hold1_SPD,~>\\s*VH$|%",
          ""
         ]
        ]
@@ -897,37 +782,6 @@
          "~1P1 2nd|kgf",
          "",
          ""
-        ]
-       ]
-      },
-      {
-       "t": "Injection stages 5-7",
-       "span": 6,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#7",
-         "#6",
-         "#5"
-        ],
-        [
-         "Pre.",
-         "=Inj7_PRES|kgf",
-         "=Inj6_PRES|kgf",
-         "=Inj5_PRES|kgf"
-        ],
-        [
-         "IV",
-         "=Inj7_SPD|%",
-         "=Inj6_SPD|%",
-         "=Inj5_SPD|%"
-        ],
-        [
-         "LS",
-         "=Inj7_ENDPOS|mm",
-         "=Inj6_ENDPOS|mm",
-         "=Inj5_ENDPOS|mm"
         ]
        ]
       },
@@ -1022,25 +876,6 @@
        ]
       },
       {
-       "t": "Charge pressure (from setting sheets)",
-       "span": 4,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#1",
-         "#2",
-         "#3"
-        ],
-        [
-         "Pres.",
-         "=Charge1_PRES",
-         "=Charge2_PRES",
-         "=Charge3_PRES"
-        ]
-       ]
-      },
-      {
        "t": "Transfer",
        "span": 4,
        "rows": [
@@ -1078,12 +913,6 @@
        "t": "Ejector",
        "span": 5,
        "rows": [
-        [
-         "Ejector",
-         "~Ejector > (EJECTOR|on/off)$",
-         "",
-         ""
-        ],
         [
          "Count",
          "=EjectorCount",
@@ -1186,15 +1015,13 @@
          "#VO3",
          "#VO2",
          "#VO1",
-         "#POH",
-         "#Start slow"
+         "#POH"
         ],
         [
          "=EndSlow_SPD,~>\\s*VO3$|%",
          "=HiSpd3rd_SPD,~>\\s*VO2$|%",
          "=HiSpd2nd_SPD,~>\\s*VO1$|%",
-         "=StartSlow_PRES,~>\\s*POH$|kgf",
-         "=StartSlow_SPD|%"
+         "=StartSlow_PRES,~>\\s*POH$|kgf"
         ],
         [
          "#LS3",
@@ -1213,37 +1040,6 @@
          "~INT\\.? ?TIME|s",
          "Clamp force",
          "=ClampForce"
-        ]
-       ]
-      },
-      {
-       "t": "Mold — stage pressures (from setting sheets)",
-       "span": 7,
-       "optional": true,
-       "rows": [
-        [
-         "#Close 1",
-         "#Close 2",
-         "#Prot. speed",
-         "#"
-        ],
-        [
-         "=ClsHiSpd1_PRES|kgf",
-         "=ClsHiSpd2_PRES|kgf",
-         "=MoldProt_SPD|%",
-         "=ClsHiPres_SPD|%"
-        ],
-        [
-         "#Open 3",
-         "#Open 2",
-         "#Open 1",
-         ""
-        ],
-        [
-         "=EndSlow_PRES|kgf",
-         "=HiSpd3rd_PRES|kgf",
-         "=HiSpd2nd_PRES|kgf",
-         ""
         ]
        ]
       },
@@ -1356,38 +1152,6 @@
        ]
       },
       {
-       "t": "Core positions and counts (from setting sheets)",
-       "span": 6,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#Pos. mm",
-         "#Count"
-        ],
-        [
-         "1 In",
-         "=Core1_In_POS",
-         "=Core1_In_COUNT"
-        ],
-        [
-         "1 Out",
-         "=Core1_Out_POS",
-         "=Core1_Out_COUNT"
-        ],
-        [
-         "2 In",
-         "=Core2_In_POS",
-         "=Core2_In_COUNT"
-        ],
-        [
-         "2 Out",
-         "=Core2_Out_POS",
-         "=Core2_Out_COUNT"
-        ]
-       ]
-      },
-      {
        "t": "O/F · Sequence",
        "span": 12,
        "rows": [
@@ -1439,13 +1203,6 @@
          "#Pre_Heat",
          "#Low_ALM",
          "#Hi_ALM"
-        ],
-        [
-         "HE",
-         "~HE-? ?Set ?Val|°C",
-         "~HE-? ?Pre ?Heat",
-         "~HE-? ?Low",
-         "~HE-? ?Hi"
         ],
         [
          "NHZ",
@@ -1502,20 +1259,6 @@
          "~H7Z Pre[ _]?Heat",
          "~H7Z Low",
          "~H7Z Hi"
-        ],
-        [
-         "H8Z",
-         "=Temp_Zone8,~>\\s*H8Z SET ?V(al(ue)?)?$|°C",
-         "~H8Z Pre[ _]?Heat",
-         "~H8Z Low",
-         "~H8Z Hi"
-        ],
-        [
-         "H9Z",
-         "=Temp_Zone9,~>\\s*H9Z SET ?V(al(ue)?)?$|°C",
-         "~H9Z Pre[ _]?Heat",
-         "~H9Z Low",
-         "~H9Z Hi"
         ]
        ]
       },
@@ -1554,38 +1297,6 @@
         [
          "Nozzle (M/C)",
          "~NOZZLE M/C"
-        ],
-        [
-         "Temp ALM Sel",
-         "~Temp[_ ]ALM Sel"
-        ],
-        [
-         "V/V Out Sel",
-         "~V/V Out Sel"
-        ],
-        [
-         "Warming Up",
-         "~Warming Up"
-        ],
-        [
-         "Heating schedule",
-         "~Heating Schedule( Sel)?$"
-        ],
-        [
-         "Schedule on",
-         "~Heating Schedule On"
-        ],
-        [
-         "Schedule off",
-         "~Heating Schedule Off"
-        ],
-        [
-         "T/C config card 1",
-         "~T/C CONFIG CARD #?1"
-        ],
-        [
-         "T/C config card 2",
-         "~T/C CONFIG CARD #?2"
         ]
        ]
       },
@@ -1682,18 +1393,6 @@
          "",
          "",
          ""
-        ],
-        [
-         "fac. [%]",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?nozzle",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 1$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 2$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 3$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 4$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 5$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 6$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 7$",
-         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 8$"
         ],
         [
          "Lowering on",
@@ -2191,10 +1890,6 @@
        "span": 4,
        "rows": [
         [
-         "Injection time [s]",
-         "~Injection > INJ(ECTION)? ?TIME$"
-        ],
-        [
          "Start strokedependent [mm]",
          "=VP_Pos,~Start strokedependent"
         ],
@@ -2260,19 +1955,9 @@
          "~column 6 bp|bp \\(col 6"
         ],
         [
-         "press. [bar]",
-         "",
-         "=Charge1_PRES",
-         "=Charge2_PRES",
-         "=Charge3_PRES",
-         "",
-         "",
-         ""
-        ],
-        [
          "max.press. [bar]",
-         "~max\\.? ?press",
          "",
+         "~max\\.? ?press",
          "",
          "",
          "",
@@ -2319,9 +2004,7 @@
          "#delay [s]",
          "#Stop [mm]",
          "#Timer [s]",
-         "#Priority",
-         "#Switch",
-         "#Robot"
+         "#Priority"
         ],
         [
          "1",
@@ -2332,9 +2015,7 @@
          "~Core 1 (> )?set delay",
          "=Core1_In_POS,~CORE 1 SET STOP",
          "=Core1_In_TIME,~CORE 1 SET TIMER",
-         "~Core 1 (> )?(Priority set|set priority)|Core 1 priority",
-         "~CORE 1 SET SWITCH|CORE 1 SWITCH$",
-         "~CORE 1 ROBOT"
+         "~Core 1 (> )?(Priority set|set priority)|Core 1 priority"
         ],
         [
          "",
@@ -2345,9 +2026,7 @@
          "~Core 1 (> )?pull delay",
          "=Core1_Out_POS,~CORE 1 PULL STOP",
          "=Core1_Out_TIME,~CORE 1 PULL TIMER",
-         "~Core 1 (> )?(Priority pull|pull priority)",
-         "~CORE 1 PULL SWITCH",
-         ""
+         "~Core 1 (> )?(Priority pull|pull priority)"
         ],
         [
          "2",
@@ -2358,9 +2037,7 @@
          "~Core 2 (> )?set delay",
          "=Core2_In_POS,~CORE 2 SET STOP",
          "=Core2_In_TIME,~CORE 2 SET TIMER",
-         "~Core 2 (> )?(Priority set|set priority)|Core 2 priority",
-         "~CORE 2 SET SWITCH|CORE 2 SWITCH$|CORE 2 SET/PULL",
-         "~CORE 2 ROBOT"
+         "~Core 2 (> )?(Priority set|set priority)|Core 2 priority"
         ],
         [
          "",
@@ -2371,15 +2048,11 @@
          "~Core 2 (> )?pull delay",
          "=Core2_Out_POS,~CORE 2 PULL STOP",
          "=Core2_Out_TIME,~CORE 2 PULL TIMER",
-         "~Core 2 (> )?(Priority pull|pull priority)",
-         "~CORE 2 PULL SWITCH",
-         ""
+         "~Core 2 (> )?(Priority pull|pull priority)"
         ],
         [
          "Cycle",
          "~(Core|Core pull|Core Pull) > Cycle",
-         "",
-         "",
          "",
          "",
          "",
@@ -2952,36 +2625,28 @@
          "#Fast 1",
          "#Fast 2",
          "#Fast 3",
-         "#Slow",
-         "#Fast→Slow",
-         "#Clamp hi-pres."
+         "#Slow"
         ],
         [
          "Posn. mm",
          "=ClsHiSpd1_ENDPOS",
          "=ClsHiSpd2_ENDPOS",
          "~Fast 3 end posn",
-         "=MoldProt_ENDPOS",
-         "=FastSlow_ENDPOS",
-         ""
+         "=MoldProt_ENDPOS"
         ],
         [
          "Speed %",
          "=ClsHiSpd1_SPD",
          "=ClsHiSpd2_SPD",
          "~Fast 3 speed",
-         "=MoldProt_SPD",
-         "=FastSlow_SPD",
-         "=ClsHiPres_SPD"
+         "=MoldProt_SPD"
         ],
         [
          "Pres. kN",
          "=ClsHiSpd1_PRES",
          "=ClsHiSpd2_PRES",
          "~Fast 3 pres",
-         "~Closing Slow pres",
-         "=FastSlow_PRES",
-         "=ClsHiPres_PRES"
+         "~Closing Slow pres"
         ]
        ]
       },
@@ -3306,12 +2971,6 @@
          "=EjecBwd_PRES|%",
          "Return Speed",
          "=EjecBwd_SPD|%"
-        ],
-        [
-         "Ejector set",
-         "=EjectorSet",
-         "",
-         ""
         ]
        ]
       },
@@ -3336,12 +2995,6 @@
          "~Soft Start$",
          "Forward Speed",
          "=Ejec2FWD_SPD|%"
-        ],
-        [
-         "Forward Pres.",
-         "=Ejec2FWD_PRES|%",
-         "",
-         ""
         ]
        ]
       },
@@ -3515,36 +3168,28 @@
          "#Fast 1",
          "#Fast 2",
          "#Fast 3",
-         "#Slow",
-         "#Fast→Slow",
-         "#Clamp hi-pres."
+         "#Slow"
         ],
         [
          "Posn. mm",
          "=ClsHiSpd1_ENDPOS",
          "=ClsHiSpd2_ENDPOS",
          "~Fast 3 end posn",
-         "=MoldProt_ENDPOS",
-         "=FastSlow_ENDPOS",
-         ""
+         "=MoldProt_ENDPOS"
         ],
         [
          "Speed %",
          "=ClsHiSpd1_SPD",
          "=ClsHiSpd2_SPD",
          "~Fast 3 speed",
-         "=MoldProt_SPD",
-         "=FastSlow_SPD",
-         "=ClsHiPres_SPD"
+         "=MoldProt_SPD"
         ],
         [
          "Pres. kN",
          "=ClsHiSpd1_PRES",
          "=ClsHiSpd2_PRES",
          "~Fast 3 pres",
-         "~Closing Slow pres",
-         "=FastSlow_PRES",
-         "=ClsHiPres_PRES"
+         "~Closing Slow pres"
         ]
        ]
       },
@@ -3893,12 +3538,6 @@
          "~Soft Start$",
          "Forward Speed",
          "=Ejec2FWD_SPD|%"
-        ],
-        [
-         "Forward Pres.",
-         "=Ejec2FWD_PRES|%",
-         "",
-         ""
         ]
        ]
       },
@@ -4581,14 +4220,6 @@
         [
          "Forward delay",
          "=Ejec1FWD_DELAY,~Forward delay|s"
-        ],
-        [
-         "2nd stage mm/s",
-         "=Ejec2FWD_SPD|mm/s"
-        ],
-        [
-         "2nd stage mm",
-         "=Ejec2FWD_POS|mm"
         ]
        ]
       },
@@ -5146,20 +4777,17 @@
          "Plast Stages",
          "~Plast Stages",
          "",
-         "",
          ""
         ],
         [
          "",
          "#Decomp1",
-         "#Stage 1",
-         "#Stage 2",
+         "#End",
          "#Decomp2"
         ],
         [
          "mm/s",
          "~Decomp1 velocity",
-         "",
          "",
          "~Decomp2 velocity"
         ],
@@ -5167,21 +4795,18 @@
          "rpm",
          "",
          "=Charge1_SPD",
-         "=Charge2_SPD",
          ""
         ],
         [
          "bar",
          "",
          "=BackPres1",
-         "=BackPres2",
          ""
         ],
         [
          "mm",
          "~Decomp1 position",
          "=Charge1_EndPos",
-         "=Charge2_EndPos",
          "~Decomp2 position"
         ]
        ]
@@ -5574,25 +5199,6 @@
          "~H3 Tol\\. low",
          "~H4 Tol\\. low",
          "~H5 Tol\\. low"
-        ]
-       ]
-      },
-      {
-       "t": "Heater zones 6-8 (from setting sheets)",
-       "span": 6,
-       "optional": true,
-       "rows": [
-        [
-         "Zone",
-         "#H6",
-         "#H7",
-         "#H8"
-        ],
-        [
-         "Set °C",
-         "=Temp_Zone6",
-         "=Temp_Zone7",
-         "=Temp_Zone8"
         ]
        ]
       },
@@ -6225,27 +5831,6 @@
          "",
          "",
          ""
-        ]
-       ]
-      },
-      {
-       "t": "Charge 3 (older settings)",
-       "span": 5,
-       "optional": true,
-       "rows": [
-        [
-         "",
-         "#Back",
-         "#Pres",
-         "#Spd.",
-         "#End-Posn"
-        ],
-        [
-         "Charge3:",
-         "=BackPres3",
-         "=Charge3_PRES",
-         "=Charge3_SPD",
-         "=Charge3_EndPos"
         ]
        ]
       },
@@ -6940,7 +6525,11 @@
     "10",
     "20",
     "23"
-   ]
+   ],
+   "derived": {
+    "Charge1_PRES": "= max.press (06 METERING); paper sheets copy it into each stage",
+    "Charge2_PRES": "= max.press (06 METERING); paper sheets copy it into each stage"
+   }
   },
   "850T": {
    "name": "850T Meiki Injection Molding Machine",

@@ -17,6 +17,7 @@
     "test:e2e": "node tests/e2e/operator.e2e.mjs",
     "deploy": "npm run build && node scripts/deploy-assets.mjs",
     "build:mes": "tsc --noEmit && vite build",
+    "audit:soc": "esbuild scripts/soc-screen-audit.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/soc-screen-audit.cjs && node node_modules/.cache/soc-screen-audit.cjs",
     "test:assembly": "npm --prefix assembly test",
     "setup:assembly": "npm --prefix assembly ci"
   },
