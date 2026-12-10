@@ -306,6 +306,9 @@ export interface PmdDataLayer {
   getSocBundle?(die: string, press: string, partNum?: string): Promise<SocBundle>;
   /** Forget the cached SOC export so the next read takes the files again. */
   refreshSocData?(): void;
+  /** A cheap fingerprint of the SOC data of one die (newest change in each
+   *  SOC list, and the export's build): equal → nothing to read again. */
+  socStamp?(die: string): Promise<string>;
   /** Search every record (retired presses included unless told otherwise). */
   searchSocRecords?(s: SocSearch): Promise<SocRecord[]>;
   /** The press screen layouts (PMDSOC/Export/layouts.json, else the copy

@@ -4817,16 +4817,172 @@
        "span": 12,
        "rows": [
         [
-         "Use",
-         "~ValveGates page > Use"
+         "Use all",
+         "~(Valve ?Gates?)( page)? *> *Use( all)?$",
+         "~(Valve ?Gates?)( page)? *> *Use all (from|range)",
+         "~(Valve ?Gates?)( page)? *> *Use all to"
+        ]
+       ]
+      },
+      {
+       "t": "",
+       "span": 12,
+       "rows": [
+        [
+         "",
+         "#Sequence",
+         "#Use",
+         "#Open mode",
+         "#Open pos mm",
+         "#Open delay s",
+         "#Close mode",
+         "#Close pos mm",
+         "#Close delay s",
+         "#Forced"
         ],
         [
-         "Seq 1",
-         "~ValveGates page > Seq 1$"
+         "1",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?1( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?1 Forced?$"
         ],
         [
-         "Seq 2 close delay",
-         "~ValveGates page > Seq 2 Close delay|s"
+         "2",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?2( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?2 Forced?$"
+        ],
+        [
+         "3",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?3( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?3 Forced?$"
+        ],
+        [
+         "4",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?4( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?4 Forced?$"
+        ],
+        [
+         "5",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?5( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?5 Forced?$"
+        ],
+        [
+         "6",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?6( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?6 Forced?$"
+        ],
+        [
+         "7",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?7( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?7 Forced?$"
+        ],
+        [
+         "8",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?8( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?8 Forced?$"
+        ],
+        [
+         "9",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?9( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?9 Forced?$"
+        ],
+        [
+         "10",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?10( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?10 Forced?$"
+        ],
+        [
+         "11",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?11( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?11 Forced?$"
+        ],
+        [
+         "12",
+         "~(Valve ?Gates?)( page)? *> *Seq(uence)? ?12( mode| sequence)?$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Use$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Open mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Open pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Open delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Close mode$",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Close pos(ition)?$|mm",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Close delay$|s",
+         "~(Valve ?Gates?)( page)? *> *(Seq(uence)? ?)?12 Forced?$"
         ]
        ]
       }
@@ -5475,13 +5631,6 @@
          "=Charge2_PRES",
          "=Charge2_SPD",
          "=Charge2_EndPos"
-        ],
-        [
-         "Charge 3 :",
-         "=BackPres3",
-         "=Charge3_PRES",
-         "=Charge3_SPD",
-         "=Charge3_EndPos"
         ],
         [
          "SuckBack :",
@@ -6295,8 +6444,12 @@
  ],
  "calibrated": {
   "1300T": [
-   "Core"
+   "Core",
+   "Valve Gates"
+  ],
+  "320T": [
+   "3Inje"
   ]
  },
- "_calibrated_note": "calibrated = press pages re-drawn from HMI photos in the MES repo (2026-12-09: 1300T Core). The MES uses these pages even when PMDSOC/Export/layouts.json is older; this file is shared with the SOC skill's assets/hmi_layouts.json so both agree."
+ "_calibrated_note": "calibrated = press pages re-drawn from HMI photos in the MES repo (2026-12-09: 1300T Core; 2026-12-10: 1300T Valve Gates, 320T 3Inje). The MES uses these pages even when PMDSOC/Export/layouts.json is older; this file is shared with the SOC skill's assets/hmi_layouts.json so both agree."
 }

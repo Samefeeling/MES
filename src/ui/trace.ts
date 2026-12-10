@@ -1,3 +1,4 @@
+import { LIVE_TICK_MS } from '../core/cadence';
 import type { PmdDataLayer } from '../dal';
 import type { BdCode, Machine, PlanningOrder, ProductDieColor, ProductionRecord } from '../types';
 import { dieJobNumbers, diePartNumbers, dieRecords, knownDieNumbers } from '../core/die';
@@ -241,13 +242,11 @@ let mountVersion = 0;
  *  route so we don't leak fetches when no one is looking. */
 let livePollTimer: ReturnType<typeof setInterval> | undefined;
 let nowLineTimer: ReturnType<typeof setInterval> | undefined;
-/** How often Live Status re-pulls from PMD_LiveStatus / PMD_Production.
- *  2 min balances timeliness against SharePoint load (the per-job
- *  cross-shift Good fetches needed by Job Left / Shift Target make a
- *  per-keystroke poll expensive). The floor iPads mirror every 60 s, so
- *  worst-case staleness on this view is ~3 min; switching back to the
- *  tab refreshes immediately (visibility listener below). */
-const LIVE_POLL_MS = 2 * 60_000;
+/** How often Live Status re-pulls from PMD_LiveStatus / PMD_Production:
+ *  the app's one beat (LIVE_TICK_MS, 5 min), the same as the floor iPads'
+ *  mirror push, so worst-case staleness on this view is ~10 min; switching
+ *  back to the tab refreshes immediately (visibility listener below). */
+const LIVE_POLL_MS = LIVE_TICK_MS;
 /** Throttle for the focus/visibility-triggered refresh so tabbing back
  *  and forth doesn't hammer SharePoint. */
 const LIVE_FOCUS_REFRESH_MIN_GAP_MS = 15_000;
@@ -464,7 +463,7 @@ function renderLiveBody(): string {
     : '—';
   const head = `<div class="live-head">
     <div class="live-chips">${chip('running')}${chip('changeover')}${chip('breakdown')}${chip('idle')}</div>
-    <div class="live-meta">${escapeHtml(live.shiftId)} · updated ${escapeHtml(updated)} · auto-refresh ${LIVE_POLL_MS / 1000}s</div>
+    <div class="live-meta">${escapeHtml(live.shiftId)} · updated ${escapeHtml(updated)} · auto-refresh ${LIVE_POLL_MS / 60_000} min</div>
   </div>`;
   return `${head}<div class="trace-results">${S!.liveRows.map(renderCard).join('')}</div>`;
 }

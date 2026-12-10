@@ -108,6 +108,7 @@ export class MemoryDataLayer implements PmdDataLayer {
   importSocExport = this.soc.importSocExport.bind(this.soc);
   listSocInstructions = this.soc.listSocInstructions.bind(this.soc);
   saveSocInstruction = this.soc.saveSocInstruction.bind(this.soc);
+  socStamp = this.soc.socStamp.bind(this.soc);
 
   constructor(now: Date = new Date()) {
     this.machines = seedMachines();

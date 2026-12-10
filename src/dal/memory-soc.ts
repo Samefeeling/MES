@@ -133,7 +133,10 @@ export class MemorySocStore {
     const std = this.standards.find((x) => x.die === this.real(r.die) && x.press === r.press);
     if (std) {
       const fields: Record<string, string | number> = { ...std.values };
-      const k = Object.keys(fields).find((x) => typeof fields[x] === 'number');
+      // one value read with confidence, one the reader was unsure of
+      const nums = Object.keys(fields).filter((x) => typeof fields[x] === 'number');
+      const [sure, k] = nums;
+      if (sure) fields[sure] = Number(fields[sure]) + 1;
       if (k) fields[k] = Number(fields[k]) + 1;
       this.readResults.set(r.batchId, {
         batchId: r.batchId,
@@ -196,6 +199,18 @@ export class MemorySocStore {
       built: 'demo data',
       errors: [],
     };
+  }
+
+  async socStamp(die: string): Promise<string> {
+    await this.load();
+    const k = socDieKey(die);
+    const real = this.real(die);
+    return JSON.stringify([
+      this.standards.filter((x) => x.die === k).map((x) => x.etag),
+      this.events.filter((e) => e.die === k).length,
+      this.instructions.filter((i) => i.die === real),
+      this.reads.filter((r) => r.die === k).map((r) => r.status),
+    ]);
   }
 
   async saveSocInstruction(ins: SocInstruction): Promise<SocInstruction> {

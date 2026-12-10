@@ -517,6 +517,28 @@ export class SharePointSoc extends SharePointRecords {
     await this.updateSocItem('socRead', id, row);
   }
 
+  async socStamp(die: string): Promise<string> {
+    const q = odataString(socDieKey(die));
+    const newest = async (key: SocList, col: string): Promise<string> => {
+      const url = `${this.listUrl(LISTS[key])}/items?$select=Modified&$orderby=Modified desc&$top=1&$filter=${encodeURIComponent(`${col} eq '${q}'`)}`;
+      try {
+        const env = await this.getJson<{ d: { results: Array<{ Modified?: string }> } }>(url);
+        return env.d.results[0]?.Modified ?? '';
+      } catch {
+        return '';
+      }
+    };
+    const parts = await Promise.all([
+      newest('socStandard', 'ToolNum'),
+      newest('socRecord', 'Die'),
+      newest('socEvent', 'Die'),
+      newest('socInstruction', 'Die'),
+      newest('socRead', 'Die'),
+      this.readSocExport().then((e) => e.value?.built ?? ''),
+    ]);
+    return parts.join('|');
+  }
+
   async saveSocInstruction(ins: SocInstruction): Promise<SocInstruction> {
     const die = socDieKey(ins.die);
     const title = ins.title || nextInstructionTitle(die, ins.press, await this.listSocInstructions(die));

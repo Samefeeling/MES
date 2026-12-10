@@ -10,12 +10,15 @@ in. The goal is one standard SOC per part number.
   header (24 px away from Die #, so it is not tapped by mistake). Shown only
   when the job has a die number and a press.
 - **Route**: `#/soc/<press>/<die>?part=<PartNum>&job=<JobNumber>`.
-- **Supervisor review and import**: `#/soc/review` (link on the SOC page's
-  Photos tab when readings wait for review).
+- **Readings list and import**: `#/soc/review` (supervisor). Readings are
+  taken in automatically (see *Photo reading*), so this page is only a record
+  of past batches and the export import.
 
 ## The page
 
-One header: **← back**, **Die nnn** with the press and the product, the tabs
+One header: **← back**, **Die nnn** with the press and the colour (the
+`ActualColor` of `PMD_ProductDieColor` for the part; the full product name is
+in its tooltip), the tabs
 **Setting / History / Photos**, and **Edit** on the right. Nothing else: the
 standard's status and revision are in the die title's tooltip, not on the page.
 
@@ -27,7 +30,7 @@ standard's status and revision are in the die title's tooltip, not on the page.
   Opening a record shows it on its own press's screens with **Start from this
   record** / **Use on <press>…** (the old "Copy from").
 - **Photos**: the screen checklist and upload; a count on the tab and a line on
-  top while batches are being read or wait for review.
+  top while batches are being read.
 - **Edit**: every value cell, every special instruction (tap to change or
   remove; **+ Add**) and the devices can be changed; the dark bar at the bottom
   counts the changes and has **Cancel** / **Save…**. Only instructions changed:
@@ -38,11 +41,16 @@ standard's status and revision are in the die title's tooltip, not on the page.
   nozzle heaters, robot cell) to switch it between in use and not used for
   this die on this press. From the plain view this starts Edit. While editing,
   devices not in use show struck through so they can be switched back on.
-- **Background reading**: the page reads the SOC data again every 4 minutes
-  and when the iPad wakes it (never while editing or with a dialog open), and
-  repaints with "SOC updated" only when something changed. The export itself
-  is re-read when its `manifest.json` changes (checked at most every 5
-  minutes), so a reading shows within about 10 minutes without a button.
+- **Background reading**: no timer of its own. The page is checked on the
+  app's one background beat (`LIVE_TICK_MS` in `src/core/cadence.ts`, 5
+  minutes, the same tick that pushes `PMD_LiveStatus`) and when the iPad wakes
+  it; never while editing, hidden or with a dialog open. Each check costs one
+  `$top=1` query per SOC list (`socStamp`: the newest `Modified` of the die's
+  rows plus the export's build) and, for batches still being read, a look for
+  their `read.json`. Only when that changes is the die read again, and the
+  page repaints with "SOC updated" only when something changed. The export is
+  re-read when its `manifest.json` changes (checked at most every 5 minutes),
+  so a reading shows within about 10 minutes without a button.
 
 ## Rules
 
@@ -203,9 +211,18 @@ Photos reach PMDSOC two ways:
    shift has ended), reads them with Claude in Claude Code and writes
    `read.json` beside the photos. A batch with no setting screen gets
    `intake.py nosettings "<folder>"` (read.json with `noSettings`).
-3. The supervisor opens the batch in `#/soc/review`, compares each value with
-   the current standard (yellow = the reader was unsure, unticked), and opens
-   the ticked values on the SOC page. Saving marks the batch Accepted.
+3. **No review.** The SOC page of that die and press takes the reading in by
+   itself the next time it is opened (or, while it stays open, on the
+   background beat), oldest batch first. Until then the batch stays Waiting.
+   The values read become a new revision of the part's standard
+   (the die's base standard when the batch has no part; a new one when there
+   is none yet), screens not photographed keep the earlier values, and the
+   batch's setter, shift and job are recorded on an **AIRead** event in
+   History. A value the reader was unsure of only fills an empty field; it
+   never replaces a value already there. The batch is marked Accepted with
+   *Reviewed by* `auto`. A batch with no setting screen is marked Accepted
+   without a change. Wrong values are corrected with **Edit** like any other.
+   The aim at this stage is to collect settings, not to approve them.
 4. **Later (after IT approval)**: a scheduled task on the office PC calls the
    Claude API directly and writes the same `read.json`. Nothing in the MES
    changes.
@@ -290,7 +307,9 @@ still needs the cross-press confirmation.
 - **Block widths** follow the layout's `span` (twelfths of the screen width),
   as on the press.
 - **Calibrated pages.** `calibrated` in `src/dal/soc-layouts.json` lists press
-  pages re-drawn from HMI photos in the MES (2026-12-09: 1300T *Core*). These
+  pages re-drawn from HMI photos in the MES (2026-12-09: 1300T *Core*;
+  2026-12-10: 1300T *Valve Gates* as the HMI's 12-sequence table, 320T
+  *3Inje* with Charge 1–2 only). These
   pages are used even when `PMDSOC/Export/layouts.json` is older. Copy the file
   to the SOC skill's `assets/hmi_layouts.json` so the lookup page agrees.
 
@@ -341,8 +360,9 @@ rows take a few minutes (rows are written one by one).
    `/General/Planning/Data/PMDSOC/Photos` (include subfolders).
 2. Condition: *File name with extension* is equal to `read.json`.
 3. *Microsoft Teams — Post message in a chat or channel*, to the PMD
-   supervisors' chat: "SOC photos read: {Folder path}. Review in the MES →
-   SOC review" with a link to the PMD Operator page + `#/soc/review`.
+   supervisors' chat: "SOC photos read: {Folder path}. The MES takes it in
+   when the die's SOC page is next open" with a link to the PMD Operator page
+   (optional now that readings need no review).
 
 **Flow 2 — a SOC change needs approval**
 1. Trigger: *SharePoint — When an item is created*, list `PMD_SOCEvent`.

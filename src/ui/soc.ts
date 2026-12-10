@@ -15,6 +15,7 @@ import {
   type SocEvent,
   type SocEventType,
   type SocRecord,
+  type SocRead,
   type SocInstruction,
   type SocStandard,
   type SocWeather,
@@ -43,6 +44,8 @@ import {
   photoChecklist,
   pickSoc,
   processWindows,
+  readProposals,
+  uncertainKeys,
   shiftStamp,
   socDiff,
   socDieKey,
@@ -109,7 +112,12 @@ interface State {
   insDraft: SocInstruction[] | null;
   /** What the last read saw, to tell whether a background read brought news. */
   sig: string;
-  timer: number;
+  /** socStamp at the last read. */
+  stamp: string;
+  /** Photo batches of this press not taken in yet. */
+  waiting: SocRead[];
+  /** PMD_ProductDieColor.ActualColor of the part (header), when the operator sheet did not hand it over. */
+  colour: string;
 }
 
 let S: State | null = null;
@@ -174,7 +182,9 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     carry: {},
     insDraft: null,
     sig: '',
-    timer: 0,
+    stamp: '',
+    waiting: [],
+    colour: '',
   };
   host.innerHTML = '<div class="soc"><div class="soc-loading">Loading SOC…</div></div>';
   if (isRetiredPress(route.press)) {
@@ -190,7 +200,6 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     S.pending = { ...freshPending(), type: 'AIRead', photosFolder: r.folder, sourceRecord: r.recordId, readBatch: r.batchId };
   }
   paint();
-  startAutoRefresh(S!);
   // Slow, optional extras after the first paint.
   void Promise.all([
     dal.listOperators().catch(() => []),
@@ -198,7 +207,8 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     dal.getWeatherNow?.().catch(() => null) ?? Promise.resolve(null),
     dal.whoAmI().catch(() => ({ name: '' })),
     dal.listDieMaster?.().catch(() => []) ?? Promise.resolve([]),
-  ]).then(([ops, sups, w, me, dm]) => {
+    S.ctx?.colour || !S.route.part ? Promise.resolve([]) : dal.listProductDieColors?.().catch(() => []) ?? Promise.resolve([]),
+  ]).then(([ops, sups, w, me, dm, pdc]) => {
     if (!S) return;
     S.operators = (ops as Operator[]).filter((o) => o.active);
     S.supervisors = (sups as Operator[]).filter((o) => o.active);
@@ -206,22 +216,33 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     S.spUser = (me as { name: string }).name;
     const die = (dm as Array<{ dieNumber: string; notes?: string }>).find((d) => socDieKey(d.dieNumber) === S!.route.die);
     S.legacyNotes = (die?.notes ?? '').split(/\r?\n/).filter((l) => l.trim());
-    if (S.tab === 'history') paint();
+    const col = (pdc as Array<{ partNumber: string; name: string }>).find((c) => c.partNumber.trim().toUpperCase() === S!.route.part)?.name ?? '';
+    if (col && !S.colour) {
+      S.colour = col;
+      if (!S.draft) paint();
+    } else if (S.tab === 'history') paint();
   });
 }
 
 async function load(): Promise<void> {
   const s = S!;
-  const [bundle, layouts, reads] = await Promise.all([
-    s.dal.getSocBundle!(s.route.die, s.route.press, s.route.part),
-    s.dal.getSocLayouts?.() ?? Promise.resolve(null),
-    s.dal.listSocReads
-      ? s.dal.listSocReads({ die: s.route.die, status: ['Waiting', 'Read'] }).catch(() => null)
-      : Promise.resolve(null),
-  ]);
+  const fetch = () =>
+    Promise.all([
+      s.dal.getSocBundle!(s.route.die, s.route.press, s.route.part),
+      s.dal.getSocLayouts?.() ?? Promise.resolve(null),
+      s.dal.listSocReads
+        ? s.dal.listSocReads({ die: s.route.die, status: ['Waiting', 'Read'] }).catch(() => null)
+        : Promise.resolve(null),
+      s.dal.socStamp?.(s.route.die).catch(() => '') ?? Promise.resolve(''),
+    ]);
+  let [bundle, layouts, reads, stamp] = await fetch();
+  // Readings of this press that are ready become the setting now (no review).
+  if (reads && (await acceptReadings(s, reads.filter((r) => r.press === s.route.press)))) [bundle, layouts, reads, stamp] = await fetch();
   s.bundle = bundle;
   s.layouts = layouts;
+  s.stamp = stamp;
   const mine = reads?.filter((r) => r.press === s.route.press) ?? null;
+  s.waiting = mine?.filter((r) => r.status === 'Waiting' || r.status === 'Read') ?? [];
   s.queue = mine
     ? {
         waiting: mine.filter((r) => r.status === 'Waiting').length,
@@ -243,6 +264,126 @@ async function load(): Promise<void> {
   s.reasons = {};
   s.pending = freshPending();
   s.sig = signature(s);
+}
+
+/** Batches tried this session (a failed one is not tried again on every tick). */
+const triedReads = new Set<string>();
+
+/**
+ * Photo readings become the setting without review — the first aim is to
+ * collect. Oldest batch first, each onto the part's standard (the die
+ * standard when the batch has no part). A value the reader was unsure of
+ * only fills a gap; it never replaces a value already there. Saved as an
+ * AIRead event in the photographer's name; the batch becomes Accepted.
+ * Returns how many batches changed something.
+ */
+async function acceptReadings(s: State, reads: readonly SocRead[]): Promise<number> {
+  if (!s.dal.getSocReadResult || !s.dal.saveSoc) return 0;
+  let n = 0;
+  const open = reads.filter((r) => (r.status === 'Waiting' || r.status === 'Read') && !triedReads.has(r.batchId));
+  for (const r of [...open].sort((a, b) => a.takenAt.localeCompare(b.takenAt))) {
+    const read = await s.dal.getSocReadResult(r).catch(() => null);
+    if (!read) continue; // not read yet
+    triedReads.add(r.batchId);
+    const now = new Date();
+    const at = localIso(now);
+    const done = (eventId: string): Promise<void> =>
+      s.dal.updateSocRead?.(r.batchId, { status: 'Accepted', reviewedBy: 'auto', reviewedAt: at, eventId }).catch(() => undefined) ?? Promise.resolve();
+    try {
+      if (read.noSettings) {
+        await done('');
+        continue;
+      }
+      const part = r.partNum.trim().toUpperCase();
+      const b = await s.dal.getSocBundle!(r.die, r.press, part);
+      const live = b.standards.filter((x) => x.status !== 'Superseded');
+      const own = part ? live.find((x) => x.partNum.toUpperCase() === part) : live.find((x) => x.partNum === '' && x.status !== 'Legacy');
+      const c = pickSoc(b);
+      const shown = c.standard ?? (c.record ? standardFromRecord(c.record, r.die, r.press, '') : null);
+      const target: SocStandard = own
+        ? own
+        : shown
+          ? part
+            ? standardForPart(shown, part)
+            : { ...shown, title: socTitle(r.die, r.press), partNum: '', id: undefined, etag: undefined, status: 'Provisional', revision: 0, lastEventId: '' }
+          : blankStandard(r.die, r.press, part);
+      const unsure = uncertainKeys(read);
+      const has = (k: string): boolean => (isMsKey(k) ? !!target.ms[k.slice(3)]?.[0] : target.values[k] !== undefined && target.values[k] !== '');
+      const changes = readProposals(target, read).filter((ch) => !unsure.has(ch.key) || !has(ch.key));
+      if (!changes.length) {
+        await done('');
+        continue;
+      }
+      const id = newSocEventId(now, s.dal.getDeviceId?.() ?? 'web');
+      const stored = nextStandard({ ...applyChanges(target, changes), product: target.product || b.records[0]?.product || '' }, { eventId: id, approve: false, approver: '', at });
+      const st = shiftStamp(now);
+      const event: SocEvent = {
+        ...emptyConditions(),
+        ...emptyOutcome(),
+        id,
+        type: 'AIRead',
+        die: s.route.die,
+        press: r.press,
+        partNum: stored.partNum,
+        jobNumber: r.jobNumber,
+        product: stored.product,
+        socTitle: stored.title,
+        revFrom: target.revision || null,
+        revTo: stored.revision,
+        at,
+        reasonCode: '',
+        reason: `Photos ${r.takenAt.replace('T', ' ').slice(0, 16)} read (${read.reader}), taken in without review`,
+        note: '',
+        sourceRecord: read.recordId,
+        photosFolder: r.photosFolder,
+        changes,
+        snapshot: { values: stored.values, ms: stored.ms },
+        state: 'Saving',
+        needsApproval: false,
+        shift: (r.shift as SocEvent['shift']) || st.shift,
+        shiftId: st.shiftId,
+        setBy: r.setter,
+        supervisor: '',
+        spUser: s.spUser,
+        airTemp: null,
+        rh: null,
+        dewPoint: null,
+      };
+      const view = { values: stored.values, ms: stored.ms };
+      const unitOfKey = (k: string): string => (isMsKey(k) ? (stored.ms[k.slice(3)]?.[1] ?? '') : unitOf(view, k));
+      await s.dal.saveSoc({ event, history: historyRows(event, changes, unitOfKey), standard: stored });
+      await done(id);
+      n++;
+    } catch (e) {
+      // another iPad took it in first (conflict), or the save failed: the batch stays for the next look
+      console.warn('[pmd] SOC reading not taken in:', r.batchId, e);
+    }
+  }
+  return n;
+}
+
+/** A standard with nothing on it yet (first photos of a die on a press). */
+function blankStandard(die: string, press: string, part: string): SocStandard {
+  return {
+    title: socTitle(die, press, part || undefined),
+    die,
+    press,
+    partNum: part,
+    status: 'Provisional',
+    revision: 0,
+    product: '',
+    values: {},
+    ms: {},
+    equip: {},
+    basisRecord: '',
+    sheetDate: '',
+    setBy: '',
+    verifiedBy: '',
+    verifiedDate: '',
+    toConfirm: '',
+    notes: '',
+    lastEventId: '',
+  };
 }
 
 /**
@@ -306,36 +447,44 @@ function signature(s: State): string {
 }
 
 /**
- * New SOC data comes in the background (photos read on the office PC, then
- * the lists): read again every few minutes and when the iPad wakes the page,
- * never while editing or with a dialog open. Repaint only when it changed.
+ * New SOC data comes in the background. No timer of its own: main.ts calls
+ * this on the app's 60-second Live Status tick and when the iPad wakes. Each
+ * call costs one small request per SOC list (newest change only) plus, while
+ * photos of this press wait, a look for their reading; the SOC data is read
+ * again only when one of those changed. Never while editing or with a dialog
+ * open; repaints only when what is shown changed.
  */
-const AUTO_REFRESH_MS = 4 * 60_000;
-function startAutoRefresh(s: State): void {
-  const quiet = async (): Promise<void> => {
-    if (S !== s) return stop();
-    if (s.draft || document.hidden || document.getElementById('modal')?.classList.contains('open')) return;
+let ticking = false;
+export function socTick(): void {
+  const s = S;
+  if (!s || ticking || !s.bundle || s.draft || document.hidden || document.getElementById('modal')?.classList.contains('open')) return;
+  ticking = true;
+  void (async () => {
+    const stamp = (await s.dal.socStamp?.(s.route.die).catch(() => null)) ?? null;
+    let fresh = stamp !== null && stamp !== s.stamp;
+    if (!fresh && s.waiting.length && s.dal.getSocReadResult) {
+      for (const r of s.waiting) {
+        if (triedReads.has(r.batchId)) continue;
+        if (await s.dal.getSocReadResult(r).catch(() => null)) {
+          fresh = true;
+          break;
+        }
+      }
+    }
+    if (!fresh || S !== s || s.draft) return;
     const was = s.sig;
     const page = s.page;
-    try {
-      await load();
-    } catch (e) {
-      console.warn('[pmd] SOC background read failed:', e);
-      return;
-    }
+    await load();
     if (S !== s || s.sig === was) return;
     s.page = page;
     paint();
     if (s.tab === 'photos') void paintBatches();
     toast('SOC updated', 'ok');
-  };
-  const onVis = (): void => void (!document.hidden && quiet());
-  const stop = (): void => {
-    window.clearInterval(s.timer);
-    document.removeEventListener('visibilitychange', onVis);
-  };
-  s.timer = window.setInterval(() => void quiet(), AUTO_REFRESH_MS);
-  document.addEventListener('visibilitychange', onVis);
+  })()
+    .catch((e) => console.warn('[pmd] SOC background read failed:', e))
+    .finally(() => {
+      ticking = false;
+    });
 }
 
 // ---- painting ------------------------------------------------------------
@@ -355,6 +504,8 @@ function header(): string {
   const r = s.route;
   const std = s.base;
   const b = s.bundle!;
+  // the part's colour (PMD_ProductDieColor.ActualColor), not the long product name
+  const colour = s.ctx?.colour || s.colour || String(std?.values.Colour ?? '');
   const product = s.ctx?.product || std?.product || b.records[0]?.product || '';
   const back = s.ctx ? `<a class="soc-back" href="#/op/${encodeURIComponent(s.ctx.machine)}">← Operator</a>` : `<a class="soc-back" href="#/">← MES</a>`;
   const q = s.queue;
@@ -362,7 +513,7 @@ function header(): string {
   const tabs: Array<[Tab, string, string]> = [
     ['setting', 'Setting', ''],
     ['history', 'History', ''],
-    ['photos', 'Photos', pending ? `<span class="soc-tabn" title="${q!.waiting} batch(es) being read, ${q!.read} read and waiting for review">${pending}</span>` : ''],
+    ['photos', 'Photos', pending ? `<span class="soc-tabn" title="Photo batches being read">${pending}</span>` : ''],
   ];
   const editing = !!s.draft;
   const canEdit = !!std && s.tab === 'setting' && !s.viewRecord && !editing;
@@ -375,7 +526,7 @@ function header(): string {
     : c.source === 'record' ? `Record ${c.record!.date}`
     : '';
   return `<header class="soc-head">${back}
-    <div class="soc-title" title="${escapeHtml(from)}"><span class="soc-die">Die <b>${escapeHtml(r.die)}</b><span class="soc-press">${escapeHtml(r.press)}</span></span><span class="soc-sub">${escapeHtml(product)}</span></div>
+    <div class="soc-title" title="${escapeHtml(from)}"><span class="soc-die">Die <b>${escapeHtml(r.die)}</b><span class="soc-press">${escapeHtml(r.press)}</span></span><span class="soc-sub" title="${escapeHtml(product)}">${escapeHtml(colour)}</span></div>
     <nav class="soc-tabs" aria-label="SOC">${tabs
       .map(([k, l, n]) => `<button type="button" data-tab="${k}" class="${s.tab === k ? 'on' : ''}" ${editing && k !== 'setting' ? 'disabled' : ''}>${escapeHtml(l)}${n}</button>`)
       .join('')}</nav>
@@ -754,9 +905,7 @@ function photosTab(): string {
   const list = photoChecklist(s.route.press, !!s.layouts && robotOn(s.layouts, s.route.press, localIso(new Date()).slice(0, 10)));
   const q = s.queue;
   const status = q && (q.waiting || q.read)
-    ? `<p class="soc-qline">${[q.waiting ? `${q.waiting} batch${q.waiting === 1 ? '' : 'es'} being read` : '', q.read ? `${q.read} read, waiting for a supervisor` : ''].filter(Boolean).join(' · ')}${
-        isSupervisor() && q.read ? ' — <a href="#/soc/review">review</a>' : ''
-      }</p>`
+    ? `<p class="soc-qline">${q.waiting + q.read} batch${q.waiting + q.read === 1 ? '' : 'es'} being read — the setting updates by itself when the reading is ready.</p>`
     : '';
   return `<section class="soc-photos">${status}<p>Photograph each screen of <b>${escapeHtml(s.route.press)}</b> and the hot runner, gas and robot screens the die uses. The newest photos become the setting; screens not photographed keep the earlier values. This page picks up the reading by itself.</p>
     <ol class="soc-check">${list.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ol>
@@ -1339,7 +1488,8 @@ async function uploadPhotos(): Promise<void> {
       s.photos.map((p, i) => ({ name: `${String(i + 1).padStart(2, '0')}.jpg`, data: dataUrlToBlob(p) })),
     );
     s.photos = [];
-    toast('Photos sent — a supervisor checks the reading before anything changes', 'ok');
+    toast('Photos sent — the setting updates by itself once they are read', 'ok');
+    await load().catch(() => undefined);
   } catch (e) {
     toast(`Photos not sent (kept here — try again): ${(e as Error).message}`, 'err');
   }
