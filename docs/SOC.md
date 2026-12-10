@@ -352,6 +352,16 @@ still needs the cross-press confirmation.
   The paper sheets copy max.press into each stage (Charge1/2_PRES); those two
   columns are `derived` on Batt2, so the screen reading fills the box and a
   paper copy is not listed again.
+- **Batt2 03 CLAMP UNIT** (photo 11.12.26, die 280). A box over several
+  stages is written `<` in the cells it covers: closing pressure 1–2 and
+  3–4, opening pressure 1–3 (left) and 4. The old paper sheets group the
+  opening pressure 2+2; their middle value then stays under Other. The
+  yellow arrows give the order: closing and ejector forward run left to
+  right, opening and ejector retract right to left, so the right retract box
+  is stage 1. `stage n` / `segment n` readings count by the arrow;
+  `stroke n` and `row r col n` count by position (1 = left). EjecBwd is the
+  left retract box, as the HMI-photo records (211 STD, 247, 280 460-NAVY)
+  hold it; the paper BASE rows of 211 and 280 hold the right box there.
 - **Mapping new photos.** `npm run audit:soc -- <PMD_SOC export.csv>` runs
   the screen model over every standard of an export and lists, per press, the
   readings in each page's last list, the readings under Other and the columns

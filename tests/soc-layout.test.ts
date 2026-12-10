@@ -78,7 +78,7 @@ describe('SOC screen layouts', () => {
 describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
   const core = pagesFor(layouts, '1300T').pages.find((p) => p.tab === 'Core')!;
   const at = (blocks: ReturnType<typeof resolvePage>, title: string): string[][] =>
-    blocks.find((b) => b.title === title)!.rows.map((r) => r.map((c) => (c.kind === 'value' ? c.value : c.kind === 'empty' ? '' : c.text)));
+    blocks.find((b) => b.title === title)!.rows.map((r) => r.map((c) => (c.kind === 'value' ? c.value : c.kind === 'empty' ? '' : c.kind === 'span' ? '<' : c.text)));
 
   it('draws Core control, Core settings and both profiles from the export labels', () => {
     const ms = {
@@ -375,5 +375,35 @@ describe('SOC carry-over: the newest photos, completed from the earlier settings
     ]);
     expect(Object.keys(got.ms)).toEqual(['Core profile > Core 1-In stage 2 Pres']);
     expect(got.from).toEqual({});
+  });
+});
+
+describe('Batt2 03 CLAMP UNIT, as on the press (HMI photo 11.12.26)', () => {
+  const page = pagesFor(layouts, 'Batt2').pages.find((p) => p.tab.startsWith('F3'))!;
+  const at = (blocks: ReturnType<typeof resolvePage>, title: string): string[][] =>
+    blocks.find((b) => b.title === title)!.rows.map((r) => r.map((c) => (c.kind === 'value' ? c.value : c.kind === 'empty' ? '' : c.kind === 'span' ? '<' : c.text)));
+
+  it('draws one pressure box over the stages that share it', () => {
+    const view = { values: { ClsHiSpd1_PRES: 100, ClsHiSpd2_PRES: 100, MoldProt_PRES: 35, EndSlow_PRES: 120, HiSpd3rd_PRES: 120, HiSpd2nd_PRES: 120, StartSlow_PRES: 60 }, ms: { 'Clamp > closing stage 4 press': ['35', 'bar'] as [string, string] } };
+    const blocks = resolvePage(page, view);
+    expect(at(blocks, 'closing')[3]).toEqual(['press.[bar]', '100', '<', '35', '<']);
+    expect(at(blocks, 'opening')[3]).toEqual(['press.[bar]', '120', '<', '<', '60']);
+    expect(unshownCols([page], [], view, /^$/)).toEqual([]);
+    expect(unshownMs([page], view)).toEqual([]);
+  });
+
+  it('orders the ejector retract boxes by the arrow: the right box is stage 1', () => {
+    const view = {
+      values: { EjecBwd_POS: 150, EjecBwd_SPD: 30, EjecBwd_PRES: 40 },
+      ms: { 'Clamp Unit > Ejector retract stage 1 stroke': ['150.0', 'mm'], 'Clamp Unit > Ejector retract stage 1 speed': ['35', '%'], 'Clamp Unit > Ejector retract stage 1 press': ['50', 'bar'] } as Record<string, [string, string]>,
+    };
+    expect(at(resolvePage(page, view), 'Ejector retract')).toEqual([
+      ['', '2', '1'],
+      ['stroke', '150', '150.0'],
+      ['speed', '30', '35'],
+      ['press.', '40', '50'],
+    ]);
+    const grid = { values: {}, ms: { 'Ejector > RETRACT row 2 col 1': ['30'], 'Ejector > RETRACT row 2 col 2': ['35'] } as Record<string, [string]> };
+    expect(at(resolvePage(page, grid), 'Ejector retract')[2]).toEqual(['speed', '30', '35']);
   });
 });

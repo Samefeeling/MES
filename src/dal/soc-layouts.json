@@ -1598,10 +1598,10 @@
         ],
         [
          "press.[bar]",
-         "=ClsHiSpd1_PRES",
-         "=ClsHiSpd2_PRES",
-         "=MoldProt_PRES",
-         "~closing (stage |col )?4 press|column 4 PRESS|CLOSING PRESS \\(col 4"
+         "=ClsHiSpd1_PRES,=ClsHiSpd2_PRES",
+         "<",
+         "=MoldProt_PRES,~closing (stage |col )?4 press|column 4 PRESS|CLOSING PRESS \\(col 4",
+         "<"
         ]
        ]
       },
@@ -1637,23 +1637,23 @@
        "rows": [
         [
          "",
-         "#1",
-         "#2"
+         "#2",
+         "#1"
         ],
         [
          "stroke",
-         "~Ejector retract (stage|segment) 1 stroke|Ejector > (RETRACT|IN) stroke 1$|Ejector > RETRACT row 1 col 1$",
-         "=EjecBwd_POS,~Ejector retract (stage|segment) 2 stroke|Ejector > (RETRACT|IN) stroke 2$|Ejector > RETRACT row 1 col 2$"
+         "=EjecBwd_POS,~Ejector retract (stage|segment) 2 stroke|Ejector > (RETRACT|IN) stroke 1$|Ejector > RETRACT row 1 col 1$|Ejector retract stroke\\.? 1$",
+         "~Ejector retract (stage|segment) 1 stroke|Ejector > (RETRACT|IN) stroke 2$|Ejector > RETRACT row 1 col 2$|Ejector retract stroke\\.? 2$"
         ],
         [
          "speed",
-         "~Ejector retract (stage|segment) 1 speed|Ejector > (RETRACT|IN) speed 1$|Ejector > RETRACT row 2 col 1$",
-         "=EjecBwd_SPD,~Ejector retract (stage|segment) 2 speed|Ejector > (RETRACT|IN) speed 2$|Ejector > RETRACT row 2 col 2$"
+         "=EjecBwd_SPD,~Ejector retract (stage|segment) 2 speed|Ejector > (RETRACT|IN) speed 1$|Ejector > RETRACT row 2 col 1$|Ejector retract speed\\.? 1$",
+         "~Ejector retract (stage|segment) 1 speed|Ejector > (RETRACT|IN) speed 2$|Ejector > RETRACT row 2 col 2$|Ejector retract speed\\.? 2$"
         ],
         [
          "press.",
-         "~Ejector retract (stage|segment) 1 press|Ejector > (RETRACT|IN) press 1$|Ejector > RETRACT row 3 col 1$",
-         "=EjecBwd_PRES,~Ejector retract (stage|segment) 2 press|Ejector > (RETRACT|IN) press 2$|Ejector > RETRACT row 3 col 2$"
+         "=EjecBwd_PRES,~Ejector retract (stage|segment) 2 press|Ejector > (RETRACT|IN) press 1$|Ejector > RETRACT row 3 col 1$|Ejector retract press\\.? 1$",
+         "~Ejector retract (stage|segment) 1 press|Ejector > (RETRACT|IN) press 2$|Ejector > RETRACT row 3 col 2$|Ejector retract press\\.? 2$"
         ]
        ]
       },
@@ -1684,9 +1684,9 @@
         ],
         [
          "press.[bar]",
-         "=EndSlow_PRES",
-         "=HiSpd3rd_PRES",
-         "=HiSpd2nd_PRES",
+         "=EndSlow_PRES,=HiSpd3rd_PRES,=HiSpd2nd_PRES",
+         "<",
+         "<",
          "=StartSlow_PRES"
         ]
        ]

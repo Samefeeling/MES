@@ -73,6 +73,9 @@ export interface SocView {
 
 export type SocCell =
   | { kind: 'empty' }
+  /** `<` in a layout: the cell to the left spans this column too (one box
+   *  over several stages on the HMI, e.g. Batt2 closing pressure). */
+  | { kind: 'span' }
   | { kind: 'label'; text: string }
   | { kind: 'head'; text: string }
   | {
@@ -254,6 +257,7 @@ class Resolver {
 
   cell(c: string): SocCell {
     if (c === null || c === undefined || c === '') return { kind: 'empty' };
+    if (c === '<') return { kind: 'span' };
     if (c[0] === '#') return { kind: 'head', text: c.slice(1) };
     if (c[0] !== '=' && c[0] !== '~') return { kind: 'label', text: c };
     const i = c.lastIndexOf('|');

@@ -638,7 +638,7 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
     return `class="${cls.join(' ')}"${inh && !editing ? ` data-inh="${escapeHtml(from)}"` : ''}${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
   };
   const cellHtml = (c: SocCell): string => {
-    if (c.kind === 'empty') return '<td></td>';
+    if (c.kind === 'empty' || c.kind === 'span') return '<td></td>';
     if (c.kind === 'head') return `<td class="h">${escapeHtml(c.text)}</td>`;
     if (c.kind === 'label') return `<td class="l">${escapeHtml(c.text)}</td>`;
     return `<td ${valueAttrs(c, ['v'])}>${escapeHtml(c.value) || '&nbsp;'}${c.unit && c.value ? `<span class="u">${escapeHtml(c.unit)}</span>` : ''}</td>`;
@@ -672,7 +672,18 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
           none ? '<p class="soc-dev-n">Robot cell setup not recorded yet — photograph the robot setup screen with the press screens.</p>' : ''
         }</div>`;
       }
-      const rows = b.rows.map((row) => '<tr>' + row.map(cellHtml).join('') + '</tr>').join('');
+      // a cell followed by `<` cells spans their columns (one HMI box over several stages)
+      const rowHtml = (row: SocCell[]): string =>
+        row
+          .map((c, i) => {
+            if (c.kind === 'span') return '';
+            let n = 1;
+            while (row[i + n]?.kind === 'span') n++;
+            const td = cellHtml(c);
+            return n > 1 ? td.replace('<td', `<td colspan="${n}"`) : td;
+          })
+          .join('');
+      const rows = b.rows.map((row) => '<tr>' + rowHtml(row) + '</tr>').join('');
       const dev = (b.dev ? ` soc-dev soc-dev-${b.dev}` : '') + (b.plain ? ' soc-plain' : '');
       // the block's width on the press screen, in twelfths (layouts' span)
       const sp = b.dev ? 12 : Math.min(12, Math.max(2, Math.round(b.span || 6)));
