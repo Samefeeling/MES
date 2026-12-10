@@ -5235,6 +5235,12 @@
          "~Interval",
          "",
          ""
+        ],
+        [
+         "Max:",
+         "~(Clamp|1Clmp) > Max",
+         "",
+         ""
         ]
        ]
       }
@@ -6238,7 +6244,11 @@
     "4Core",
     "5Temp",
     "6Othr"
-   ]
+   ],
+   "derived": {
+    "VP_Pos": "= last Inject End-Posn (3Inje)",
+    "Suckback": "= SuckBack End-Posn - last Charge End-Posn (3Inje)"
+   }
   },
   "150T": {
    "name": "150T Borche Injection Molding Machine",

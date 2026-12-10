@@ -47,6 +47,14 @@ describe('SOC screen layouts', () => {
     }
   });
 
+  it('draws the 320T Core B values in the 2CorB block and knows the columns worked out from screen boxes', () => {
+    const pg = pagesFor(layouts, '320T').pages.find((p) => p.blocks.some((b) => b.t === '2CorB'))!;
+    const blocks = resolvePage(pg, { values: { Core2_In_PRES: 50, Core2_Out_SPD: 45 }, ms: {} });
+    const b = blocks.find((x) => x.title === '2CorB')!;
+    expect(cells([b]).map((c) => c.key)).toEqual(expect.arrayContaining(['Core2_In_PRES', 'Core2_Out_SPD']));
+    expect(Object.keys(layouts.machines?.['320T']?.derived ?? {})).toEqual(['VP_Pos', 'Suckback']);
+  });
+
   it('draws the 320T Ejte and Air blocks side by side', () => {
     const pg = pagesFor(layouts, '320T').pages.find((p) => p.blocks.some((b) => b.t === '2Air'))!;
     const spans = pg.blocks.map((b) => b.span ?? 12);

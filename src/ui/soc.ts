@@ -485,7 +485,8 @@ function screenModel(std: SocStandard | SocRecord, press: string) {
   const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
   const { notes, taken } = recordNotes(L, view, left);
   // tool cooling (tower / chiller / hot water per half) is a set-up note, not a press setting
-  const cols = unshownCols(pages, aux, view, NOT_SCREEN);
+  const derived = L.machines?.[press]?.derived ?? {};
+  const cols = unshownCols(pages, aux, view, NOT_SCREEN).filter((c) => !(c in derived));
   for (const k of cols.filter((c) => /^Cool_/.test(c))) {
     notes.push({ cat: 'Setup', text: `Tool cooling › ${k.slice(5).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}: ${String(view.values[k])}`, key: k });
   }
