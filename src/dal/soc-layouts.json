@@ -14,6 +14,12 @@
        "span": 5,
        "rows": [
         [
+         "Ejector",
+         "~Ejector > (EJECTOR|on/off)$",
+         "",
+         ""
+        ],
+        [
          "Count",
          "=EjectorCount",
          "Eje.B Pos",
@@ -32,9 +38,9 @@
          "#VF3"
         ],
         [
-         "=Ejec1FWD_PRES|%",
-         "=Ejec1FWD_SPD|%",
-         "=Ejec2FWD_SPD|%",
+         "=Ejec1FWD_PRES,~>\\s*PEF$|%",
+         "=Ejec1FWD_SPD,~>\\s*VF1$|%",
+         "=Ejec2FWD_SPD,~>\\s*VF2$|%",
          "~>\\s*VF3$|%"
         ],
         [
@@ -44,8 +50,8 @@
          ""
         ],
         [
-         "=Ejec1FWD_POS|mm",
-         "=Ejec2FWD_POS|mm",
+         "=Ejec1FWD_POS,~>\\s*LS31A$|mm",
+         "=Ejec2FWD_POS,~>\\s*LS31B$|mm",
          "~>\\s*LS31$|mm",
          ""
         ],
@@ -56,8 +62,8 @@
          ""
         ],
         [
-         "=EjecBwd_PRES|%",
-         "=EjecBwd_SPD|%",
+         "=EjecBwd_PRES,~>\\s*PER$|%",
+         "=EjecBwd_SPD,~>\\s*VR1$|%",
          "~VR2|%",
          ""
         ],
@@ -68,7 +74,7 @@
          ""
         ],
         [
-         "=EjecBwd_POS|mm",
+         "=EjecBwd_POS,~>\\s*LS32A$|mm",
          "~LS32$|mm",
          "",
          ""
@@ -94,10 +100,10 @@
          "#PCH"
         ],
         [
-         "=ClsHiSpd1_SPD|%",
-         "=ClsHiSpd2_SPD|%",
-         "=MoldProt_PRES|kgf",
-         "=ClsHiPres_PRES|kgf"
+         "=ClsHiSpd1_SPD,~>\\s*VC1$|%",
+         "=ClsHiSpd2_SPD,~>\\s*VC2$|%",
+         "=MoldProt_PRES,~>\\s*PCL$|kgf",
+         "=ClsHiPres_PRES,~>\\s*PCH$|kgf"
         ],
         [
          "#LS2B",
@@ -106,22 +112,24 @@
          "#PCL time"
         ],
         [
-         "=ClsHiSpd1_ENDPOS|mm",
-         "=ClsHiSpd2_ENDPOS|mm",
-         "=MoldProt_ENDPOS|mm",
+         "=ClsHiSpd1_ENDPOS,~>\\s*LS2B$|mm",
+         "=ClsHiSpd2_ENDPOS,~>\\s*LS2A$|mm",
+         "=MoldProt_ENDPOS,~>\\s*LS2$|mm",
          "~PCL( \\(upper box\\)| time)|s"
         ],
         [
          "#VO3",
          "#VO2",
          "#VO1",
-         "#POH"
+         "#POH",
+         "#Start slow"
         ],
         [
-         "=EndSlow_SPD|%",
-         "=HiSpd3rd_SPD|%",
-         "=HiSpd2nd_SPD|%",
-         "=StartSlow_PRES|kgf"
+         "=EndSlow_SPD,~>\\s*VO3$|%",
+         "=HiSpd3rd_SPD,~>\\s*VO2$|%",
+         "=HiSpd2nd_SPD,~>\\s*VO1$|%",
+         "=StartSlow_PRES,~>\\s*POH$|kgf",
+         "=StartSlow_SPD|%"
         ],
         [
          "#LS3",
@@ -130,10 +138,10 @@
          "#LS3M"
         ],
         [
-         "=EndSlow_ENDPOS|mm",
-         "=HiSpd3rd_ENDPOS|mm",
-         "=HiSpd2nd_ENDPOS|mm",
-         "=StartSlow_ENDPOS|mm"
+         "=EndSlow_ENDPOS,~>\\s*LS3$|mm",
+         "=HiSpd3rd_ENDPOS,~>\\s*LS3B$|mm",
+         "=HiSpd2nd_ENDPOS,~>\\s*LS3A$|mm",
+         "=StartSlow_ENDPOS,~>\\s*LS3M$|mm"
         ],
         [
          "Int.Time",
@@ -142,6 +150,42 @@
          "=ClampForce"
         ]
        ]
+      },
+      {
+       "t": "Mold — stage pressures (from setting sheets)",
+       "span": 7,
+       "optional": true,
+       "rows": [
+        [
+         "#Close 1",
+         "#Close 2",
+         "#Prot. speed",
+         "#"
+        ],
+        [
+         "=ClsHiSpd1_PRES|kgf",
+         "=ClsHiSpd2_PRES|kgf",
+         "=MoldProt_SPD|%",
+         "=ClsHiPres_SPD|%"
+        ],
+        [
+         "#Open 3",
+         "#Open 2",
+         "#Open 1",
+         ""
+        ],
+        [
+         "=EndSlow_PRES|kgf",
+         "=HiSpd3rd_PRES|kgf",
+         "=HiSpd2nd_PRES|kgf",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp( closing| opening)?|Ejector|Mold( Data)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Ejector)"
@@ -318,6 +362,11 @@
        "t": "Core sequence",
        "span": 12,
        "ms": "^Core > CR\\d"
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core( [AB]| table)?|Air blow) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence|Air ?Bl\\w*|Air(?! ?mou?ld)|Screw Ejector)"
@@ -335,8 +384,8 @@
          "#PH1"
         ],
         [
-         "=Hold1_TIME|s",
-         "=Hold1_PRES|kgf"
+         "=Hold1_TIME,~>\\s*PH1Time$|s",
+         "=Hold1_PRES,~>\\s*PH1$|kgf"
         ],
         [
          "~PH1 ?TIME.*(2nd|second)|s",
@@ -347,27 +396,27 @@
          "#PH2"
         ],
         [
-         "=Hold2_TIME|s",
-         "=Hold2_PRES|kgf"
+         "=Hold2_TIME,~>\\s*PH2Time$|s",
+         "=Hold2_PRES,~>\\s*PH2$|kgf"
         ],
         [
          "~PH2 ?TIME.*(2nd|second)|s",
          ""
         ],
         [
-         "",
+         "#PH3Time",
          "#PH3"
         ],
         [
-         "",
-         "=Hold3_PRES|kgf"
+         "=Hold3_TIME,~>\\s*PH3 ?Time$|s",
+         "=Hold3_PRES,~>\\s*PH3$|kgf"
         ],
         [
          "#VH",
          ""
         ],
         [
-         "=Hold1_SPD|%",
+         "=Hold1_SPD,=Hold2_SPD,=Hold3_SPD,~>\\s*VH$|%",
          ""
         ]
        ]
@@ -377,16 +426,16 @@
        "span": 6,
        "rows": [
         [
-         "",
+         "#IP4",
          "#IP3",
          "#IP2",
          "#IP1"
         ],
         [
-         "",
-         "=Inj3_PRES|%",
-         "=Inj2_PRES|%",
-         "=Inj1_PRES|%"
+         "=Inj4_PRES,~>\\s*IP4$|%",
+         "=Inj3_PRES,~>\\s*IP3$|%",
+         "=Inj2_PRES,~>\\s*IP2$|%",
+         "=Inj1_PRES,~>\\s*IP1$|%"
         ],
         [
          "#IV4",
@@ -395,10 +444,10 @@
          "#IV1"
         ],
         [
-         "=Inj4_SPD|%",
-         "=Inj3_SPD|%",
-         "=Inj2_SPD|%",
-         "=Inj1_SPD|mm/s"
+         "=Inj4_SPD,~>\\s*IV4$|%",
+         "=Inj3_SPD,~>\\s*IV3$|%",
+         "=Inj2_SPD,~>\\s*IV2$|%",
+         "=Inj1_SPD,~>\\s*IV1$|mm/s"
         ],
         [
          "#LS4D",
@@ -407,10 +456,41 @@
          "#LS4A"
         ],
         [
-         "=Inj4_ENDPOS|mm",
-         "=Inj3_ENDPOS|mm",
-         "=Inj2_ENDPOS|mm",
-         "=Inj1_ENDPOS|mm"
+         "=Inj4_ENDPOS,~>\\s*LS4D$|mm",
+         "=Inj3_ENDPOS,~>\\s*LS4C$|mm",
+         "=Inj2_ENDPOS,~>\\s*LS4B$|mm",
+         "=Inj1_ENDPOS,~>\\s*LS4A$|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Injection stages 5-7",
+       "span": 6,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#7",
+         "#6",
+         "#5"
+        ],
+        [
+         "Pre.",
+         "=Inj7_PRES|kgf",
+         "=Inj6_PRES|kgf",
+         "=Inj5_PRES|kgf"
+        ],
+        [
+         "IV",
+         "=Inj7_SPD|%",
+         "=Inj6_SPD|%",
+         "=Inj5_SPD|%"
+        ],
+        [
+         "LS",
+         "=Inj7_ENDPOS|mm",
+         "=Inj6_ENDPOS|mm",
+         "=Inj5_ENDPOS|mm"
         ]
        ]
       },
@@ -476,9 +556,9 @@
         ],
         [
          "~VSB1|%",
-         "=Charge1_SPD",
-         "=Charge2_SPD",
-         "=Charge3_SPD",
+         "=Charge1_SPD,~>\\s*RPM1$",
+         "=Charge2_SPD,~>\\s*RPM2$",
+         "=Charge3_SPD,~>\\s*RPM3$",
          "~VSB2|%"
         ],
         [
@@ -497,10 +577,29 @@
         ],
         [
          "~L10A|mm",
-         "=Charge1_EndPos|mm",
-         "=Charge2_EndPos|mm",
-         "=Charge3_EndPos|mm",
-         "=Suckback|mm"
+         "=Charge1_EndPos,~>\\s*LS5B$|mm",
+         "=Charge2_EndPos,~>\\s*LS5A$|mm",
+         "=Charge3_EndPos,~>\\s*LS5$|mm",
+         "=Suckback,~>\\s*L10B$|Charge > SUCK ?BACK$|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Charge pressure (from setting sheets)",
+       "span": 4,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Pres.",
+         "=Charge1_PRES",
+         "=Charge2_PRES",
+         "=Charge3_PRES"
         ]
        ]
       },
@@ -518,13 +617,18 @@
         ],
         [
          "Pos. 2",
-         "~POS\\.? ?2|mm"
+         "=VP_Pos,~POS\\.? ?2|mm"
         ],
         [
          "Fill 3",
          "~FIL+ ?3|s"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Charge|Injection|Hold|Transfer) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
@@ -545,6 +649,13 @@
          "#Hi_ALM"
         ],
         [
+         "HE",
+         "~HE-? ?Set ?Val|°C",
+         "~HE-? ?Pre ?Heat",
+         "~HE-? ?Low",
+         "~HE-? ?Hi"
+        ],
+        [
          "NHZ",
          "=Temp_Nozzle|°C",
          "~(HNZ|NHZ) Pre[ _]?Heat",
@@ -553,31 +664,50 @@
         ],
         [
          "H1Z",
-         "=Temp_Zone1|°C",
+         "=Temp_Zone1,~>\\s*H1Z SET ?V(al(ue)?)?$|°C",
          "~H1Z Pre[ _]?Heat",
          "~H1Z Low",
          "~H1Z Hi"
         ],
         [
          "H2Z",
-         "=Temp_Zone2|°C",
+         "=Temp_Zone2,~>\\s*H2Z SET ?V(al(ue)?)?$|°C",
          "~H2Z Pre[ _]?Heat",
          "~H2Z Low",
          "~H2Z Hi"
         ],
         [
          "H3Z",
-         "=Temp_Zone3|°C",
+         "=Temp_Zone3,~>\\s*H3Z SET ?V(al(ue)?)?$|°C",
          "~H3Z Pre[ _]?Heat",
          "~H3Z Low",
          "~H3Z Hi"
         ],
         [
          "H4Z",
-         "=Temp_Zone4|°C",
+         "=Temp_Zone4,~>\\s*H4Z SET ?V(al(ue)?)?$|°C",
          "~H4Z Pre[ _]?Heat",
          "~H4Z Low",
          "~H4Z Hi"
+        ]
+       ]
+      },
+      {
+       "t": "Heater zones 5-6 (from setting sheets)",
+       "span": 4,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#SetValue"
+        ],
+        [
+         "H5Z",
+         "=Temp_Zone5,~>\\s*H5Z SET ?V(al(ue)?)?$|°C"
+        ],
+        [
+         "H6Z",
+         "=Temp_Zone6,~>\\s*H6Z SET ?V(al(ue)?)?$|°C"
         ]
        ]
       },
@@ -638,6 +768,11 @@
          "~(H4_FAN )?5/6$"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
@@ -673,8 +808,8 @@
          "#PH1"
         ],
         [
-         "=Hold1_TIME|s",
-         "=Hold1_PRES|kgf"
+         "=Hold1_TIME,~>\\s*PH1Time$|s",
+         "=Hold1_PRES,~>\\s*PH1$|kgf"
         ],
         [
          "~PH1 ?TIME.*(2nd|second)|s",
@@ -685,27 +820,27 @@
          "#PH2"
         ],
         [
-         "=Hold2_TIME|s",
-         "=Hold2_PRES|kgf"
+         "=Hold2_TIME,~>\\s*PH2Time$|s",
+         "=Hold2_PRES,~>\\s*PH2$|kgf"
         ],
         [
          "~PH2 ?TIME.*(2nd|second)|s",
          ""
         ],
         [
-         "",
+         "#PH3Time",
          "#PH3"
         ],
         [
-         "",
-         "=Hold3_PRES|kgf"
+         "=Hold3_TIME,~>\\s*PH3 ?Time$|s",
+         "=Hold3_PRES,~>\\s*PH3$|kgf"
         ],
         [
          "#VH",
          ""
         ],
         [
-         "=Hold1_SPD|%",
+         "=Hold1_SPD,=Hold2_SPD,=Hold3_SPD,~>\\s*VH$|%",
          ""
         ]
        ]
@@ -751,17 +886,48 @@
         ],
         [
          "",
-         "=Inj4_ENDPOS|mm",
-         "=Inj3_ENDPOS|mm",
-         "=Inj2_ENDPOS|mm",
-         "=Inj1_ENDPOS|mm"
+         "=Inj4_ENDPOS,~>\\s*LS4$|mm",
+         "=Inj3_ENDPOS,~>\\s*LS4C$|mm",
+         "=Inj2_ENDPOS,~>\\s*LS4B$|mm",
+         "=Inj1_ENDPOS,~>\\s*LS4A$|mm"
         ],
         [
-         "1P1 (over 1V2)",
-         "~1P1 2nd",
-         "",
+         "1P1",
+         "~Injection > 1P1$|kgf",
+         "~1P1 2nd|kgf",
          "",
          ""
+        ]
+       ]
+      },
+      {
+       "t": "Injection stages 5-7",
+       "span": 6,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#7",
+         "#6",
+         "#5"
+        ],
+        [
+         "Pre.",
+         "=Inj7_PRES|kgf",
+         "=Inj6_PRES|kgf",
+         "=Inj5_PRES|kgf"
+        ],
+        [
+         "IV",
+         "=Inj7_SPD|%",
+         "=Inj6_SPD|%",
+         "=Inj5_SPD|%"
+        ],
+        [
+         "LS",
+         "=Inj7_ENDPOS|mm",
+         "=Inj6_ENDPOS|mm",
+         "=Inj5_ENDPOS|mm"
         ]
        ]
       },
@@ -827,9 +993,9 @@
         ],
         [
          "~VSB1|%",
-         "=Charge1_SPD",
-         "=Charge2_SPD",
-         "=Charge3_SPD",
+         "=Charge1_SPD,~>\\s*RPM1$",
+         "=Charge2_SPD,~>\\s*RPM2$",
+         "=Charge3_SPD,~>\\s*RPM3$",
          "~VSB2|%"
         ],
         [
@@ -848,10 +1014,29 @@
         ],
         [
          "~L10A|mm",
-         "=Charge1_EndPos|mm",
-         "=Charge2_EndPos|mm",
-         "=Charge3_EndPos|mm",
-         "=Suckback|mm"
+         "=Charge1_EndPos,~>\\s*LS5B$|mm",
+         "=Charge2_EndPos,~>\\s*LS5A$|mm",
+         "=Charge3_EndPos,~>\\s*LS5$|mm",
+         "=Suckback,~>\\s*L10B$|Charge > SUCK ?BACK$|mm"
+        ]
+       ]
+      },
+      {
+       "t": "Charge pressure (from setting sheets)",
+       "span": 4,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#1",
+         "#2",
+         "#3"
+        ],
+        [
+         "Pres.",
+         "=Charge1_PRES",
+         "=Charge2_PRES",
+         "=Charge3_PRES"
         ]
        ]
       },
@@ -869,13 +1054,18 @@
         ],
         [
          "Pos. 2",
-         "~POS\\.? ?2|mm"
+         "=VP_Pos,~POS\\.? ?2|mm"
         ],
         [
          "Fill 3",
          "~FIL+ ?3|s"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection( unit)?|Charge|Hold|Transfer) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Injection unit|Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
@@ -888,6 +1078,12 @@
        "t": "Ejector",
        "span": 5,
        "rows": [
+        [
+         "Ejector",
+         "~Ejector > (EJECTOR|on/off)$",
+         "",
+         ""
+        ],
         [
          "Count",
          "=EjectorCount",
@@ -907,9 +1103,9 @@
          "#VF3"
         ],
         [
-         "=Ejec1FWD_PRES|%",
-         "=Ejec1FWD_SPD|%",
-         "=Ejec2FWD_SPD|%",
+         "=Ejec1FWD_PRES,~>\\s*PEF$|%",
+         "=Ejec1FWD_SPD,~>\\s*VF1$|%",
+         "=Ejec2FWD_SPD,~>\\s*VF2$|%",
          "~>\\s*VF3$|%"
         ],
         [
@@ -919,8 +1115,8 @@
          ""
         ],
         [
-         "=Ejec1FWD_POS|mm",
-         "=Ejec2FWD_POS|mm",
+         "=Ejec1FWD_POS,~>\\s*LS31A$|mm",
+         "=Ejec2FWD_POS,~>\\s*LS31B$|mm",
          "~>\\s*LS31$|mm",
          ""
         ],
@@ -931,8 +1127,8 @@
          ""
         ],
         [
-         "=EjecBwd_PRES|%",
-         "=EjecBwd_SPD|%",
+         "=EjecBwd_PRES,~>\\s*PER$|%",
+         "=EjecBwd_SPD,~>\\s*VR1$|Ejector > PER VF2$|%",
          "~VR2|%",
          ""
         ],
@@ -943,7 +1139,7 @@
          ""
         ],
         [
-         "=EjecBwd_POS|mm",
+         "=EjecBwd_POS,~>\\s*LS32A$|mm",
          "~LS32$|mm",
          "",
          ""
@@ -969,10 +1165,10 @@
          "#PCH"
         ],
         [
-         "=ClsHiSpd1_SPD|%",
-         "=ClsHiSpd2_SPD|%",
-         "=MoldProt_PRES|kgf",
-         "=ClsHiPres_PRES|kgf"
+         "=ClsHiSpd1_SPD,~>\\s*VC1$|%",
+         "=ClsHiSpd2_SPD,~>\\s*VC2$|%",
+         "=MoldProt_PRES,~>\\s*PCL$|kgf",
+         "=ClsHiPres_PRES,~>\\s*PCH$|kgf"
         ],
         [
          "#LS2B",
@@ -981,22 +1177,24 @@
          "#PCL time"
         ],
         [
-         "=ClsHiSpd1_ENDPOS|mm",
-         "=ClsHiSpd2_ENDPOS|mm",
-         "=MoldProt_ENDPOS|mm",
+         "=ClsHiSpd1_ENDPOS,~>\\s*LS2B$|mm",
+         "=ClsHiSpd2_ENDPOS,~>\\s*LS2A$|mm",
+         "=MoldProt_ENDPOS,~>\\s*LS2$|mm",
          "~PCL( \\(upper box\\)| time)|s"
         ],
         [
          "#VO3",
          "#VO2",
          "#VO1",
-         "#POH"
+         "#POH",
+         "#Start slow"
         ],
         [
-         "=EndSlow_SPD|%",
-         "=HiSpd3rd_SPD|%",
-         "=HiSpd2nd_SPD|%",
-         "=StartSlow_PRES|kgf"
+         "=EndSlow_SPD,~>\\s*VO3$|%",
+         "=HiSpd3rd_SPD,~>\\s*VO2$|%",
+         "=HiSpd2nd_SPD,~>\\s*VO1$|%",
+         "=StartSlow_PRES,~>\\s*POH$|kgf",
+         "=StartSlow_SPD|%"
         ],
         [
          "#LS3",
@@ -1005,10 +1203,10 @@
          "#LS3M"
         ],
         [
-         "=EndSlow_ENDPOS|mm",
-         "=HiSpd3rd_ENDPOS|mm",
-         "=HiSpd2nd_ENDPOS|mm",
-         "=StartSlow_ENDPOS|mm"
+         "=EndSlow_ENDPOS,~>\\s*LS3$|mm",
+         "=HiSpd3rd_ENDPOS,~>\\s*LS3B$|mm",
+         "=HiSpd2nd_ENDPOS,~>\\s*LS3A$|mm",
+         "=StartSlow_ENDPOS,~>\\s*LS3M$|mm"
         ],
         [
          "Int.Time",
@@ -1017,6 +1215,42 @@
          "=ClampForce"
         ]
        ]
+      },
+      {
+       "t": "Mold — stage pressures (from setting sheets)",
+       "span": 7,
+       "optional": true,
+       "rows": [
+        [
+         "#Close 1",
+         "#Close 2",
+         "#Prot. speed",
+         "#"
+        ],
+        [
+         "=ClsHiSpd1_PRES|kgf",
+         "=ClsHiSpd2_PRES|kgf",
+         "=MoldProt_SPD|%",
+         "=ClsHiPres_SPD|%"
+        ],
+        [
+         "#Open 3",
+         "#Open 2",
+         "#Open 1",
+         ""
+        ],
+        [
+         "=EndSlow_PRES|kgf",
+         "=HiSpd3rd_PRES|kgf",
+         "=HiSpd2nd_PRES|kgf",
+         ""
+        ]
+       ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp( closing| opening)?|Ejector|Mold( Data)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue|Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
@@ -1042,7 +1276,7 @@
         [
          "1 In",
          "~Core 1 In selector",
-         "~Core 1 In mode",
+         "~Core 1 In mode|Core > 1 In Mode$",
          "~Core 1 In delay|s",
          "=Core1_In_TIME|s",
          "=Core1_In_SPD|%",
@@ -1052,7 +1286,7 @@
         [
          "1 Out",
          "~Core 1 Out selector",
-         "~Core 1 Out mode",
+         "~Core 1 Out mode|Core > 1 Out Mode$",
          "~Core 1 Out delay|s",
          "=Core1_Out_TIME|s",
          "=Core1_Out_SPD|%",
@@ -1062,7 +1296,7 @@
         [
          "2 In",
          "~Core 2 In selector",
-         "~Core 2 In mode",
+         "~Core 2 In mode|Core > 2 In Mode$",
          "~Core 2 In delay|s",
          "=Core2_In_TIME|s",
          "=Core2_In_SPD|%",
@@ -1072,7 +1306,7 @@
         [
          "2 Out",
          "~Core 2 Out selector",
-         "~Core 2 Out mode",
+         "~Core 2 Out mode|Core > 2 Out Mode$",
          "~Core 2 Out delay|s",
          "=Core2_Out_TIME|s",
          "=Core2_Out_SPD|%",
@@ -1082,7 +1316,7 @@
         [
          "3 In",
          "~Core 3 In selector",
-         "~Core 3 In mode",
+         "~Core 3 In mode|Core > 3 In Mode$",
          "~Core 3 In delay|s",
          "~Core 3 In Timer|s",
          "~Core 3 In Spd|%",
@@ -1092,7 +1326,7 @@
         [
          "3 Out",
          "~Core 3 Out selector",
-         "~Core 3 Out mode",
+         "~Core 3 Out mode|Core > 3 Out Mode$",
          "~Core 3 Out delay|s",
          "~Core 3 Out Timer|s",
          "~Core 3 Out Spd|%",
@@ -1102,7 +1336,7 @@
         [
          "4 In",
          "~Core 4 In selector",
-         "~Core 4 In mode",
+         "~Core 4 In mode|Core > 4 In Mode$",
          "~Core 4 In delay|s",
          "~Core 4 In Timer|s",
          "~Core 4 In Spd|%",
@@ -1112,12 +1346,44 @@
         [
          "4 Out",
          "~Core 4 Out selector",
-         "~Core 4 Out mode",
+         "~Core 4 Out mode|Core > 4 Out Mode$",
          "~Core 4 Out delay|s",
          "~Core 4 Out Timer|s",
          "~Core 4 Out Spd|%",
          "~Core 4 Out Pre|k",
          "~Core 4 Out ADV"
+        ]
+       ]
+      },
+      {
+       "t": "Core positions and counts (from setting sheets)",
+       "span": 6,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#Pos. mm",
+         "#Count"
+        ],
+        [
+         "1 In",
+         "=Core1_In_POS",
+         "=Core1_In_COUNT"
+        ],
+        [
+         "1 Out",
+         "=Core1_Out_POS",
+         "=Core1_Out_COUNT"
+        ],
+        [
+         "2 In",
+         "=Core2_In_POS",
+         "=Core2_In_COUNT"
+        ],
+        [
+         "2 Out",
+         "=Core2_Out_POS",
+         "=Core2_Out_COUNT"
         ]
        ]
       },
@@ -1150,6 +1416,11 @@
          "~Core( Puller)? > Out$|Core B Out pos|mm"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core( [AB]| table| Puller)?|Air blow) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
@@ -1170,6 +1441,13 @@
          "#Hi_ALM"
         ],
         [
+         "HE",
+         "~HE-? ?Set ?Val|°C",
+         "~HE-? ?Pre ?Heat",
+         "~HE-? ?Low",
+         "~HE-? ?Hi"
+        ],
+        [
          "NHZ",
          "=Temp_Nozzle|°C",
          "~(HNZ|NHZ) Pre[ _]?Heat",
@@ -1178,52 +1456,66 @@
         ],
         [
          "H1Z",
-         "=Temp_Zone1|°C",
+         "=Temp_Zone1,~>\\s*H1Z SET ?V(al(ue)?)?$|°C",
          "~H1Z Pre[ _]?Heat",
          "~H1Z Low",
          "~H1Z Hi"
         ],
         [
          "H2Z",
-         "=Temp_Zone2|°C",
+         "=Temp_Zone2,~>\\s*H2Z SET ?V(al(ue)?)?$|°C",
          "~H2Z Pre[ _]?Heat",
          "~H2Z Low",
          "~H2Z Hi"
         ],
         [
          "H3Z",
-         "=Temp_Zone3|°C",
+         "=Temp_Zone3,~>\\s*H3Z SET ?V(al(ue)?)?$|°C",
          "~H3Z Pre[ _]?Heat",
          "~H3Z Low",
          "~H3Z Hi"
         ],
         [
          "H4Z",
-         "=Temp_Zone4|°C",
+         "=Temp_Zone4,~>\\s*H4Z SET ?V(al(ue)?)?$|°C",
          "~H4Z Pre[ _]?Heat",
          "~H4Z Low",
          "~H4Z Hi"
         ],
         [
          "H5Z",
-         "=Temp_Zone5|°C",
+         "=Temp_Zone5,~>\\s*H5Z SET ?V(al(ue)?)?$|°C",
          "~H5Z Pre[ _]?Heat",
          "~H5Z Low",
          "~H5Z Hi"
         ],
         [
          "H6Z",
-         "=Temp_Zone6|°C",
+         "=Temp_Zone6,~>\\s*H6Z SET ?V(al(ue)?)?$|°C",
          "~H6Z Pre[ _]?Heat",
          "~H6Z Low",
          "~H6Z Hi"
         ],
         [
          "H7Z",
-         "=Temp_Zone7|°C",
+         "=Temp_Zone7,~>\\s*H7Z SET ?V(al(ue)?)?$|°C",
          "~H7Z Pre[ _]?Heat",
          "~H7Z Low",
          "~H7Z Hi"
+        ],
+        [
+         "H8Z",
+         "=Temp_Zone8,~>\\s*H8Z SET ?V(al(ue)?)?$|°C",
+         "~H8Z Pre[ _]?Heat",
+         "~H8Z Low",
+         "~H8Z Hi"
+        ],
+        [
+         "H9Z",
+         "=Temp_Zone9,~>\\s*H9Z SET ?V(al(ue)?)?$|°C",
+         "~H9Z Pre[ _]?Heat",
+         "~H9Z Low",
+         "~H9Z Hi"
         ]
        ]
       },
@@ -1241,7 +1533,7 @@
         ],
         [
          "Temp_ALM",
-         "~Temp_ALM"
+         "~Temp[_ ]ALM$"
         ],
         [
          "V/V Out",
@@ -1262,8 +1554,45 @@
         [
          "Nozzle (M/C)",
          "~NOZZLE M/C"
+        ],
+        [
+         "Temp ALM Sel",
+         "~Temp[_ ]ALM Sel"
+        ],
+        [
+         "V/V Out Sel",
+         "~V/V Out Sel"
+        ],
+        [
+         "Warming Up",
+         "~Warming Up"
+        ],
+        [
+         "Heating schedule",
+         "~Heating Schedule( Sel)?$"
+        ],
+        [
+         "Schedule on",
+         "~Heating Schedule On"
+        ],
+        [
+         "Schedule off",
+         "~Heating Schedule Off"
+        ],
+        [
+         "T/C config card 1",
+         "~T/C CONFIG CARD #?1"
+        ],
+        [
+         "T/C config card 2",
+         "~T/C CONFIG CARD #?2"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
@@ -1355,6 +1684,18 @@
          ""
         ],
         [
+         "fac. [%]",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?nozzle",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 1$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 2$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 3$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 4$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 5$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 6$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 7$",
+         "~(Temperature|Barrel( temperature)?) > fac\\.? ?zone 8$"
+        ],
+        [
          "Lowering on",
          "~(Barrel temperature|Temperature) > Lowering on",
          "°C",
@@ -1403,6 +1744,11 @@
          "~Oil temperature (> )?\\+Tol"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature|Barrel( temperature)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -1571,18 +1917,18 @@
         ],
         [
          "stroke",
-         "=Ejec1FWD_POS",
-         "=Ejec2FWD_POS"
+         "=Ejec1FWD_POS,~Ejector > (FORWARD|OUT) STROKE 1$|Ejector > FORWARD row 1 col 1$",
+         "=Ejec2FWD_POS,~Ejector > (FORWARD|OUT) STROKE 2$|Ejector > FORWARD row 1 col 2$"
         ],
         [
          "speed",
-         "=Ejec1FWD_SPD",
-         "=Ejec2FWD_SPD"
+         "=Ejec1FWD_SPD,~Ejector > (FORWARD|OUT) SPEED 1$|Ejector > FORWARD row 2 col 1$",
+         "=Ejec2FWD_SPD,~Ejector > (FORWARD|OUT) SPEED 2$|Ejector > FORWARD row 2 col 2$"
         ],
         [
          "press.",
-         "=Ejec1FWD_PRES",
-         "=Ejec2FWD_PRES"
+         "=Ejec1FWD_PRES,~Ejector > (FORWARD|OUT) PRESS 1$|Ejector > FORWARD row 3 col 1$",
+         "=Ejec2FWD_PRES,~Ejector > (FORWARD|OUT) PRESS 2$|Ejector > FORWARD row 3 col 2$"
         ]
        ]
       },
@@ -1597,18 +1943,18 @@
         ],
         [
          "stroke",
-         "~Ejector retract (stage|segment) \\d stroke",
-         "=EjecBwd_POS"
+         "~Ejector retract (stage|segment) 1 stroke|Ejector > (RETRACT|IN) stroke 1$|Ejector > RETRACT row 1 col 1$",
+         "=EjecBwd_POS,~Ejector retract (stage|segment) 2 stroke|Ejector > (RETRACT|IN) stroke 2$|Ejector > RETRACT row 1 col 2$"
         ],
         [
          "speed",
-         "~Ejector retract (stage|segment) \\d speed",
-         "=EjecBwd_SPD"
+         "~Ejector retract (stage|segment) 1 speed|Ejector > (RETRACT|IN) speed 1$|Ejector > RETRACT row 2 col 1$",
+         "=EjecBwd_SPD,~Ejector retract (stage|segment) 2 speed|Ejector > (RETRACT|IN) speed 2$|Ejector > RETRACT row 2 col 2$"
         ],
         [
          "press.",
-         "~Ejector retract (stage|segment) \\d press",
-         "=EjecBwd_PRES"
+         "~Ejector retract (stage|segment) 1 press|Ejector > (RETRACT|IN) press 1$|Ejector > RETRACT row 3 col 1$",
+         "=EjecBwd_PRES,~Ejector retract (stage|segment) 2 press|Ejector > (RETRACT|IN) press 2$|Ejector > RETRACT row 3 col 2$"
         ]
        ]
       },
@@ -1667,6 +2013,11 @@
          "~Ej\\.? ?dwell"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp( unit| closing| opening)?|Ejector) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -1686,15 +2037,15 @@
         ],
         [
          "stroke [mm]",
-         "~(fwd|forward) stroke 1",
-         "~(fwd|forward) stroke 2",
-         "~(fwd|forward) stroke 3"
+         "~(fwd|forward) stroke\\D{0,8}1\\b",
+         "~(fwd|forward) stroke\\D{0,8}2\\b",
+         "~(fwd|forward) stroke\\D{0,8}3\\b"
         ],
         [
          "speed [%]",
-         "~(fwd|forward) speed 1",
-         "~(fwd|forward) speed 2",
-         "~(fwd|forward) speed 3"
+         "~(fwd|forward) speed\\D{0,8}1\\b",
+         "~(fwd|forward) speed\\D{0,8}2\\b",
+         "~(fwd|forward) speed\\D{0,8}3\\b"
         ],
         [
          "press. [bar]",
@@ -1716,15 +2067,15 @@
         ],
         [
          "stroke [mm]",
-         "~retr?act stroke 1",
-         "~retr?act stroke 2",
-         "~retr?act stroke 3"
+         "~retr?act stroke\\D{0,8}1\\b",
+         "~retr?act stroke\\D{0,8}2\\b",
+         "~retr?act stroke\\D{0,8}3\\b"
         ],
         [
          "speed [%]",
-         "~retr?act speed 1",
-         "~retr?act speed 2",
-         "~retr?act speed 3"
+         "~retr?act speed\\D{0,8}1\\b",
+         "~retr?act speed\\D{0,8}2\\b",
+         "~retr?act speed\\D{0,8}3\\b"
         ],
         [
          "press. [bar]",
@@ -1747,6 +2098,11 @@
          "~total retract"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection unit) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -1791,12 +2147,12 @@
         [
          "p(max) [bar]",
          "=Inj1_PRES",
-         "",
-         "",
-         "",
-         "",
-         "",
-         ""
+         "=Inj2_PRES",
+         "=Inj3_PRES",
+         "=Inj4_PRES",
+         "=Inj5_PRES",
+         "=Inj6_PRES",
+         "=Inj7_PRES"
         ]
        ]
       },
@@ -1835,6 +2191,10 @@
        "span": 4,
        "rows": [
         [
+         "Injection time [s]",
+         "~Injection > INJ(ECTION)? ?TIME$"
+        ],
+        [
          "Start strokedependent [mm]",
          "=VP_Pos,~Start strokedependent"
         ],
@@ -1843,6 +2203,11 @@
          "=Cooling,~Injection > Cooling time"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection|Hold(ing pressure)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -1895,6 +2260,16 @@
          "~column 6 bp|bp \\(col 6"
         ],
         [
+         "press. [bar]",
+         "",
+         "=Charge1_PRES",
+         "=Charge2_PRES",
+         "=Charge3_PRES",
+         "",
+         "",
+         ""
+        ],
+        [
          "max.press. [bar]",
          "~max\\.? ?press",
          "",
@@ -1919,6 +2294,11 @@
          "~decompression speed"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Charge|Metering) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -1939,7 +2319,9 @@
          "#delay [s]",
          "#Stop [mm]",
          "#Timer [s]",
-         "#Priority"
+         "#Priority",
+         "#Switch",
+         "#Robot"
         ],
         [
          "1",
@@ -1950,7 +2332,9 @@
          "~Core 1 (> )?set delay",
          "=Core1_In_POS,~CORE 1 SET STOP",
          "=Core1_In_TIME,~CORE 1 SET TIMER",
-         "~Core 1 (> )?(Priority set|set priority)|Core 1 priority"
+         "~Core 1 (> )?(Priority set|set priority)|Core 1 priority",
+         "~CORE 1 SET SWITCH|CORE 1 SWITCH$",
+         "~CORE 1 ROBOT"
         ],
         [
          "",
@@ -1961,7 +2345,9 @@
          "~Core 1 (> )?pull delay",
          "=Core1_Out_POS,~CORE 1 PULL STOP",
          "=Core1_Out_TIME,~CORE 1 PULL TIMER",
-         "~Core 1 (> )?(Priority pull|pull priority)"
+         "~Core 1 (> )?(Priority pull|pull priority)",
+         "~CORE 1 PULL SWITCH",
+         ""
         ],
         [
          "2",
@@ -1972,7 +2358,9 @@
          "~Core 2 (> )?set delay",
          "=Core2_In_POS,~CORE 2 SET STOP",
          "=Core2_In_TIME,~CORE 2 SET TIMER",
-         "~Core 2 (> )?(Priority set|set priority)|Core 2 priority"
+         "~Core 2 (> )?(Priority set|set priority)|Core 2 priority",
+         "~CORE 2 SET SWITCH|CORE 2 SWITCH$|CORE 2 SET/PULL",
+         "~CORE 2 ROBOT"
         ],
         [
          "",
@@ -1983,7 +2371,9 @@
          "~Core 2 (> )?pull delay",
          "=Core2_Out_POS,~CORE 2 PULL STOP",
          "=Core2_Out_TIME,~CORE 2 PULL TIMER",
-         "~Core 2 (> )?(Priority pull|pull priority)"
+         "~Core 2 (> )?(Priority pull|pull priority)",
+         "~CORE 2 PULL SWITCH",
+         ""
         ],
         [
          "Cycle",
@@ -1994,9 +2384,16 @@
          "",
          "",
          "",
+         "",
+         "",
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core( pull)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -2251,6 +2648,10 @@
        "span": 6,
        "rows": [
         [
+         "Input recommendations",
+         "~Process setup > Input recomm\\w*$"
+        ],
+        [
          "Max. speed [Upm]",
          "~Process setup > (Input recomm\\w* )?Max\\.? speed"
         ],
@@ -2317,6 +2718,11 @@
        "t": "Timer funktions",
        "span": 12,
        "rows": [
+        [
+         "Timer functions",
+         "~Program selection > Timer f[ue]nktions?$",
+         ""
+        ],
         [
          "Heaters ON / OFF",
          "~Program selection > (Timer )?Heaters ON ?/ ?OFF",
@@ -2444,6 +2850,11 @@
          "~Revision Control"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection( Set Up)?|Hold|Transfer|Molding Data 1) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Timers?|Times?|PC Monitor|Cycle)"
@@ -2519,6 +2930,11 @@
          "=Cooling|s"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Charge|Suckback) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg)"
@@ -2536,28 +2952,36 @@
          "#Fast 1",
          "#Fast 2",
          "#Fast 3",
-         "#Slow"
+         "#Slow",
+         "#Fast→Slow",
+         "#Clamp hi-pres."
         ],
         [
          "Posn. mm",
          "=ClsHiSpd1_ENDPOS",
          "=ClsHiSpd2_ENDPOS",
          "~Fast 3 end posn",
-         "=MoldProt_ENDPOS"
+         "=MoldProt_ENDPOS",
+         "=FastSlow_ENDPOS",
+         ""
         ],
         [
          "Speed %",
          "=ClsHiSpd1_SPD",
          "=ClsHiSpd2_SPD",
          "~Fast 3 speed",
-         "=MoldProt_SPD"
+         "=MoldProt_SPD",
+         "=FastSlow_SPD",
+         "=ClsHiPres_SPD"
         ],
         [
          "Pres. kN",
          "=ClsHiSpd1_PRES",
          "=ClsHiSpd2_PRES",
          "~Fast 3 pres",
-         "~Closing Slow pres"
+         "~Closing Slow pres",
+         "=FastSlow_PRES",
+         "=ClsHiPres_PRES"
         ]
        ]
       },
@@ -2624,6 +3048,11 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp( closing| opening)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
@@ -2673,6 +3102,11 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp\\.? Pres(sure)?\\.? Control) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(ing)? ?(pressure|pres\\b|pres\\.)|Clamping)"
@@ -2736,6 +3170,11 @@
          "~Barrel Warmth$"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature|Barrel) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
@@ -2827,6 +3266,11 @@
          "~CORE ACTION"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core( 1 - Core 2)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
@@ -2862,6 +3306,12 @@
          "=EjecBwd_PRES|%",
          "Return Speed",
          "=EjecBwd_SPD|%"
+        ],
+        [
+         "Ejector set",
+         "=EjectorSet",
+         "",
+         ""
         ]
        ]
       },
@@ -2886,6 +3336,12 @@
          "~Soft Start$",
          "Forward Speed",
          "=Ejec2FWD_SPD|%"
+        ],
+        [
+         "Forward Pres.",
+         "=Ejec2FWD_PRES|%",
+         "",
+         ""
         ]
        ]
       },
@@ -2904,6 +3360,11 @@
          "~AIR BLOW 2"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Ejector( - Air Blow|/Air Blast)?|Air blow) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
@@ -2952,6 +3413,11 @@
          "~Revision Control"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection( Set Up)?|Hold|Transfer|Molding Data 1) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Timers?|Times?|PC Monitor|Cycle)"
@@ -3027,6 +3493,11 @@
          "=Cooling|s"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Charge|Suckback) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg)"
@@ -3044,28 +3515,36 @@
          "#Fast 1",
          "#Fast 2",
          "#Fast 3",
-         "#Slow"
+         "#Slow",
+         "#Fast→Slow",
+         "#Clamp hi-pres."
         ],
         [
          "Posn. mm",
          "=ClsHiSpd1_ENDPOS",
          "=ClsHiSpd2_ENDPOS",
          "~Fast 3 end posn",
-         "=MoldProt_ENDPOS"
+         "=MoldProt_ENDPOS",
+         "=FastSlow_ENDPOS",
+         ""
         ],
         [
          "Speed %",
          "=ClsHiSpd1_SPD",
          "=ClsHiSpd2_SPD",
          "~Fast 3 speed",
-         "=MoldProt_SPD"
+         "=MoldProt_SPD",
+         "=FastSlow_SPD",
+         "=ClsHiPres_SPD"
         ],
         [
          "Pres. kN",
          "=ClsHiSpd1_PRES",
          "=ClsHiSpd2_PRES",
          "~Fast 3 pres",
-         "~Closing Slow pres"
+         "~Closing Slow pres",
+         "=FastSlow_PRES",
+         "=ClsHiPres_PRES"
         ]
        ]
       },
@@ -3132,6 +3611,11 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp( closing| opening)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
@@ -3181,6 +3665,11 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp\\.? Pres(sure)?\\.? Control) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(ing)? ?(pressure|pres\\b|pres\\.)|Clamping)"
@@ -3244,6 +3733,11 @@
          "~Barrel Warmth$"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature|Barrel) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil|Nozzle(?! Control))"
@@ -3335,6 +3829,11 @@
          "~CORE ACTION"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core( 1 - Core 2)?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
@@ -3394,6 +3893,12 @@
          "~Soft Start$",
          "Forward Speed",
          "=Ejec2FWD_SPD|%"
+        ],
+        [
+         "Forward Pres.",
+         "=Ejec2FWD_PRES|%",
+         "",
+         ""
         ]
        ]
       },
@@ -3412,6 +3917,11 @@
          "~AIR BLOW 2"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Ejector( - Air Blow|/Air Blast)?|Air blow) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
@@ -4071,6 +4581,14 @@
         [
          "Forward delay",
          "=Ejec1FWD_DELAY,~Forward delay|s"
+        ],
+        [
+         "2nd stage mm/s",
+         "=Ejec2FWD_SPD|mm/s"
+        ],
+        [
+         "2nd stage mm",
+         "=Ejec2FWD_POS|mm"
         ]
        ]
       },
@@ -4103,6 +4621,11 @@
          "~StepFwdDelay|s"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp|Ejector|Mold) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -4449,6 +4972,11 @@
        "t": "Core12Profile",
        "span": 12,
        "ms": "^Core12Profile"
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -4557,7 +5085,7 @@
         ],
         [
          "Inject Time",
-         "~Inject Time|s"
+         "=Inj1_TIME,=Inj2_TIME,=Inj3_TIME,~Inject Time|TIME \\(Inj|s"
         ],
         [
          "V/P Position",
@@ -4618,17 +5146,20 @@
          "Plast Stages",
          "~Plast Stages",
          "",
+         "",
          ""
         ],
         [
          "",
          "#Decomp1",
-         "#End",
+         "#Stage 1",
+         "#Stage 2",
          "#Decomp2"
         ],
         [
          "mm/s",
          "~Decomp1 velocity",
+         "",
          "",
          "~Decomp2 velocity"
         ],
@@ -4636,18 +5167,21 @@
          "rpm",
          "",
          "=Charge1_SPD",
+         "=Charge2_SPD",
          ""
         ],
         [
          "bar",
          "",
          "=BackPres1",
+         "=BackPres2",
          ""
         ],
         [
          "mm",
          "~Decomp1 position",
          "=Charge1_EndPos",
+         "=Charge2_EndPos",
          "~Decomp2 position"
         ]
        ]
@@ -4695,6 +5229,11 @@
          "~Cut off position|mm"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection|Charge|Hold) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -5039,6 +5578,25 @@
        ]
       },
       {
+       "t": "Heater zones 6-8 (from setting sheets)",
+       "span": 6,
+       "optional": true,
+       "rows": [
+        [
+         "Zone",
+         "#H6",
+         "#H7",
+         "#H8"
+        ],
+        [
+         "Set °C",
+         "=Temp_Zone6",
+         "=Temp_Zone7",
+         "=Temp_Zone8"
+        ]
+       ]
+      },
+      {
        "t": "Heater settings",
        "span": 6,
        "rows": [
@@ -5158,6 +5716,11 @@
          "~Hot runner \\(DME[^)]*\\) > setpoint"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature|Heater) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ]
     },
@@ -5399,6 +5962,11 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Clamp) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Clamp(?! ?(pressure|pres\\b|pres\\.))|Mold Operation|Mold(?! Condition| temp)|Mould(?! temp)|Sprue)"
@@ -5505,6 +6073,11 @@
          "=AirTime,~SPAirBlst Time|s"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Ejector(/Air Blast)?|Air blow) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld)|Nozzle(?! Control)|Adjust)"
@@ -5528,28 +6101,28 @@
          "Inject#1:",
          "=Inj1_PRES",
          "=Inj1_SPD",
-         "~Inject ?#?1 Time|s",
+         "=Inj1_TIME,~Inject ?#?1 Time|s",
          "=Inj1_ENDPOS"
         ],
         [
          "Inject#2:",
          "=Inj2_PRES",
          "=Inj2_SPD",
-         "~Inject ?#?2 Time|s",
+         "=Inj2_TIME,~Inject ?#?2 Time|s",
          "=Inj2_ENDPOS"
         ],
         [
          "Inject#3:",
          "=Inj3_PRES",
          "=Inj3_SPD",
-         "~Inject ?#?3 Time|s",
+         "=Inj3_TIME,~Inject ?#?3 Time|s",
          "=Inj3_ENDPOS"
         ],
         [
          "Inject#4:",
          "=Inj4_PRES",
          "=Inj4_SPD",
-         "~Inject ?#?4 Time|s",
+         "=Inj4_TIME,~Inject ?#?4 Time|s",
          "=Inj4_ENDPOS"
         ],
         [
@@ -5654,6 +6227,32 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "Charge 3 (older settings)",
+       "span": 5,
+       "optional": true,
+       "rows": [
+        [
+         "",
+         "#Back",
+         "#Pres",
+         "#Spd.",
+         "#End-Posn"
+        ],
+        [
+         "Charge3:",
+         "=BackPres3",
+         "=Charge3_PRES",
+         "=Charge3_SPD",
+         "=Charge3_EndPos"
+        ]
+       ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Injection( Set Up)?|Charge|Hold) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Injection(?! unit)|Inject(?!ion unit)|Hold|Holding|Molding Data|Transfer|Interrupt|Intr\\.? ?Spd|Fill|V-?P\\b|1Inje|Charge|Plasticiz\\w*|Metering|Suck ?back|Skbck|Decomp\\w*|Screw(?! Ejector)|Back ?Pres\\w*|2Chrg|Timers?|Times?|PC Monitor|Cycle)"
@@ -5785,6 +6384,11 @@
          ""
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Core( [AB])?) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Core\\w*|Notes > CORE|Over ?Flow|O/F|Sequence)"
@@ -5854,6 +6458,11 @@
          "=Temp_Nozzle,=NozzleExt1|°C"
         ]
        ]
+      },
+      {
+       "t": "More values on this screen (no fixed box yet)",
+       "span": 12,
+       "ms": "^(Temperature) > (?!.*(note|unlabel|written|label cell|\\braw\\b|margin|shorthand|typed|beside|below|left of|right of|header|\\bgrid\\b|SET BY|first cell))"
       }
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Temperature|Temp\\b|Barrel|Heating|Heater|Nozzle Control|Oil)"

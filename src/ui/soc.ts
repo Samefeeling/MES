@@ -394,7 +394,9 @@ function header(): string {
     : c.source === 'record' ? `Record ${c.record!.date}`
     : '';
   return `<header class="soc-head">${back}
-    <div class="soc-title" title="${escapeHtml(from)}"><span class="soc-die">Die <b>${escapeHtml(r.die)}</b><span class="soc-press">${escapeHtml(r.press)}</span></span><span class="soc-sub" title="${escapeHtml(product)}">${escapeHtml(colour)}</span></div>
+    <div class="soc-title" title="${escapeHtml(from)}"><span class="soc-die">Die <b>${escapeHtml(r.die)}</b></span><span class="soc-press" title="Press">${escapeHtml(r.press)}</span>${
+      colour ? `<span class="soc-colour" title="${escapeHtml(product || 'Colour')}">${escapeHtml(colour)}</span>` : ''
+    }</div>
     <nav class="soc-tabs" aria-label="SOC">${tabs
       .map(([k, l, n]) => `<button type="button" data-tab="${k}" class="${s.tab === k ? 'on' : ''}" ${editing && k !== 'setting' ? 'disabled' : ''}>${escapeHtml(l)}${n}</button>`)
       .join('')}</nav>

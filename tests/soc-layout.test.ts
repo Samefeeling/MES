@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { auxPages, carryOver, coreProfileAlias, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, unshownCols, unshownMs, withCalibrated, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, carryOver, coreProfileAlias, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, onceOf, unshownCols, unshownMs, withBundled, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
@@ -57,7 +57,7 @@ describe('SOC screen layouts', () => {
 
   it('draws the 320T Ejte and Air blocks side by side', () => {
     const pg = pagesFor(layouts, '320T').pages.find((p) => p.blocks.some((b) => b.t === '2Air'))!;
-    const spans = pg.blocks.map((b) => b.span ?? 12);
+    const spans = pg.blocks.filter((b) => !b.ms).map((b) => b.span ?? 12); // the catch-all list is drawn below, full width
     expect(spans.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(12);
   });
 
@@ -161,11 +161,17 @@ describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
     for (const c of cells(blocks).filter((c) => c.value)) expect(c.unit).toBe('');
   });
 
-  it('lays the calibrated pages over an older exported layouts.json', () => {
-    const old: SocLayouts = { ...layouts, calibrated: undefined, layouts: { ...layouts.layouts, '1300T': { ...layouts.layouts['1300T'], pages: layouts.layouts['1300T'].pages.map((p) => (p.tab === 'Core' ? { ...p, blocks: [] } : p)) } } };
-    const merged = withCalibrated(old, layouts);
-    expect(merged.layouts['1300T'].pages.find((p) => p.tab === 'Core')!.blocks.length).toBeGreaterThan(5);
-    expect(merged.layouts['1300T'].pages.find((p) => p.tab === 'Mold')).toBe(old.layouts['1300T'].pages.find((p) => p.tab === 'Mold'));
+  it('keeps the MES screens over an older exported layouts.json; the export only adds presses the MES does not know', () => {
+    const old: SocLayouts = {
+      ...layouts,
+      layouts: { ...layouts.layouts, Batt2: { ...layouts.layouts.Batt2, pages: [] }, NEW9: { brand: 'X', pages: [] } as never },
+    };
+    const merged = withBundled(old, layouts);
+    expect(merged.layouts.Batt2).toBe(layouts.layouts.Batt2);
+    expect(merged.layouts.NEW9).toBe(old.layouts.NEW9);
+    // the Batt2 values of the barrel and process setup screens land on their pages, not under Other
+    const view = { values: {}, ms: { 'Barrel temperature > Nozzle Tolerance +': ['30', 'C'], 'Process setup > Highest barreltemp.': ['290', 'C'], 'Program selection > Timer funktions': ['off'] } } as never;
+    expect(unshownMs(pagesFor(merged, 'Batt2').pages, view)).toEqual([]);
   });
 });
 
@@ -307,12 +313,32 @@ describe('SOC devices beside the press', () => {
 });
 
 describe('SOC screen values shown once, notes with the instructions', () => {
-  it('lists a paper-form value with no box on the press screens under Other, not on a screen', () => {
+  it('lists a value of a paper form of another machine under Other, not on a screen; a sheet name of a box goes in the box', () => {
     const view = { values: {}, ms: { '[Battenfeld-profile form] Injection unit > FORWARD stroke 1': ['20', 'mm'] as [string, string], 'Charge > SUCK BACK': ['5', 'mm'] as [string, string] } };
     const { pages } = pagesFor(layouts, 'Batt1');
     const shown = resolvePages(pages, view).flatMap((bl) => bl.flatMap((b) => b.rows.flat())).filter((c) => c.kind === 'value' && c.key.startsWith('ms:'));
-    expect(shown).toEqual([]);
-    expect(unshownMs(pages, view).sort()).toEqual(['Charge > SUCK BACK', '[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
+    expect(shown.map((c) => c.kind === 'value' && c.key)).toEqual(['ms:Charge > SUCK BACK']);
+    expect(unshownMs(pages, view)).toEqual(['[Battenfeld-profile form] Injection unit > FORWARD stroke 1']);
+  });
+  it('draws a block of boxes only some dies have only when one holds a value', () => {
+    const { pages } = pagesFor(layouts, 'Batt1');
+    const titles = (values: Record<string, number>) => resolvePages(pages, { values, ms: {} }).flat().map((b) => b.title);
+    expect(titles({ Inj1_SPD: 30 })).not.toContain('Injection stages 5-7');
+    expect(titles({ Inj1_SPD: 30, Inj5_SPD: 10 })).toContain('Injection stages 5-7');
+  });
+  it('takes a value written twice on a sheet as the value once', () => {
+    expect(onceOf('200/200')).toBe('200');
+    expect(onceOf('60//60')).toBe('60');
+    expect(onceOf('90 | 90')).toBe('90');
+    expect(onceOf('70/90')).toBe('70/90');
+  });
+  it('lists the readings of a screen without a fixed box on that screen, but not notes written beside the boxes', () => {
+    const { pages } = pagesFor(layouts, '550T');
+    const view = { values: {}, ms: { 'Clamp closing > Low pres. time': ['1.5', 's'], 'Clamp closing > note below LS2': ['x'] } } as never;
+    const blocks = resolvePages(pages, view);
+    const i = pages.findIndex((p) => p.tab === 'Mold\nOperation');
+    expect(cells(blocks[i]).map((c) => c.key)).toContain('ms:Clamp closing > Low pres. time');
+    expect(unshownMs(pages, view)).toEqual(['Clamp closing > note below LS2']);
   });
   it('puts packing and notes with the instructions, by category, and drops header dates', () => {
     const view = { values: {}, ms: { 'Packing > Bag': ['50 per bag'] as [string], 'Header > DATE': ['1/2/20'] as [string], 'Notes > check gate': ['yes'] as [string] } };

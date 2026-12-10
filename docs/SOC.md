@@ -16,9 +16,9 @@ in. The goal is one standard SOC per part number.
 
 ## The page
 
-One header: **← back**, **Die nnn** with the press and the colour (the
-`ActualColor` of `PMD_ProductDieColor` for the part; the full product name is
-in its tooltip), the tabs
+One header: **← back**, then on one line **Die nnn**, the press (solid tag)
+and the colour (outlined tag: the `ActualColor` of `PMD_ProductDieColor` for
+the part; the full product name is in its tooltip), the tabs
 **Setting / History / Photos**, and **Edit** on the right. Nothing else: the
 standard's status and revision are in the die title's tooltip, not on the page.
 
@@ -314,12 +314,30 @@ still needs the cross-press confirmation.
   on this screen" so the conflict is visible.
 - **Block widths** follow the layout's `span` (twelfths of the screen width),
   as on the press.
-- **Calibrated pages.** `calibrated` in `src/dal/soc-layouts.json` lists press
-  pages re-drawn from HMI photos in the MES (2026-12-09: 1300T *Core*;
-  2026-12-10: 1300T *Valve Gates* as the HMI's 12-sequence table, 320T
-  *3Inje* with Charge 1–2 only). These
-  pages are used even when `PMDSOC/Export/layouts.json` is older. Copy the file
-  to the SOC skill's `assets/hmi_layouts.json` so the lookup page agrees.
+- **The MES's screens win.** `src/dal/soc-layouts.json` is the template in
+  use for every press it has (`withBundled`); an exported
+  `PMDSOC/Export/layouts.json` only adds presses the MES does not know. (Until
+  2026-12-10 the export won except for the pages listed in `calibrated`, so an
+  older export put e.g. the Batt2 *Barrel temperature* (01) and *Process
+  setup* (10) values back under Other.) `calibrated` now only records which
+  pages were checked against HMI photos, and when: 2026-12-09 1300T *Core*;
+  2026-12-10 1300T *Valve Gates* (the HMI's 12-sequence table), 320T *3Inje*
+  (Charge 1–2). Copy the file to the SOC skill's `assets/hmi_layouts.json` so
+  the lookup page agrees.
+- **One reading, one box.** A `~` pattern takes a reading no other box shows
+  yet, so a pattern that fits stage 1 and stage 2 fills both boxes; the same
+  value read twice under two names (or written twice on a sheet, "200/200")
+  is shown once. A reading a box knows by name but with a different value
+  than the box shows is a **conflict** and stays under Other, where it can be
+  seen.
+- **Every page has a last list**, *More values on this screen (no fixed box
+  yet)*: readings of that screen's topic (e.g. `Clamp >` on the clamp page)
+  that no box takes. Notes written on a sheet (unlabelled, beside, below,
+  header, raw …) and readings of another machine's paper form (`[… form]`)
+  are not taken: they stay under Other.
+- **Boxes only some dies have** (`"optional": true` blocks, e.g. Batt1
+  injection stages 5–7, core positions/counts, stage pressures from setting
+  sheets) are drawn only when one of them holds a value.
 
 ## Columns the MES writes
 

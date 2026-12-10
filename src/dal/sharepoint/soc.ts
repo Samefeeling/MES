@@ -20,7 +20,7 @@ import type {
   SocWeather,
 } from '../../core/soc';
 import { isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socClaimFree, socDieKey } from '../../core/soc';
-import { withCalibrated, type SocLayouts } from '../../core/soc-layout';
+import { withBundled, type SocLayouts } from '../../core/soc-layout';
 import bundledLayouts from '../soc-layouts.json';
 import {
   SOC_VALUE_COLUMNS,
@@ -321,7 +321,7 @@ export class SharePointSoc extends SharePointRecords {
       try {
         const txt = await this.fetchSiteFile(`${this.socFolderPath}/Export/layouts.json`, 'SOC layouts');
         const j = JSON.parse(txt) as SocLayouts;
-        if (j && j.layouts && j.sheet) return withCalibrated(j, bundledLayouts as unknown as SocLayouts);
+        if (j && j.layouts && j.sheet) return withBundled(j, bundledLayouts as unknown as SocLayouts);
       } catch {
         /* not exported yet — the bundled copy */
       }

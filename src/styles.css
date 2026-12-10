@@ -1912,11 +1912,13 @@ table.col-resizing{user-select:none;cursor:col-resize}
 /* header: back · die and product · Setting / History / Photos · Edit */
 .soc-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px 16px;padding:4px 2px 12px;border-bottom:2px solid var(--theme-dark)}
 .soc-back{font-weight:700;color:var(--theme-dark);text-decoration:none;padding:10px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;min-height:48px;box-sizing:border-box;display:inline-flex;align-items:center}
-.soc-title{display:flex;flex-direction:column;min-width:0;line-height:1.15}
-.soc-die{font-size:15px;color:#475569;display:flex;align-items:baseline;gap:6px}
-.soc-die b{font-size:30px;font-weight:800;color:#0f172a;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.soc-press{font-size:13px;font-weight:700;color:var(--theme-dark);border:1px solid currentColor;border-radius:6px;padding:1px 7px;margin-left:4px;align-self:center}
-.soc-sub{font-size:14px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* one line, like the tag on the die: Die 280 · press · colour */
+.soc-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0;line-height:1}
+.soc-die{font-size:15px;font-weight:600;color:#475569;display:flex;align-items:baseline;gap:7px;white-space:nowrap}
+.soc-die b{font-size:32px;font-weight:800;color:#0f172a;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.soc-press,.soc-colour{display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box;padding:0 12px;border-radius:8px;font-size:16px;font-weight:700;white-space:nowrap}
+.soc-press{background:var(--theme-dark);color:#fff}
+.soc-colour{border:1.5px solid #94a3b8;background:#fff;color:#0f172a;max-width:22ch;overflow:hidden;text-overflow:ellipsis;display:inline-block;line-height:29px}
 .soc-tabs{display:inline-flex;padding:3px;gap:2px;border-radius:12px;background:#e2e8f0}
 .soc-tabs button{min-height:44px;padding:6px 20px;border:0;border-radius:9px;background:transparent;font:inherit;font-weight:700;font-size:15px;color:#334155;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .soc-tabs button.on{background:#fff;color:var(--theme-dark);box-shadow:0 1px 2px rgba(15,23,42,.18)}
@@ -1937,7 +1939,7 @@ a.soc-queue{text-decoration:underline}
 .soc-warn{background:#fff;border-left:4px solid #b45309;color:#1e293b}
 .soc-info{background:#fff}
 .soc-ret{background:#fff;border-left:4px solid #334155;font-weight:700}
-.soc-h{font-weight:800;margin:14px 0 6px;color:#334155}
+.soc-h{font-weight:800;font-size:17px;margin:14px 0 6px;color:#0f172a}
 .soc-mu{color:var(--mu);font-size:13px}
 .soc-si{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:6px 10px;margin-bottom:10px}
 .soc-si-row{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-bottom:1px solid #f1f5f9;border-left:4px solid transparent;font-size:16px}
@@ -1949,7 +1951,7 @@ a.soc-queue{text-decoration:underline}
 .soc-si-check .soc-pri{border-color:#94a3b8;color:#334155}
 .soc-cat{font-size:12px;color:var(--mu);min-width:70px}
 .soc-si-other{margin-top:6px;font-size:14px}
-.soc-sih{font-weight:600;font-size:15px;color:#1f2937;padding:2px 4px 6px}
+.soc-sih{font-weight:800;font-size:17px;color:#0f172a;padding:4px 4px 8px}
 .soc-sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px}
 .soc-sic{padding:4px 0 6px}
 .soc-sic h4{margin:2px 4px 2px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:#475569}

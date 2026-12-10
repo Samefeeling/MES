@@ -16,6 +16,9 @@ export interface SocLayoutBlock {
   ms?: string;
   meiki?: number;
   dyn?: { pre: string; max: number; min?: number; endLabel?: string; rows: Array<[string, string, string?]> };
+  /** Drawn only when one of its boxes holds a value (boxes that only some
+   *  dies' sheets have, e.g. a 5th-7th injection stage). */
+  optional?: boolean;
 }
 export interface SocLayoutPage {
   tab: string;
@@ -46,36 +49,18 @@ export interface SocLayouts {
   si_categories?: string[];
   /** Hot-runner modules always drawn (more when a standard has more zones). */
   hr_slots?: number;
-  /** Press → page tabs re-drawn from HMI photos in the MES copy; those pages
-   *  win over an exported layouts.json that does not have them yet. */
+  /** Press → page tabs re-drawn from HMI photos in the MES copy (a record of what was checked against photos, and when). */
   calibrated?: Record<string, string[]>;
 }
 
 /**
- * The exported layouts with the pages calibrated in the MES's own copy laid
- * over them (same tab of the same press), so a fix made from a photo shows
- * before the office PC's export catches up.
+ * The MES's own copy of the screens is the one in use: every fix made from
+ * HMI photos lives there. An exported layouts.json (office PC, lookup page)
+ * only adds presses the MES does not know yet, so an older export can never
+ * put screen values back under "Other".
  */
-export function withCalibrated(exported: SocLayouts, own: SocLayouts): SocLayouts {
-  const cal = own.calibrated ?? {};
-  if (!Object.keys(cal).length) return exported;
-  const layouts = { ...exported.layouts };
-  for (const [press, tabs] of Object.entries(cal)) {
-    const mine = own.layouts[press];
-    const theirs = layouts[press];
-    if (!mine) continue;
-    if (!theirs) {
-      layouts[press] = mine;
-      continue;
-    }
-    const pages = theirs.pages.map((pg) => (tabs.includes(pg.tab) ? mine.pages.find((m) => m.tab === pg.tab) ?? pg : pg));
-    for (const t of tabs) if (!pages.some((pg) => pg.tab === t)) {
-      const m = mine.pages.find((x) => x.tab === t);
-      if (m) pages.push(m);
-    }
-    layouts[press] = { ...theirs, pages };
-  }
-  return { ...exported, layouts, calibrated: cal };
+export function withBundled(exported: SocLayouts, own: SocLayouts): SocLayouts {
+  return { ...exported, ...own, layouts: { ...exported.layouts, ...own.layouts } };
 }
 
 /** What a screen is drawn from. */
@@ -180,6 +165,12 @@ export function coreProfileAlias(key: string): string | null {
   return f ? `${base} stage ${st[1]} ${f}` : null;
 }
 
+/** A value a sheet holds twice in one box ("200/200", "60//60", "90 | 90"): the value once. */
+export function onceOf(a: string): string {
+  const m = /^\s*([^/|]+?)\s*(?:\/\/?|\|)\s*([^/|]+?)\s*$/.exec(a);
+  return m && m[1] === m[2] ? m[1] : a;
+}
+
 class Resolver {
   constructor(
     readonly view: SocView,
@@ -187,6 +178,9 @@ class Resolver {
   ) {}
 
   private aliases: Map<string, string> | null = null;
+  /** Readings a box knows by name but that hold a different value than the
+   *  box shows: a conflict, left under "Other", never in a catch-all list. */
+  readonly conflicts = new Set<string>();
 
   /** Other names a screen value goes by (see coreProfileAlias). */
   private alias(k: string): string | undefined {
@@ -200,21 +194,23 @@ class Resolver {
     return this.aliases.get(k);
   }
 
-  ms(rxs: string): { key: string; v: string; u: string; note: string } | null {
+  ms(rxs: string, claim = true): { key: string; v: string; u: string; note: string } | null {
     let rx: RegExp;
     try {
       rx = new RegExp(rxs, 'i');
     } catch {
       return null;
     }
+    // one reading, one box: a value another box already shows is not taken
+    // again (a pattern that fits stage 1 and stage 2 gives each box its own);
     // the name as read first, then the name the screens know it by
     for (const pass of [0, 1]) {
       for (const k of Object.keys(this.view.ms)) {
-        if (MONITOR.test(k)) continue;
+        if (MONITOR.test(k) || this.used.has(k)) continue;
         const name = pass === 0 ? k : this.alias(k);
         if (!name || !rx.test(name)) continue;
         const a = normMsValue(this.view.ms[k]);
-        this.used.add(k);
+        if (claim) this.used.add(k);
         return { key: k, v: a[0] ?? '', u: a[1] ?? '', note: a[2] ?? '' };
       }
     }
@@ -236,11 +232,11 @@ class Resolver {
       }
       for (const k of Object.keys(this.view.ms)) {
         if (MONITOR.test(k) || this.used.has(k) || !(rx.test(k) || rx.test(this.alias(k) ?? '\0'))) continue;
-        const a = normMsValue(this.view.ms[k])[0] ?? '';
+        const a = onceOf(normMsValue(this.view.ms[k])[0] ?? '');
         if (a === v || (a !== '' && Number(a) === Number(v))) {
           this.used.add(k);
           out.push('ms:' + k);
-        }
+        } else if (a !== '') this.conflicts.add(k);
       }
     }
     return out;
@@ -278,6 +274,14 @@ class Resolver {
       if (v !== undefined && v !== '') {
         this.used.add('f:' + col);
         const also = this.sameOnScreen(parts, fmt(v));
+        // another column of this box with the same value (one box copied
+        // into several columns of a sheet): shown once, here
+        for (const o of parts) {
+          const oc = o.replace(/^=/, '');
+          if (o[0] === '~' || oc === col) continue;
+          const ov = this.view.values[oc];
+          if (ov !== undefined && ov !== '' && fmt(ov) === fmt(v)) also.push(oc);
+        }
         return { kind: 'value', key: col, value: fmt(v), unit: lu || unitOf(this.view, col), flag: this.view.flags?.[col], ...(also.length ? { also } : {}) };
       }
     }
@@ -287,7 +291,9 @@ class Resolver {
       if (r) {
         let value = r.v;
         if (/^(selected|ticked|checked)$/i.test(value)) value = r.key.split(' > ').pop()!.replace(/^Charge /, '');
-        return { kind: 'value', key: msKey(r.key), value, unit: okU(r.u) || lu, note: r.note || undefined };
+        // the same value read twice under names this box knows: shown once, here
+        const also = r.v === '' ? [] : this.sameOnScreen([t], r.v);
+        return { kind: 'value', key: msKey(r.key), value, unit: okU(r.u) || lu, note: r.note || undefined, ...(also.length ? { also } : {}) };
       }
     }
     return { kind: 'value', key: firstCol, value: '', unit: lu, flag: firstCol ? this.view.flags?.[firstCol] : undefined };
@@ -298,13 +304,13 @@ class Resolver {
     for (let i = 1; i <= max; i++) {
       if (fields.some((f) => this.view.values[`${pre}${i}_${f}`] !== undefined && this.view.values[`${pre}${i}_${f}`] !== '')) n = i;
     }
-    const m = this.ms(msrx);
+    const m = this.ms(msrx, false); // a count only: the box that shows it still takes it
     const k = m ? parseInt(m.v, 10) : NaN;
     return Math.max(n, Number.isNaN(k) ? 0 : Math.min(k, max));
   }
 
   meikiRows(): string[][] {
-    const nf = Math.max(this.segN('Inj', ['SPD', 'PRES', 'ENDPOS'], 10, 'Fill\\. Speed seg'), 1);
+    const nf = Math.max(this.segN('Inj', ['SPD', 'PRES', 'ENDPOS', 'TIME'], 10, 'Fill\\. Speed seg'), 1);
     const nh = Math.max(this.segN('Hold', ['SPD', 'PRES', 'TIME'], 5, 'Hold Pres\\. seg'), 1);
     const H: number[] = [];
     const F: number[] = [];
@@ -314,7 +320,7 @@ class Resolver {
       [''].concat(H.map((i) => `#Hold ${i}`), F.map((i) => `#${i}`)),
       ['Speed %'].concat(H.map((i) => `=Hold${i}_SPD`), F.map((i) => `=Inj${i}_SPD`)),
       ['  mode'].concat(H.map((i) => `~hold ${i} speed mode`), F.map((i) => `~stage ${i} speed mode`)),
-      ['Time s'].concat(H.map((i) => `=Hold${i}_TIME`), F.map((_, j) => (j === 0 ? '~fill time|s' : ''))),
+      ['Time s'].concat(H.map((i) => `=Hold${i}_TIME`), F.map((i, j) => (j === 0 ? `=Inj${i}_TIME,~fill time|s` : `=Inj${i}_TIME|s`))),
       ['Pressure MPa'].concat(H.map((i) => `=Hold${i}_PRES`), F.map((i) => `=Inj${i}_PRES`)),
       ['  mode'].concat(H.map((i) => `~hold ${i} pressure mode`), F.map((i) => `~stage ${i} pressure mode`)),
       ['Position mm'].concat(H.map((i) => `=Hold${i}_ENDPOS`), F.map((i) => `=Inj${i}_ENDPOS`)),
@@ -342,7 +348,7 @@ class Resolver {
     }
     const rows: string[][] = [];
     for (const k of Object.keys(this.view.ms)) {
-      if (MONITOR.test(k) || this.used.has(k) || !rx.test(k)) continue;
+      if (MONITOR.test(k) || this.used.has(k) || this.conflicts.has(k) || !rx.test(k)) continue;
       rows.push([k.split(' > ').slice(1).join(' > ') || k, '~^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$']);
     }
     return rows;
@@ -402,7 +408,9 @@ export function resolvePages(pages: readonly SocLayoutPage[], view: SocView): So
     p.blocks.forEach((b, i) => {
       if (b.ms) return;
       const rows = b.meiki ? r.meikiRows() : b.dyn ? r.dynRows(b.dyn) : b.rows ?? [];
-      res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
+      const cells = rows.map((row) => row.map((c) => r.cell(c)));
+      if (b.optional && !cells.some((row) => row.some((c) => c.kind === 'value' && c.value !== ''))) return;
+      res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: cells });
     }),
   );
   pages.forEach((p, pi) =>
