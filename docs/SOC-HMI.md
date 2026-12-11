@@ -115,7 +115,7 @@ by box and exits 1 on any difference.
 
 ## 4. Photo reading specification (read.json)
 
-Responsibilities: the **reader** (soc-sheet-digitizer skill, office PC) finds
+Responsibilities: the **reader** (soc-sheet-digitizer-v2 skill, office PC) finds
 the press and page, straightens the photo and reads each box; the **MES**
 validates the box IDs against the template, stores, resolves and draws. The
 MES never decides a position from a free label when a box ID is given.
@@ -152,13 +152,27 @@ MES never decides a position from a free label when a box ID is given.
 - Every observation gets exactly one disposition (box, device, note, excluded
   with reason, review) — `photoSnapshot().disposition`.
 
-Still to change **in the reader** (not in this repository, not changed here):
-`intake.py` readback to write v2 with `cellId` per box from
-`layout_ids.py` / the dictionary export; page identification from the
-template's page titles and buttons; perspective correction and per-box crop
-from template coordinates (needs `screenResolution` and box rectangles, which
-the templates do not have yet); `assets/hmi_layouts.json` kept identical to
-`src/dal/soc-layouts.json` (`soc:dictionary --check`).
+**Reader v2 (in this repository):** `.claude/skills/soc-sheet-digitizer-v2/`
+replaces the v1 skill. Its reading template `assets/hmi_templates.json` is
+generated from `src/dal/soc-layouts.json` (`npm run soc:dictionary --
+--skill …`) and tested against it (`tests/soc-digitizer-v2.test.ts`), so the
+reader, the stored data, the HMI and the lookup use one dictionary. Its helper
+`scripts/soc_v2.py` binds every reading to a box of the photo's page, refuses
+unknown IDs, boxes of another page, empty readings and unsure readings without
+a reason, and adds two optional fields: `pages` (photo → page or
+`DEVICE:<device>`) and `dictionary` (fingerprint read against). Device
+controller photos use `AUX.*` IDs (DME zones, external valve gates, nozzle
+heaters, robot); a device reading the MES cannot place on that press's device
+page goes to the review queue. Gas / Air mould controllers have no device IDs
+yet. The DAL turns a v2 `read.json` into v1 keys `label @ID` on load
+(`asReadResult`), so the intake and the readings list take both; `export-v1`
+writes the same for an MES build without v2 support.
+
+Still open in the reader: the v1 SharePoint transport (intake.py import /
+readback) is not in this repository and not replaced; perspective
+correction and per-box crops need `screenResolution` and box rectangles in
+the templates (not measured yet); page identification is done by the person
+or Claude reading the photo against `sheet`, not by an automatic classifier.
 
 ## 5. Values: which value a box shows
 

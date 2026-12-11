@@ -51,7 +51,13 @@ export interface SocReadV2 {
   readAt?: string;
   reader?: string;
   noSettings?: boolean;
+  /** Photos the reading covered (photos added later are read again). */
+  photos?: number;
   observations: SocObservationV2[];
+  /** Which page (or "DEVICE:<device>") each photo shows, as the reader identified it. */
+  pages?: Array<{ photo: string; pageId: string }>;
+  /** Fingerprint of the dictionary the reader read against (soc:dictionary). */
+  dictionary?: string;
   /** Pages the reader could not identify (photo → review, not guessed). */
   unknownPages?: Array<{ photo: string; note?: string }>;
 }
@@ -104,6 +110,8 @@ export function v2ToV1(r: SocReadV2, dictionary: Record<string, string> = {}): S
     ms[label] = note ? [o.status === 'unreadable' ? '' : o.value, o.unit ?? '', note] : o.unit ? [o.value, o.unit] : [o.value];
     if (o.status !== 'read') uncertain.push({ field: 'ms:' + label, note: o.quality ?? o.status });
   }
+  // A photo whose page could not be told stays traceable (review), never guessed.
+  for (const u of r.unknownPages ?? []) uncertain.push({ field: 'photo:' + u.photo, note: 'page not identified' + (u.note ? ': ' + u.note : '') });
   return {
     batchId: r.batchId,
     recordId: r.recordId ?? '',
@@ -112,8 +120,21 @@ export function v2ToV1(r: SocReadV2, dictionary: Record<string, string> = {}): S
     readAt: r.readAt ?? '',
     reader: r.reader ?? '',
     ...(r.noSettings ? { noSettings: true } : {}),
+    ...(r.photos !== undefined ? { photos: r.photos } : {}),
     record: { machine_specific: ms, uncertain },
   };
+}
+
+/**
+ * A read.json as stored beside the photos, in the form the intake and the
+ * readings list take: v2 (box IDs) is turned into v1 keys `label @ID`, so the
+ * ID decides the box; v1 passes through. Anything else is not a reading.
+ */
+export function asReadResult(raw: unknown, layouts?: SocLayouts | null): SocReadResult | null {
+  if (!raw || typeof raw !== 'object') return null;
+  if (isReadV2(raw)) return v2ToV1(raw, layouts?.params ?? {});
+  const r = raw as SocReadResult;
+  return r.record && typeof r.record === 'object' ? r : null;
 }
 
 /** The layer of a v1 reading (fields + screen values), as the intake reads it. */

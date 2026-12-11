@@ -77,6 +77,8 @@ export interface SocLayouts {
   /** Press name and the labels of its own page buttons (from the HMI photos). */
   /** `derived` = columns worked out from boxes on the screens (320T VP_Pos, Suckback): not listed under Other. */
   machines?: Record<string, { name?: string; nav?: string[]; derived?: Record<string, string> }>;
+  /** Parameter dictionary: permanent box ID → display label (never an identity). */
+  params?: Record<string, string>;
   /** Presses with a robot cell; `from` = the robot page shows from that date. */
   robot?: Record<string, { panel?: string; from?: string; brand?: string } | string>;
   /** Screen values that are notes, not settings: shown with the special instructions, by category. */

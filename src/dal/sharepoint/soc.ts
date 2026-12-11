@@ -22,6 +22,7 @@ import type {
 import { isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socClaimFree, socDieKey } from '../../core/soc';
 import { withBundled, type SocLayouts } from '../../core/soc-layout';
 import bundledLayouts from '../soc-layouts.json';
+import { asReadResult, isReadV2 } from '../../core/soc/photo-snapshot';
 import {
   SOC_VALUE_COLUMNS,
   eventFromRow,
@@ -499,7 +500,10 @@ export class SharePointSoc extends SharePointRecords {
     if (!this.socFolderPath) return null;
     try {
       const txt = await this.readSiteFile(`${this.socFolderPath}/${read.photosFolder}/read.json`, 'SOC reading');
-      return JSON.parse(txt) as SocReadResult;
+      const raw = JSON.parse(txt.replace(/^\uFEFF/, '')) as unknown;
+      // read.json v2 (soc-sheet-digitizer-v2) names every box by ID; the
+      // dictionary labels come from the same layouts the page draws.
+      return asReadResult(raw, isReadV2(raw) ? await this.getSocLayouts().catch(() => null) : null);
     } catch {
       return null;
     }

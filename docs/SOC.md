@@ -215,12 +215,16 @@ Photos reach PMDSOC two ways:
 1. The die setter takes the screens on the checklist (Photos tab). Photos
    are compressed to 2200 px on the long side, uploaded, then `job.json` is
    written and a `PMD_SOCRead` row is set to Waiting.
-2. **Now**: on the office PC, the `soc-sheet-digitizer` skill runs
-   `intake.py` (import → read → readback). It picks batches with `job.json`
-   whose photos no `read.json` covers yet (operator batches only after their
-   shift has ended), reads them with Claude in Claude Code and writes
-   `read.json` beside the photos. A batch with no setting screen gets
-   `intake.py nosettings "<folder>"` (read.json with `noSettings`).
+2. **Now**: on the office PC, Claude in Claude Code reads batches with
+   `job.json` whose photos no `read.json` covers yet (operator batches only
+   after their shift has ended) and writes `read.json` beside the photos.
+   The reading is done with the `soc-sheet-digitizer-v2` skill
+   (`.claude/skills/soc-sheet-digitizer-v2/`, replaces the v1
+   `soc-sheet-digitizer`): every value is written with its box ID from the
+   MES dictionary (read.json v2, or v1 `label @ID` via `export-v1`). A batch
+   with no setting screen gets `soc_v2.py nosettings` (`noSettings`). The v1
+   `intake.py` import / readback (moving files to and from SharePoint) is not
+   in this repository; its reading step is retired.
 3. **No review, plant-wide.** On the app's background beat (every 5 minutes,
    and when an iPad wakes) every device that may write (iPads, supervisor)
    lists the batches still Waiting (one `PMD_SOCRead` query) and looks for

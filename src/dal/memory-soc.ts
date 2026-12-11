@@ -18,6 +18,7 @@ import type {
 import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socClaimFree, socDieKey } from '../core/soc';
 import type { SocLayouts } from '../core/soc-layout';
 import { SocConflictError, type SocImportResult } from './types';
+import { asReadResult } from '../core/soc/photo-snapshot';
 import { instructionFromRow, recordFromRow, standardFromRow } from './soc-export';
 
 /** Demo die → the real die whose SOC data it borrows. */
@@ -176,7 +177,7 @@ export class MemorySocStore {
   }
 
   async getSocReadResult(read: SocRead): Promise<SocReadResult | null> {
-    return clone(this.readResults.get(read.batchId) ?? null);
+    return asReadResult(clone(this.readResults.get(read.batchId) ?? null), layouts as unknown as SocLayouts);
   }
 
   async updateSocRead(batchId: string, patch: Partial<Pick<SocRead, 'status' | 'reviewedBy' | 'reviewedAt' | 'eventId'>>): Promise<void> {
