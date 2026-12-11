@@ -1,0 +1,12 @@
+{
+  "_note": "Schema example only - NOT a real annotation (annotatedBy is empty, so it never counts). Real annotations live in $SOC_GOLDEN_DIR/expected.",
+  "machine": "Batt1",
+  "templateVersion": "v1",
+  "page": "VALVE_GATE_1",
+  "referencePhoto": "269/Batt1/2026-12-11 <job> <setter>/05.jpg",
+  "annotatedBy": "",
+  "annotatedAt": "",
+  "cells": [
+    { "id": "B1.VG.VG01_DLY_TIME", "block": 0, "row": 2, "column": 2, "value": "1.20", "unit": "s", "state": "read" }
+  ]
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
 import { auxPages, carryOver, cellId, coreProfileAlias, idOfKey, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, onceOf, unshownCols, unshownMs, withBundled, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
+import { registryFor } from '../src/core/soc/parameter-registry';
 
 const layouts = layoutsJson as unknown as SocLayouts;
 
@@ -144,14 +145,18 @@ describe('1300T Core page, as on the press (HMI photo 2026-12-09)', () => {
     expect(blocks.find((b) => b.title === 'More on this screen')).toBeUndefined();
   });
 
-  it('shows a value held both as a column and under its screen name once; a different one stays listed', () => {
+  it('shows a value held both as a column and under its screen name once; a different one is a conflict shown in that box', () => {
     const same = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['140', 'bar'] } });
     const c = cells(same).find((x) => x.key === 'Core2_In_PRES')!;
     expect(c.also).toEqual(['ms:Core > Core 2 In Pres.']);
+    expect(c.conflict).toBeUndefined();
     expect(same.find((b) => b.title === 'More on this screen')).toBeUndefined();
+    // skill soc-hmi-redesign §11: a conflict stays in its own box (marked, both values kept), never in a list
     const diff = resolvePage(core, { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } });
-    expect(cells(diff).find((x) => x.key === 'Core2_In_PRES')!.also).toBeUndefined();
-    expect(unshownMs([core], { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } })).toEqual(['Core > Core 2 In Pres.']);
+    const d = cells(diff).filter((x) => x.key === 'Core2_In_PRES' || (x.also ?? []).includes('Core2_In_PRES'));
+    expect(d).toHaveLength(1);
+    expect(d[0].conflict).toEqual(['140 (Core2_In_PRES)', '120 (Core > Core 2 In Pres.)']);
+    expect(unshownMs([core], { values: { Core2_In_PRES: 140 }, ms: { 'Core > Core 2 In Pres.': ['120', 'bar'] } })).toEqual([]);
   });
 
   it('does not repeat in a cell the unit its column head or row label shows', () => {
@@ -188,7 +193,9 @@ describe('SOC devices beside the press', () => {
     expect(dmePage).toBeTruthy();
     expect(dmePage.blocks[0].rows).toHaveLength(12);
     expect(cells(dmePage.blocks).find((c) => c.key === 'ms:DME rack CT-07 > Zone 12 setpoint')!.value).toBe('170');
-    expect(dmePage.blocks[1].rows[0][0]).toMatchObject({ text: 'DSS-15-02 single module mode' });
+    // a controller value with no box on the device page goes to the review queue, not to a list on the page
+    expect(dmePage.blocks).toHaveLength(1);
+    expect(dmePage.left).toEqual(['Hot runner > DSS-15-02 single module mode']);
     // a slashed DME box, a Eurotherm or a "Hot runner" row of a sheet is no DME set point: 1-3 zones stay nozzle heaters
     for (const ms of [{ 'Hot runner > DME 1-12': ['/', '', 'slashed, not used'] }, { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'] }, { 'Hot runner > zone 1': ['170', 'C'] }]) {
       expect(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms } as never, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }).some((a) => a.aux === 'dme')).toBe(false);
@@ -214,7 +221,7 @@ describe('SOC devices beside the press', () => {
   it('leaves the controller alarm tolerances out: they are not set per die', () => {
     const page = auxPages(layouts, '550T', { values: { HR_Zone1: 190, HR_Zone2: 190, HR_Zone3: 190, HR_Zone4: 210 }, ms: { 'Hot runner > Channels on': ['1-6'], 'Hot runner > Channel 1 Tol +': ['40.0', 'C'], 'Hot runner > Channel 1 Tol -': ['20.0', 'C'] } }, { today })!.find((a) => a.aux === 'dme')!;
     const labels = page.blocks.flatMap((b) => b.rows.map((r) => (r[0].kind === 'label' ? r[0].text : '')));
-    expect(labels).toContain('Channels on');
+    expect(page.left).toEqual(['Hot runner > Channels on']);
     expect(labels.filter((l) => /Tol/.test(l))).toEqual([]);
     expect(page.hidden).toEqual(['Hot runner > Channel 1 Tol +', 'Hot runner > Channel 1 Tol -']);
   });
@@ -641,5 +648,35 @@ describe('SOC parameter dictionary: one fixed ID per box (user 2026-12-11)', () 
     const cells = resolvePages(pages, { values: {}, ms: {} }).flat().flatMap((b) => b.rows.flat());
     const box = cells.find((c) => c.kind === 'value' && c.id === 'T16.FUNC.1_EJECT_B_CIRCUIT');
     expect(box && box.kind === 'value' && idOfKey(box.key.slice(3))).toBe('T16.FUNC.1_EJECT_B_CIRCUIT');
+  });
+});
+
+describe('SOC templates and parameter dictionary (skill soc-hmi-redesign §5, §6)', () => {
+  const dict = (layoutsJson as unknown as { params: Record<string, string> }).params;
+  it('every press has a versioned template; none is marked verified without an annotated photo', () => {
+    for (const [press, L] of Object.entries(layouts.layouts)) {
+      expect(L.template?.version, press).toBeTruthy();
+      expect(L.template?.verified, press).toBe(false);
+      expect(L.template?.screenResolution ?? null, press).toBeNull();
+    }
+    expect(layouts.layouts['150T'].pages).toEqual([]);
+    expect(layouts.layouts['125T'].template?.status).toMatch(/paper/);
+  });
+  it('every box of every template, stage boxes included, is in the dictionary once; the device namespace is not used by a press', () => {
+    const seen = new Set<string>();
+    for (const press of Object.keys(layouts.layouts)) {
+      const reg = registryFor(layouts, press);
+      for (const p of reg.params) {
+        expect(p.id, press).not.toMatch(/NOID|^AUX\./);
+        expect(dict[p.id], p.id).toBeTruthy();
+        if (reg.ns === 'machine') {
+          expect(seen.has(p.id), p.id).toBe(false);
+          seen.add(p.id);
+        }
+      }
+    }
+  });
+  it('no template has a catch-all list block', () => {
+    for (const L of Object.values(layouts.layouts)) for (const p of L.pages) for (const b of p.blocks) expect(b.ms).toBeUndefined();
   });
 });

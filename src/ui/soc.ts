@@ -50,7 +50,9 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocBlock, type SocCarrySource, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, msKeysOf, pagesFor, recordNotes, resolvePages, robotOn, unitOf, unshownCols } from '../core/soc-layout';
+import { type SocBlock, type SocCarrySource, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, robotOn, unitOf } from '../core/soc-layout';
+import { screenModel as coreScreenModel } from '../core/soc/screen-model';
+import type { SocReviewItem } from '../core/soc/routing';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -281,7 +283,8 @@ function completed(std: SocStandard): { std: SocStandard; from: Record<string, s
       })),
   ];
   dated.sort((a, c) => (c.at || '').localeCompare(a.at || ''));
-  const got = carryOver(std.values, std.ms, dated.map((d) => d.src));
+  // box by box (box IDs): an earlier value under another name never covers a newer one
+  const got = carryOver(std.values, std.ms, dated.map((d) => d.src), { layouts: s.layouts, press: s.route.press });
   const keys = Object.keys(got.from);
   if (!keys.length) return { std, from: {} };
   const out: SocStandard = { ...std, values: got.values, ms: got.ms };
@@ -364,6 +367,16 @@ function paint(): void {
   const body = s.tab === 'setting' ? settingTab() : s.tab === 'history' ? historyTab() : photosTab();
   s.host.innerHTML = `<div class="soc${editing ? ' soc-editing' : ''}">${header()}<div class="soc-body">${body}</div>${editing ? editBar() : ''}</div>`;
   wire();
+  fitHmi(s.host);
+}
+
+/** Width the HMI grid is laid out at; narrower screens scale it down whole (never reflowed). */
+const HMI_WIDTH = 960;
+function fitHmi(host: HTMLElement): void {
+  for (const b of host.querySelectorAll<HTMLElement>('.soc-sbody')) {
+    const w = b.clientWidth - 20;
+    b.style.setProperty('--hmi-zoom', w > 0 ? String(Math.min(1.25, Math.max(0.5, w / HMI_WIDTH))) : '1');
+  }
 }
 
 /** Back · Die and product · Setting / History / Photos · Edit. */
@@ -468,9 +481,6 @@ function viewOf(std: SocStandard | SocRecord): SocView {
     : { values: std.values, ms: std.ms };
 }
 
-// Values that are not settings on a screen (product, units, derived totals,
-// equipment flags): never listed under "Other".
-const NOT_SCREEN = /^(MachineSpecific|ToConfirm|Product|Material|Colour|SetBy|ItemNumbers|PressUnit|SpeedUnit|SpecialInstruction|Variant|Hold_Total_s|GasDelay_minus_Hold_s|Gas_Use|Gas_Stages|Gas_Trigger|VG_|DME_|Weight_g|Cycle_s)/;
 
 /**
  * The press as the die setter sees it: the press's own screens (one template
@@ -519,29 +529,9 @@ function siPanel(ins: { here: SocInstruction[]; other: SocInstruction[] }, notes
   }</section>`;
 }
 
-/** The press's screens and device pages for a standard or record; values that are notes go to the instructions. */
+/** The press's screens and device pages for a standard or record (core screen model: the same code the audits and tests run). */
 function screenModel(std: SocStandard | SocRecord, press: string) {
-  const L = S!.layouts!;
-  const { layout, pages } = pagesFor(L, press);
-  const view = viewOf(std);
-  const aux = auxPages(L, press, view, { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10), dieZones: dieZones() });
-  const auxMs = new Set(
-    aux
-      .flatMap((a) => a.blocks.flatMap((b) => b.rows.flat()))
-      .flatMap(msKeysOf)
-      .concat(aux.flatMap((a) => a.hidden ?? [])),
-  );
-  const shown = resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) });
-  const seen = new Set(shown.flatMap((bl) => bl.flatMap((b) => b.rows.flat())).flatMap(msKeysOf));
-  const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
-  const { notes, taken } = recordNotes(L, view, left);
-  // tool cooling (tower / chiller / hot water per half) is a set-up note, not a press setting
-  const derived = L.machines?.[press]?.derived ?? {};
-  const cols = unshownCols(pages, aux, view, NOT_SCREEN).filter((c) => !(c in derived));
-  for (const k of cols.filter((c) => /^Cool_/.test(c))) {
-    notes.push({ cat: 'Setup', text: `Tool cooling › ${k.slice(5).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}: ${String(view.values[k])}`, key: k });
-  }
-  return { layout, pages, view, aux, shown, notes, extraMs: left.filter((k) => !taken.has(k)), extraCols: cols.filter((c) => !/^Cool_/.test(c)) };
+  return coreScreenModel(S!.layouts!, press, viewOf(std), { equip: 'recordId' in std ? undefined : std.equip, today: localIso(new Date()).slice(0, 10), dieZones: dieZones() });
 }
 
 const DEVICE_TAB: Record<SocDeviceKey, string> = { dme: 'HOT RUNNER', gas: 'AIR MOULD', vg: 'VALVE GATES', heat: 'NOZZLE HEATERS', robot: 'ROBOT CELL' };
@@ -550,7 +540,7 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
   const s = S!;
   if (!s.layouts) return '<p class="soc-mu">Press screens unavailable.</p>';
   const L = s.layouts;
-  const { layout, pages, aux, shown, extraMs, extraCols, view } = screenModel(std, press);
+  const { layout, pages, aux, shown, review } = screenModel(std, press);
   const nav = L.machines?.[press]?.nav ?? [];
   const all: Array<{ label: string; title: string; dev?: boolean; device?: SocDeviceKey; off?: boolean; blocks: () => SocBlock[] }> = pages.map((p, i) => ({
     label: nav[i] ?? p.tab.replace(/\n/g, ' '),
@@ -575,24 +565,6 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
       });
     }
   }
-  if (extraMs.length || extraCols.length) {
-    all.push({
-      label: 'Other',
-      title: 'Other values (not on the screens)',
-      dev: true,
-      blocks: () => [
-        {
-          title: '',
-          span: 12,
-          plain: true,
-          rows: [
-            ...extraCols.map((k) => [{ kind: 'label', text: labelOf(k) } as SocCell, { kind: 'value', key: k, value: String(view.values[k] ?? ''), unit: '' } as SocCell]),
-            ...extraMs.map((k) => [{ kind: 'label', text: k } as SocCell, { kind: 'value', key: 'ms:' + k, value: view.ms[k][0] ?? '', unit: view.ms[k][1] ?? '' } as SocCell]),
-          ],
-        },
-      ],
-    });
-  }
   let page = Math.min(s.page, all.length - 1);
   if (all[page].off) page = 0;
   const cur = all[page];
@@ -607,7 +579,9 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
             own && t.device ? ` data-dev="${t.device}" title="Double-tap: ${t.off ? 'in use' : 'not used'} on this die"` : ''
           }>${escapeHtml(t.label)}</button>`,
       )
-      .join('')}</nav></section>${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}`;
+      .join('')}</nav></section>${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}${
+    layout?.template && !layout.template.verified ? `<p class="soc-mu soc-tpl">Screen template ${escapeHtml(layout.template.version)}: ${escapeHtml(layout.template.status)}.</p>` : ''
+  }${review.length ? `<button type="button" class="soc-revq" data-revq>Review queue: ${review.length} value${review.length === 1 ? '' : 's'} with no box on this press's template</button>` : ''}`;
 }
 
 function blocksHtml(blocks: SocBlock[], editable: boolean): string {
@@ -626,6 +600,7 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
     const inh = own && !ch ? [c.key, ...(c.also ?? [])].map((k) => s.carry[k]).find(Boolean) : '';
     if (inh) cls.push('inh');
     if (editing && c.key) cls.push('ed');
+    if (c.conflict) cls.push('cf');
     const note = !c.note
       ? ''
       : /^truncated$/i.test(c.note)
@@ -634,8 +609,9 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
           ? `Not in use on the press (${c.note})`
           : c.note;
     const from = inh ? `Not on the latest photos — from the ${inh}` : '';
-    const tip = [c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : '', from].filter(Boolean).join('\n');
-    return `class="${cls.join(' ')}"${inh && !editing ? ` data-inh="${escapeHtml(from)}"` : ''}${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
+    const cf = c.conflict ? `Different values stored for this box (review): ${c.conflict.join(' / ')}` : '';
+    const tip = [c.id ?? '', c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : '', from, cf].filter(Boolean).join('\n');
+    return `class="${cls.join(' ')}"${c.id ? ` data-id="${escapeHtml(c.id)}"` : ''}${inh && !editing ? ` data-inh="${escapeHtml(from)}"` : ''}${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
   };
   const cellHtml = (c: SocCell): string => {
     if (c.kind === 'empty' || c.kind === 'span') return '<td></td>';
@@ -834,6 +810,7 @@ function wire(): void {
   all('[data-inh]').forEach((td) => td.addEventListener('click', () => toast(td.dataset.inh!)));
   all('[data-si]').forEach((b) => b.addEventListener('click', () => editInstruction(Number(b.dataset.si))));
   q('[data-si-add]')?.addEventListener('click', () => editInstruction(-1));
+  q('[data-revq]')?.addEventListener('click', () => openReviewQueue());
   q('[data-edit]')?.addEventListener('click', () => {
     startEdit();
     paint();
@@ -940,6 +917,37 @@ function editInstruction(at: number): void {
     else list.push(next);
     paint();
   });
+}
+
+const REVIEW_WHY: Record<SocReviewItem['reason'], string> = {
+  'unknown-id': 'box ID not on this template',
+  'other-press-id': 'box ID of another press',
+  ambiguous: 'name fits several boxes',
+  unmapped: 'no box has this name',
+  'unmapped-column': 'column with no box on this press',
+  'device-unmapped': 'device value with no box',
+  conflict: 'different values for one box',
+};
+
+/** The review queue of the shown setting: every value the press's template does not place (never on a screen). */
+function openReviewQueue(): void {
+  const s = S!;
+  const std = s.viewRecord ?? s.draft ?? s.base;
+  if (!std || !s.layouts) return;
+  const { review } = screenModel(std, s.viewRecord?.press ?? s.route.press);
+  const rows = review
+    .map(
+      (r) =>
+        `<tr><td>${escapeHtml(r.key.startsWith('ms:') ? r.key.slice(3) : r.key)}</td><td>${escapeHtml(r.value)}${r.unit ? ' ' + escapeHtml(r.unit) : ''}</td><td>${escapeHtml(REVIEW_WHY[r.reason])}${
+          r.candidates?.length ? ': ' + escapeHtml(r.candidates.join(', ')) : ''
+        }${r.detail ? `<div class="soc-mu">${escapeHtml(r.detail)}</div>` : ''}</td></tr>`,
+    )
+    .join('');
+  const mc = openModal(`<div class="soc-modal soc-revq-m"><h3>Review queue — ${escapeHtml(s.route.press)}</h3>
+    <p class="soc-mu">Values of this setting that no box of the press's screen template takes. They are kept as read and are not shown on the press screens; a new template box (from an HMI photo) or a correction resolves them.</p>
+    <table class="soc-chtab"><tr><th>Read as</th><th>Value</th><th>Why</th></tr>${rows}</table>
+    <div class="soc-modal-btns"><button type="button" class="btn-primary-big" data-x>Close</button></div></div>`);
+  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
 }
 
 /** `also`: screen names holding the same value as the column: kept equal to it. */

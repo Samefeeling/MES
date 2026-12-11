@@ -19,7 +19,11 @@
     "build:mes": "tsc --noEmit && vite build",
     "audit:soc": "esbuild scripts/soc-screen-audit.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/soc-screen-audit.cjs && node node_modules/.cache/soc-screen-audit.cjs",
     "test:assembly": "npm --prefix assembly test",
-    "setup:assembly": "npm --prefix assembly ci"
+    "setup:assembly": "npm --prefix assembly ci",
+    "audit:soc:hmi": "esbuild scripts/soc-hmi-regression.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/soc-hmi-regression.cjs && node node_modules/.cache/soc-hmi-regression.cjs",
+    "soc:dictionary": "esbuild scripts/soc-dictionary.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/soc-dictionary.cjs && node node_modules/.cache/soc-dictionary.cjs",
+    "soc:template-sheet": "esbuild scripts/soc-template-sheet.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/soc-template-sheet.cjs && node node_modules/.cache/soc-template-sheet.cjs",
+    "soc:migrate-dryrun": "esbuild scripts/soc-migrate-dryrun.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/soc-migrate-dryrun.cjs && node node_modules/.cache/soc-migrate-dryrun.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

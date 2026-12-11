@@ -8,6 +8,10 @@
 // meiki (Meiki hold + fill table), dyn (stage table ending in "End").
 import type { SocDeviceKey, SocEquip, SocFlags, SocMs, SocValue } from './soc';
 import { HOT_RUNNER_MIN_ZONES, msKey, normMsValue } from './soc';
+import { renderMachinePages } from './soc/hmi-model';
+import { registryFor, registryOfPages } from './soc/parameter-registry';
+import { routeView, sameValue } from './soc/routing';
+import { carryOverById } from './soc/value-resolution';
 
 export interface SocLayoutBlock {
   t?: string;
@@ -15,7 +19,21 @@ export interface SocLayoutBlock {
   rows?: string[][];
   ms?: string;
   meiki?: number;
-  dyn?: { pre: string; max: number; min?: number; endLabel?: string; rows: Array<[string, string, string?]> };
+  dyn?: {
+    pre: string;
+    max: number;
+    min?: number;
+    endLabel?: string;
+    rows: Array<[string, string, string?]>;
+    /** ID prefix of the stage boxes ("T13" → T13.INJ.STAGE01.PRESSURE). */
+    id?: string;
+    /** Box whose value is the stage count set on the press ("Inject Stages"). */
+    countId?: string;
+  };
+  /** Meiki table: ID prefix of its stage boxes ("T55.INJ" → T55.INJ.FILL.STAGE01.SPEED). */
+  id?: string;
+  /** Meiki table: boxes holding the segment counts set on the press, per group. */
+  count?: Record<string, string>;
   /** Drawn only when one of its boxes holds a value (boxes that only some
    *  dies' sheets have, e.g. a 5th-7th injection stage). */
   optional?: boolean;
@@ -28,12 +46,29 @@ export interface SocLayoutPage {
   more?: string;
   aux?: string;
 }
+/** Version of a press's HMI template (a software update / page change = a new version). */
+export interface SocTemplateInfo {
+  version: string;
+  /** Date the version applies from (yyyy-mm-dd). */
+  effective?: string;
+  /** What the template was drawn from and how far it was checked. */
+  status: string;
+  /** Checked box by box against an independently labelled reference photo. */
+  verified: boolean;
+  /** Screen size in pixels; null until measured on the press. */
+  screenResolution?: { width: number; height: number } | null;
+  /** Reference photos (PMDSOC/Photos paths) the template was drawn from. */
+  referencePhotos?: string[];
+  model?: string;
+}
+
 export interface SocLayout {
   theme: string;
   brand: string;
   pages: SocLayoutPage[];
   assumed?: boolean;
   retired?: boolean;
+  template?: SocTemplateInfo;
 }
 export interface SocLayouts {
   layouts: Record<string, SocLayout>;
@@ -92,6 +127,11 @@ export type SocCell =
       also?: string[];
       /** The box's fixed ID (parameter dictionary), when the layout gives one. */
       id?: string;
+      /** Different values stored for this one box (a conflict, shown in the
+       *  box, in the review queue): "value (where)" per candidate. */
+      conflict?: string[];
+      /** Not on the shown setting: the earlier setting the value came from. */
+      from?: string;
     };
 
 /**
@@ -390,6 +430,32 @@ class Resolver {
     }
     let firstCol = '';
     const parts = (src[0] === '~' ? [src] : src.split(',')).map((x) => x.trim()).filter(Boolean);
+    // a reading that names this box by its ID wins over any column or name
+    const ik0 = this.byId(id);
+    if (ik0) {
+      this.used.add(ik0);
+      const a = normMsValue(this.view.ms[ik0]);
+      const also: string[] = [];
+      const conflict: string[] = [];
+      for (const t of parts) {
+        if (t[0] === '~') continue;
+        const col = t.replace(/^=/, '');
+        const cv = this.view.values[col];
+        if (cv === undefined || cv === '') continue;
+        this.used.add('f:' + col);
+        if (sameValue(fmt(cv), a[0] ?? '')) also.push(col);
+        else conflict.push(`${fmt(cv)} (${col})`);
+      }
+      return {
+        kind: 'value',
+        key: msKey(ik0),
+        value: onceOf(a[0] ?? ''),
+        unit: okU(a[1]) || lu,
+        note: a[2] || undefined,
+        ...(also.length || conflict.length ? { also: [...also, ...conflict.map((c) => c.replace(/^.* \((.*)\)$/, '$1'))] } : {}),
+        ...(conflict.length ? { conflict: [`${a[0]} (${ik0})`, ...conflict] } : {}),
+      };
+    }
     // the record's own columns first, then its screen readings (as the lookup page)
     for (const t of parts) {
       if (t[0] === '~') continue;
@@ -512,7 +578,7 @@ export function pagesFor(layouts: SocLayouts, press: string): { layout: SocLayou
  * 2026-12-10): there is no "More on this screen" list; a value no box names is
  * listed on the last "Other" page (unshownMs / unshownCols).
  */
-const namesUnit = (t: string | undefined): boolean => !!t && t.split(/[\s()]+/).some((w) => UNITS.test(w));
+const namesUnit = (t: string | undefined): boolean => !!t && t.split(/[\s()[\]]+/).some((w) => UNITS.test(w));
 
 /**
  * As on the press: a unit written in the column head ("Pres. bar") or the
@@ -536,41 +602,20 @@ export function resolvePage(page: SocLayoutPage, view: SocView): SocBlock[] {
 }
 
 /**
- * All screens of a press, sharing what is shown: first every fixed block of
- * every page, then the `ms` lists in page order, so a screen value is shown
- * once — on the first page whose topic matches it.
+ * All screens of a press. Every box is drawn from the template; a value is
+ * routed by its box ID (then a standard column, then one curated legacy name)
+ * before anything is drawn, so a value shows once, in its own box, and never
+ * moves a box (src/core/soc/). Values no box takes go to the review queue,
+ * never to a list on a screen.
  */
-export function resolvePages(pages: readonly SocLayoutPage[], view: SocView): SocBlock[][] {
-  const r = new Resolver(view);
-  const res = pages.map(() => new Map<number, SocBlock>());
-  const sectionOf = (p: SocLayoutPage): string => (p.title ?? p.tab).replace(/\n/g, ' ').replace(/^[\d\s)[\].]+|[[\]]/g, '').trim();
-  pages.forEach((p, pi) =>
-    p.blocks.forEach((b, i) => {
-      if (b.ms) return;
-      r.section = sectionOf(p);
-      const rows = b.meiki ? r.meikiRows() : b.dyn ? r.dynRows(b.dyn) : b.rows ?? [];
-      const cells = rows.map((row) => row.map((c) => r.cell(c)));
-      if (b.optional && !cells.some((row) => row.some((c) => c.kind === 'value' && c.value !== ''))) return;
-      res[pi].set(i, { title: b.t ?? '', span: b.span ?? 12, rows: cells, ...(b.rows && !b.meiki && !b.dyn ? { bi: i } : {}) });
-    }),
-  );
-  pages.forEach((p, pi) =>
-    p.blocks.forEach((b, i) => {
-      if (!b.ms) return;
-      const rows = r.msRows(b.ms);
-      if (rows.length) res[pi].set(i, { title: b.t ?? '', span: 12, rows: rows.map((row) => row.map((c) => r.cell(c))) });
-    }),
-  );
-  return pages.map((p, pi) => p.blocks.flatMap((_, i) => (res[pi].has(i) ? [unitsInHeads(res[pi].get(i)!)] : [])));
+export function resolvePages(pages: readonly SocLayoutPage[], view: SocView, layouts?: SocLayouts | null): SocBlock[][] {
+  return renderMachinePages(pages, view, { layouts, registry: layouts ? undefined : registryOfPages(pages) });
 }
 
-/** Screen values no page of the press shows (shown in a last "Other" list). */
+/** Screen values no box of the press's own screens takes (devices, notes, review queue). */
 export function unshownMs(pages: readonly SocLayoutPage[], view: SocView): string[] {
-  const seen = new Set<string>();
-  for (const bl of resolvePages(pages, view)) {
-    for (const b of bl) for (const row of b.rows) for (const c of row) for (const k of msKeysOf(c)) seen.add(k);
-  }
-  return Object.keys(view.ms).filter((k) => !seen.has(k) && !MONITOR.test(k));
+  const r = routeView(registryOfPages(pages), view);
+  return Object.keys(view.ms).filter((k) => !MONITOR.test(k) && r.disposition.get('ms:' + k)?.to !== 'machine');
 }
 
 export type SocNoteCat = 'Quality' | 'Setup' | 'Material' | 'Process';
@@ -642,11 +687,12 @@ const ROBOT_ITEMS: Array<[string, string]> = [
 /** Airmould: one module (MOD 1) — delay, then stage time / pressure. */
 function gasRows(r: Resolver, pre: 'Gas_' | 'Gas2_', stages: number): SocCell[][] {
   const ix = Array.from({ length: stages }, (_, i) => i + 1);
+  const mod = pre === 'Gas_' ? 'MOD1' : 'MOD2';
   return [
-    [{ kind: 'label', text: 'Delay s' }, r.cell(`=${pre}Delay|s`)],
+    [{ kind: 'label', text: 'Delay s' }, r.cell(`@${auxId('GAS', `${mod}.DELAY`)} =${pre}Delay|s`)],
     [{ kind: 'head', text: 'Stage' } as SocCell].concat(ix.map((i) => ({ kind: 'head', text: String(i) }) as SocCell)),
-    [{ kind: 'label', text: 'Time s' } as SocCell].concat(ix.map((i) => r.cell(`=${pre}T${i}|s`))),
-    [{ kind: 'label', text: 'Pressure bar' } as SocCell].concat(ix.map((i) => r.cell(`=${pre}P${i}|bar`))),
+    [{ kind: 'label', text: 'Time s' } as SocCell].concat(ix.map((i) => r.cell(`@${auxId('GAS', `${mod}.STAGE${two(i)}.TIME`)} =${pre}T${i}|s`))),
+    [{ kind: 'label', text: 'Pressure bar' } as SocCell].concat(ix.map((i) => r.cell(`@${auxId('GAS', `${mod}.STAGE${two(i)}.PRESSURE`)} =${pre}P${i}|bar`))),
   ];
 }
 const msCell = (key: string, value: string, unit: string): SocCell => ({ kind: 'value', key: 'ms:' + key, value, unit });
@@ -658,7 +704,17 @@ export interface SocAuxPage {
   /** Screen values of the device that are not set up (alarm tolerances):
    *  shown nowhere. */
   hidden?: string[];
+  /** Values read off the device that no box of its page takes: the review
+   *  queue (template maintenance), never a list on the page. */
+  left?: string[];
 }
+
+/** Device namespace: a device beside the press has its own box IDs ("AUX.VG.GATE01.DELAY"), never a press's. */
+export function auxId(device: 'DME' | 'GAS' | 'VG' | 'HEAT' | 'ROBOT', box: string): string {
+  return `AUX.${device}.${box}`;
+}
+const two = (n: number): string => String(n).padStart(2, '0');
+const unEsc = (cell: string): string => cell.slice(2, -1).replace(/\\(.)/g, '$1');
 
 /** Hot-runner alarm bands ("Channel 1 Tol +"): fixed on the controller, not set per die. */
 const HR_FIXED = /\btol(erance)?\b|\btol\s*[+-]|alarm (band|limit)/i;
@@ -694,6 +750,9 @@ export function auxPages(
     dieZones?: number;
   },
 ): SocAuxPage[] {
+  // the press's own boxes first: a value the press's template takes (by box
+  // ID, column or its one legacy name) is never offered to a device
+  view = routeView(registryFor(layouts, press), view, layouts).device;
   const r = new Resolver(view);
   const tab = (k: SocDevice, d: string): string => (layouts.aux?.[k] ?? d).replace(/\n/g, ' ');
   const out: SocAuxPage[] = [];
@@ -721,34 +780,36 @@ export function auxPages(
   if ((!nozzleOnly || eq.on?.dme === true) && show('dme', !!eq.dme || top > 0 || dmeSetPoint(view))) {
     const n = Math.max(layouts.hr_slots ?? 6, top);
     const rows: SocCell[][] = [];
-    for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`=HR_Zone${i},${ZONE_MS(i)}`)]);
+    for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, r.cell(`@${auxId('DME', `ZONE${two(i)}`)} =HR_Zone${i},${ZONE_MS(i)}`)]);
     const blocks: SocBlock[] = [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }];
     const all = r.msRows(DME_MS);
-    const rest = all.filter((row) => !HR_FIXED.test(row[0]));
-    const hidden = all.filter((row) => HR_FIXED.test(row[0])).map((row) => row[1].slice(2, -1).replace(/\\(.)/g, '$1'));
-    if (rest.length) blocks.push({ title: 'Also on the controller', span: 12, rows: rest.map((row) => row.map((c) => r.cell(c))) });
-    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks, hidden });
+    // controller values with no box on the device page: review queue, not a list on the page
+    const rest = all.filter((row) => !HR_FIXED.test(row[0])).map((row) => unEsc(row[1]));
+    const hidden = all.filter((row) => HR_FIXED.test(row[0])).map((row) => unEsc(row[1]));
+    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks, hidden, ...(rest.length ? { left: rest } : {}) });
   }
   // gas: usually one module; MOD 2 only when the standard has one
   const gasCols = Object.keys(view.values).filter((k) => /^Gas2?_(Delay|T\d|P\d)$/.test(k) && has(view, k));
   if (show('gas', !!eq.gas || gasCols.length > 0 || r.peekMs('^(\\[[^\\]]*\\] *)?(Air ?mou?ld|Gas|Schleicher)\\b'))) {
     const mod = r.ms('Gas > module|module no|Air mould > MOD ?1 ?/ ?MOD ?2');
-    const modRow: SocCell[][] = mod ? [[{ kind: 'label', text: 'Module' }, msCell(mod.key, mod.v, '')]] : [];
+    const modRow: SocCell[][] = mod ? [[{ kind: 'label', text: 'Module' }, { ...msCell(mod.key, mod.v, ''), id: auxId('GAS', 'MODULE') } as SocCell]] : [];
     const blocks: SocBlock[] = [{ title: 'Airmould', span: 12, rows: modRow.concat(gasRows(r, 'Gas_', 4)), dev: 'gas' }];
     if (gasCols.some((k) => k.startsWith('Gas2_'))) blocks.push({ title: 'Second module (MOD 2)', span: 12, rows: gasRows(r, 'Gas2_', 3), dev: 'gas' });
-    const trig: SocCell[][] = [];
-    if (has(view, 'Gas_Trigger')) trig.push([{ kind: 'label', text: 'Trigger' }, r.cell('=Gas_Trigger')]);
-    const rest = r.msRows('^(\\[[^\\]]*\\] *)?(Gas|Air ?mou?ld|Airmould|Schleicher)');
-    if (trig.length || rest.length) blocks.push({ title: 'Also on the gas controller', span: 12, rows: trig.concat(rest.map((row) => row.map((c) => r.cell(c)))) });
-    out.push({ aux: 'gas', tab: tab('gas', 'AIR MOULD (gas)'), blocks });
+    // the trigger box, as on the controller, when the die uses one
+    if (has(view, 'Gas_Trigger')) blocks.push({ title: 'Trigger', span: 12, rows: [[{ kind: 'label', text: 'Trigger' }, r.cell(`@${auxId('GAS', 'TRIGGER')} =Gas_Trigger`)]], dev: 'gas' });
+    const rest = r.msRows('^(\\[[^\\]]*\\] *)?(Gas|Air ?mou?ld|Airmould|Schleicher)').map((row) => unEsc(row[1]));
+    out.push({ aux: 'gas', tab: tab('gas', 'AIR MOULD (gas)'), blocks, ...(rest.length ? { left: rest } : {}) });
   }
   // valve gates: the full gate table (DEL / OPEN), so any gate can be filled in
   const gateKeys: Record<string, string> = {};
   const gateVals: Record<string, string> = {};
   for (const k of Object.keys(view.ms)) {
-    const m = k.match(/Gate (\d+) (DEL|OPEN|delay|open)/i);
-    if (!m || MONITOR.test(k) || !/valve gate|Gate \d|YUDO|TCT|sequence/i.test(k)) continue;
+    // a reading with a controller box ID first, else the legacy name
+    const idm = /^AUX\.VG\.GATE(\d+)\.(DELAY|OPEN)$/.exec(idOfKey(k));
+    const m = idm ? [k, String(Number(idm[1])), idm[2] === 'DELAY' ? 'DEL' : 'OPEN'] : k.match(/Gate (\d+) (DEL|OPEN|delay|open)/i);
+    if (!m || MONITOR.test(k) || (!idm && !/valve gate|Gate \d|YUDO|TCT|sequence/i.test(k))) continue;
     const t = m[2].toUpperCase().slice(0, 3);
+    if (!idm && gateKeys[m[1] + t] && idOfKey(gateKeys[m[1] + t])) continue; // the ID reading wins
     gateKeys[m[1] + t] = k;
     gateVals[m[1] + t] = normMsValue(view.ms[k])[0] ?? '';
     r.used.add(k);
@@ -758,15 +819,17 @@ export function auxPages(
   if (show('vg', !!eq.vg || seenGates.length > 0 || vgOther.length > 0)) {
     const n = Math.max(4, Number(view.values.VG_Count) || 0, ...seenGates);
     const ix = Array.from({ length: n }, (_, i) => i + 1);
-    const g = (i: number, t: 'DEL' | 'OPE'): SocCell => msCell(gateKeys[i + t] ?? `Valve gate > Gate ${i} ${t === 'DEL' ? 'DEL' : 'OPEN'}`, gateVals[i + t] ?? '', 's');
+    const g = (i: number, t: 'DEL' | 'OPE'): SocCell => ({
+      ...(msCell(gateKeys[i + t] ?? `Valve gate > Gate ${i} ${t === 'DEL' ? 'DEL' : 'OPEN'}`, gateVals[i + t] ?? '', 's') as Extract<SocCell, { kind: 'value' }>),
+      id: auxId('VG', `GATE${two(i)}.${t === 'DEL' ? 'DELAY' : 'OPEN'}`),
+    });
     const rows: SocCell[][] = [
       [{ kind: 'empty' } as SocCell].concat(ix.map((i) => ({ kind: 'head', text: `Gate ${i}` }) as SocCell)),
       [{ kind: 'label', text: 'Delay s' } as SocCell].concat(ix.map((i) => g(i, 'DEL'))),
       [{ kind: 'label', text: 'Open s' } as SocCell].concat(ix.map((i) => g(i, 'OPE'))),
     ];
     const blocks: SocBlock[] = [{ title: 'Sequence (valve gate) controller', span: 12, rows, dev: 'vg' }];
-    if (vgOther.length) blocks.push({ title: 'Also on the controller', span: 12, rows: vgOther.map((row) => row.map((c) => r.cell(c))) });
-    out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks });
+    out.push({ aux: 'vg', tab: tab('vg', 'VALVE GATE CONTROLLER'), blocks, ...(vgOther.length ? { left: vgOther.map((row) => unEsc(row[1])) } : {}) });
   }
   // nozzle heaters (Eurotherm controllers; not the dryer's Eurotherm). One
   // heater can be read three ways: the NozzleExt column, a 1-3 zone "hot
@@ -812,19 +875,21 @@ export function auxPages(
         }
       }
       if (cell.kind === 'value' && also.length) cell.also = (cell.also ?? []).concat(also);
+      if (cell.kind === 'value') cell.id = auxId('HEAT', `NOZZLE${two(i)}`);
       heat.push([{ kind: 'label', text: `Nozzle heater ${i}` } as SocCell, cell]);
       for (const c of cands.slice(1)) if (main && !same(c.v, main.v)) heat.push([{ kind: 'label', text: c.label } as SocCell, r.cell(c.src)]);
     }
-    for (const row of heatMs0) if (!r.used.has(row[1].slice(2, -1).replace(/\\(.)/g, '$1'))) heat.push(row.map((c) => r.cell(c)));
-    out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters (Eurotherm) · set point', span: 12, rows: heat, dev: 'heat' }] });
+    const heatLeft = heatMs0.map((row) => unEsc(row[1])).filter((k) => !r.used.has(k));
+    out.push({ aux: 'heat', tab: tab('heat', 'NOZZLE HEATERS'), blocks: [{ title: 'Nozzle heaters (Eurotherm) · set point', span: 12, rows: heat, dev: 'heat' }], ...(heatLeft.length ? { left: heatLeft } : {}) });
   }
   // robot cell (ABB on Batt1, KUKA on Batt2 and 1600T)
   if (show('robot', robotOn(layouts, press, opts.today, view))) {
     const c = (typeof layouts.robot?.[press] === 'object' ? layouts.robot[press] : {}) as { panel?: string; brand?: string };
     const rows: SocCell[][] = ROBOT_ITEMS.map(([lab, rx]) => {
-      const v = r.cell('~' + rx);
+      const id = auxId('ROBOT', lab.toUpperCase().replace(/[^A-Z0-9]+/g, '_'));
+      const v = r.cell(`@${id} ~` + rx);
       const label = lab === 'Program' ? `${c.brand ?? 'Robot'} program` : lab;
-      return [{ kind: 'label', text: label }, v.kind === 'value' && !v.key ? msCell(`Robot cell > ${label}`, '', '') : v];
+      return [{ kind: 'label', text: label }, v.kind === 'value' && !v.key ? { ...(msCell(`Robot cell > ${label}`, '', '') as Extract<SocCell, { kind: 'value' }>), id } : v];
     });
     out.push({ aux: 'robot', tab: tab('robot', 'ROBOT CELL'), blocks: [{ title: `${c.panel ?? 'Robot cell'} — Setup`, span: 12, rows, dev: 'robot' }] });
   }
@@ -867,7 +932,10 @@ export function carryOver(
   values: Record<string, SocValue>,
   ms: SocMs,
   sources: readonly SocCarrySource[],
+  /** The press's template: fill box by box (box IDs), so an earlier value under another name never covers a newer one. */
+  press?: { layouts: SocLayouts; press: string },
 ): { values: Record<string, SocValue>; ms: SocMs; from: Record<string, string> } {
+  if (press) return carryOverById(registryFor(press.layouts, press.press), values, ms, sources, press.layouts);
   const outV = { ...values };
   const outM: SocMs = { ...ms };
   const from: Record<string, string> = {};

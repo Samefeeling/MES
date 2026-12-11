@@ -57,6 +57,8 @@ export async function takeInReadings(dal: PmdDataLayer, reads: readonly SocRead[
   const now0 = Date.now();
   const open = reads.filter((r) => (r.status === 'Waiting' || r.status === 'Read') && due(r.batchId, now0));
   const device = dal.getDeviceId?.() || 'web';
+  // the press templates: a reading is applied box by box (box IDs)
+  const layouts = await (dal.getSocLayouts?.() ?? Promise.resolve(null)).catch(() => null);
   for (const r of [...open].sort((a, b) => a.takenAt.localeCompare(b.takenAt))) {
     const read = await dal.getSocReadResult(r).catch(() => null);
     if (!read) continue; // not read yet
@@ -86,13 +88,19 @@ export async function takeInReadings(dal: PmdDataLayer, reads: readonly SocRead[
           : blankStandard(r.die, r.press, part);
       const unsure = uncertainKeys(read);
       const has = (k: string): boolean => (isMsKey(k) ? !!target.ms[k.slice(3)]?.[0] : target.values[k] !== undefined && target.values[k] !== '');
-      const changes = readProposals(target, read).filter((ch) => !unsure.has(ch.key) || !has(ch.key));
+      // an older batch read late never replaces what a newer batch already set (per edit key)
+      const newer = newerPhotoKeys(b.events, target.title, r.takenAt);
+      const changes = readProposals(target, read, layouts, unsure).filter((ch) => (!unsure.has(ch.key) || !has(ch.key)) && !newer.has(ch.key));
       if (!changes.length) {
         await done('');
         continue;
       }
       const id = newSocEventId(now, device);
       const stored = nextStandard({ ...applyChanges(target, changes), product: target.product || b.records[0]?.product || '' }, { eventId: id, approve: false, approver: '', at });
+      // photos never change an approved standard silently: the new revision waits for a supervisor
+      // (the approved revision stays in History and can be restored)
+      const wasApproved = target.status === 'Approved';
+      if (wasApproved) stored.status = 'Provisional';
       const st = shiftStamp(now);
       const event: SocEvent = {
         ...emptyConditions(),
@@ -109,14 +117,14 @@ export async function takeInReadings(dal: PmdDataLayer, reads: readonly SocRead[
         revTo: stored.revision,
         at,
         reasonCode: '',
-        reason: `Photos ${r.takenAt.replace('T', ' ').slice(0, 16)} read (${read.reader}), taken in without review`,
+        reason: `${photoReason(r.takenAt)} read (${read.reader}), taken in without review${wasApproved ? ' — approved standard: needs approval again' : ''}`,
         note: '',
         sourceRecord: read.recordId,
         photosFolder: r.photosFolder,
         changes,
         snapshot: { values: stored.values, ms: stored.ms },
         state: 'Saving',
-        needsApproval: false,
+        needsApproval: wasApproved,
         shift: (r.shift as SocEvent['shift']) || st.shift,
         shiftId: st.shiftId,
         setBy: r.setter,
@@ -162,6 +170,29 @@ export async function socIntakeTick(dal: PmdDataLayer): Promise<SocRead[]> {
   } finally {
     running = false;
   }
+}
+
+/** The reason text of a photo intake event; `photoTakenAt` reads the time back. */
+export function photoReason(takenAt: string): string {
+  return `Photos ${takenAt.replace('T', ' ').slice(0, 16)}`;
+}
+
+/** When the photos of an AIRead event were taken (yyyy-mm-dd hh:mm), '' when unknown. */
+export function photoTakenAt(e: Pick<SocEvent, 'type' | 'reason'>): string {
+  if (e.type !== 'AIRead') return '';
+  return /^Photos (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(e.reason)?.[1] ?? '';
+}
+
+/** Edit keys that photos newer than `takenAt` already set on this standard. */
+export function newerPhotoKeys(events: readonly SocEvent[], socTitle: string, takenAt: string): Set<string> {
+  const t = takenAt.replace('T', ' ').slice(0, 16);
+  const out = new Set<string>();
+  for (const e of events) {
+    const pt = photoTakenAt(e);
+    if (e.socTitle !== socTitle || !pt || pt <= t || e.state === 'Failed') continue;
+    for (const c of e.changes) out.add(c.key);
+  }
+  return out;
 }
 
 /** A standard with nothing on it yet (first photos of a die on a press). */

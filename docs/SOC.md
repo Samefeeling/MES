@@ -4,6 +4,11 @@ The SOC module shows the die setter the setting of a die on a press, lets
 them adjust it and records every change with the conditions it was made
 in. The goal is one standard SOC per part number.
 
+The HMI architecture (machine templates, permanent parameter IDs, routing,
+photo snapshots, review queue, audits) is specified in
+[SOC-HMI.md](SOC-HMI.md). Where this page and that one differ, SOC-HMI.md is
+the current rule.
+
 ## Where it is
 
 - **Operator sheet**: the teal **SOC** button after the Die # in the job
@@ -75,8 +80,10 @@ standard's status and revision are in the die title's tooltip, not on the page.
 - **Newest photos, completed from before.** The setting shown is the one
   above; every value its photos did not show is taken from the earlier
   settings of the die on this press (its records and its other standards,
-  newest first), and only into a box of the press screens or device pages —
-  never into "More on this screen" or "Other". Such a cell has an amber
+  newest first), box by box: every reading is first turned into its
+  parameter ID, and only a box whose ID the photos did not fill is completed
+  (another spelling, column or alias of a photo value never covers it).
+  Device values only go to device pages. Such a cell has an amber
   corner; tapping it says where the value came from. A screen value held under
   another spelling is not taken twice, product fields (product, material,
   colour, weight, set by) and derived totals never are. Saving stores the
@@ -107,13 +114,15 @@ standard's status and revision are in the die title's tooltip, not on the page.
   standard has one), valve gate controller (the full gate table, DEL / OPEN per
   gate, at least 4 gates or the die's gate count, so any gate can be filled in),
   nozzle heaters (three Eurotherm set points, not the dryer), robot cell.
-- **Each screen value shows once**, on the first page whose topic matches it
-  (`more` in the layouts file; a leading "[… form]" tag is ignored). Standard
-  columns with more segments than a screen draws go to that topic's page too.
+- **Each screen value shows once**, in the one box whose parameter ID it
+  carries or maps to (see "One reading, one box, by ID"). The `more` topics in
+  the layouts file are no longer used for placement.
 - **Notes are not settings**: header notes, packing, tool cooling, material,
   auxiliaries (`record_notes` in the layouts file) show with the special
-  instructions; header dates and counters are dropped. "Other" lists only
-  what is left, so nothing is hidden.
+  instructions; header dates and counters are dropped. There is no "Other"
+  page and no "More on this screen" list: a value with no box of its own goes
+  to the review queue (button under the HMI), where it stays visible and
+  traceable until a template box or mapping takes it.
 - **Special instructions** are grouped Quality / Setup / Material / Process
   (packing counts as Quality), MUST first and the only red. Quality and
   material instructions from other presses show too; other setup notes stay
@@ -284,8 +293,8 @@ still needs the cross-press confirmation.
   off`) is shown greyed; `truncated` (text cut off on the screen) is in the
   cell's tooltip.
 - **Units in the heads, as on the press.** A cell shows no unit when its
-  column head (`Pres. bar`) or row label (`Vel %`) already names one; units
-  show in a cell only where no head carries them ("More on this screen").
+  column head (`Pres. bar`), row label (`Vel %`) or bracket (`speed [%]`)
+  already names one; units show in a cell only where no head carries them.
 - **Core profiles under any name.** A core-pull profile value is found
   whatever the reader called it: `Core 1 - In Pres 2`, `Core1-In stage 2
   Pres`, `Core 1 - In > To Time(s) 2` all land in *Core 1 - In*, stage 2. A
@@ -324,23 +333,25 @@ still needs the cross-press confirmation.
   2026-12-10 1300T *Valve Gates* (the HMI's 12-sequence table), 320T *3Inje*
   (Charge 1–2). Copy the file to the SOC skill's `assets/hmi_layouts.json` so
   the lookup page agrees.
-- **One reading, one box.** A `~` pattern takes a reading no other box shows
-  yet, so a pattern that fits stage 1 and stage 2 fills both boxes; the same
-  value read twice under two names (or written twice on a sheet, "200/200")
-  is shown once. A reading a box knows by name but with a different value
-  than the box shows is a **conflict** and stays under Other, where it can be
-  seen.
-- **Every page has a last list**, *More values on this screen (no fixed box
-  yet)*: readings of that screen's topic (e.g. `Clamp >` on the clamp page)
-  that no box takes. Notes written on a sheet (unlabelled, beside, below,
-  header, raw …) and readings of another machine's paper form (`[… form]`)
-  are not taken: they stay under Other.
+- **One reading, one box, by ID.** A reading that carries `@ID` goes to the
+  box with that ID and nowhere else; an `@ID` unknown to the press goes to the
+  review queue, never to a name match. Readings without an ID (old records)
+  go through the legacy patterns: a reading two boxes could take is placed
+  only when exactly one of them is not already claimed, otherwise it goes to
+  the review queue as *ambiguous*. Equal values never prove two readings are
+  one parameter. Two different values for one box are a **conflict**: the box
+  shows the ID reading with a purple outline and lists both in its tooltip,
+  and the conflict is in the review queue.
+- **No catch-all lists.** Notes written on a sheet (unlabelled, beside,
+  below, header, raw …) go with the special instructions; readings of
+  another machine's paper form (`[… form]`) and readings no box takes go to
+  the review queue.
 - **Boxes only some dies have** (`"optional": true` blocks) are drawn only
   when one of them holds a value. No layout uses one at the moment.
 - **Boxes come from HMI photos, not from paper sheets.** A box is added only
   when an HMI photo shows it. Values transcribed from the A4 paper templates
   (SourceType "Paper sheet", and the old SOC rows with a blank SourceType)
-  that have no box on the HMI stay under Other until a photo of that screen
+  that have no box on the HMI stay in the review queue until a photo of that screen
   is mapped. On 2026-12-10 the boxes added from paper sheets alone were taken
   out again (Batt1/1600T start slow, PH3 time, H8Z/H9Z, HE, stages 5–7, stage
   and charge pressures; 1300T plast stage 2, ejector 2nd stage, zones 6–8;
@@ -355,7 +366,7 @@ still needs the cross-press confirmation.
 - **Batt2 03 CLAMP UNIT** (photo 11.12.26, die 280). A box over several
   stages is written `<` in the cells it covers: closing pressure 1–2 and
   3–4, opening pressure 1–3 (left) and 4. The old paper sheets group the
-  opening pressure 2+2; their middle value then stays under Other. The
+  opening pressure 2+2; their middle value then goes to the review queue. The
   yellow arrows give the order: closing and ejector forward run left to
   right, opening and ejector retract right to left, so the right retract box
   is stage 1. `stage n` / `segment n` readings count by the arrow;
@@ -363,9 +374,12 @@ still needs the cross-press confirmation.
   left retract box, as the HMI-photo records (211 STD, 247, 280 460-NAVY)
   hold it; the paper BASE rows of 211 and 280 hold the right box there.
 - **Mapping new photos.** `npm run audit:soc -- <PMD_SOC export.csv>` runs
-  the screen model over every standard of an export and lists, per press, the
-  readings in each page's last list, the readings under Other and the columns
-  no screen shows. Keep the export out of the repository.
+  the production screen model over every standard of an export and lists,
+  per press, the review queue (unmapped, ambiguous, conflict, unknown ID) and
+  the disposition of every reading. `npm run audit:soc:hmi` injects every
+  fixed box and stage box and checks press, page, block, row, column, value
+  and that no device or review list took it. Keep exports out of the
+  repository.
 - **Every box is writable.** An empty box whose cell is only a pattern
   (`~regex`) gets the key `ms:<label>`, where `boxLabel` builds a label the
   pattern itself matches (prefixed with the page's section when the pattern
@@ -465,6 +479,7 @@ a daylight-saving change is 0.5 h off).
 |---|---|
 | `src/core/soc.ts` | pure rules: lookup order, diff, windows, history rows, event ids, search, photo checklist |
 | `src/core/soc-layout.ts` | renders a press's screens and devices (`layouts.json` cell syntax, DME modules, robot cell) |
+| `src/core/soc/` | HMI architecture: parameter registry, ID routing, value resolution, HMI model, photo snapshot (read.json v2), screen model, audit, golden comparison — see [SOC-HMI.md](SOC-HMI.md) |
 | `src/dal/soc-export.ts` | row ↔ domain mapping, import rules |
 | `src/dal/sharepoint/soc.ts` | lists, ETag saves, folders, uploads, import |
 | `src/dal/memory-soc.ts` | demo backend (seed: dies 212/254/280/65, aliases 3597/689/1422) |

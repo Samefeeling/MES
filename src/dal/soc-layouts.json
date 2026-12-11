@@ -1,9 +1,18 @@
 {
- "_note": "Press screen layouts for the SOC lookup page and the MES SOC module (single source). Cell syntax: \"=Col|unit\" field value (alternatives \"=A,=B,~rx\"), \"~regex|unit\" machine-specific value (regex tested on \"Section > Label\"), \"#Header\", plain text = label. The unit after the last | counts only when it is a known unit. Block keys: t title, span (of 12), rows, ms (list every MS value matching the regex), meiki (Meiki hold + fill table), dyn (LS stage table whose last stage is End). Page \"more\" = catch-all regex for \"More on this screen\". 650T is retired: only for viewing old records. machines = display name and page buttons per press (from the SOC History Viewer); robot = presses with a robot cell; hr_slots = DME modules always drawn.",
+ "_note": "Press screen layouts for the SOC lookup page and the MES SOC module (single source). Cell syntax: \"=Col|unit\" field value (alternatives \"=A,=B,~rx\"), \"~regex|unit\" machine-specific value (regex tested on \"Section > Label\"), \"#Header\", plain text = label. The unit after the last | counts only when it is a known unit. Block keys: t title, span (of 12), rows, ms (list every MS value matching the regex), meiki (Meiki hold + fill table), dyn (LS stage table whose last stage is End). \"@ID\" before a cell = permanent parameter ID (params = dictionary); readings carrying an ID are routed by it only. Page \"more\" is legacy and no longer places values (no catch-all list; unplaced readings go to the review queue, docs/SOC-HMI.md). Block ms lists are not drawn. 650T is retired: only for viewing old records. machines = display name and page buttons per press (from the SOC History Viewer); robot = presses with a robot cell; hr_slots = DME modules always drawn.",
  "layouts": {
   "1600T": {
    "theme": "tosh",
    "brand": "TOSHIBA",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "Toshiba",
+    "status": "drawn from SOC-T HMI photos (commit cee6016); not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "MOLD\nEJECTOR",
@@ -620,7 +629,7 @@
        "rows": [
         [
          "Heat Sel",
-         "@T16.TEMP.HEAT_SEL ~Heat Sel"
+         "@T16.TEMP.HEAT_SEL ~(^|> ?)Heat Sel"
         ],
         [
          "Pre_HeatSel",
@@ -877,6 +886,15 @@
   "Batt1": {
    "theme": "tosh2",
    "brand": "BATTENFELD 1",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "Battenfeld (Toshiba-type HMI after system update)",
+    "status": "drawn from HMI photos die 269 (2026-12-11, after the system update); not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "MOLD\nEJECTOR",
@@ -1671,7 +1689,7 @@
        "rows": [
         [
          "Heat Sel",
-         "@B1.TEMP.HEAT_SEL ~Heat Sel$"
+         "@B1.TEMP.HEAT_SEL ~(^|> ?)Heat Sel$"
         ],
         [
          "Pre HeatSel",
@@ -1973,6 +1991,15 @@
   "Batt2": {
    "theme": "batt",
    "brand": "BATTENFELD 2",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "Battenfeld",
+    "status": "drawn from HMI photos (03 CLAMP UNIT, 06 METERING 11.12.26); not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "F1\nTemp",
@@ -2230,7 +2257,7 @@
          "@B2.CLAMP.CLOSING_STROKE_MM_1 =ClsHiSpd1_ENDPOS",
          "@B2.CLAMP.CLOSING_STROKE_MM_2 =ClsHiSpd2_ENDPOS",
          "@B2.CLAMP.CLOSING_STROKE_MM_3 =MoldProt_ENDPOS",
-         "@B2.CLAMP.CLOSING_STROKE_MM_4 ~closing (stage |col )?4 stroke|column 4 STROKE|CLOSING STROKE \\(col 4"
+         "@B2.CLAMP.CLOSING_STROKE_MM_4 ~closing (stage |col )?4 stroke|Clamp[^>]*> column 4 STROKE|CLOSING STROKE \\(col 4"
         ],
         [
          "speed [%]",
@@ -2558,9 +2585,9 @@
          "@B2.METER.STROKE_MM_1 =Charge1_EndPos",
          "@B2.METER.STROKE_MM_2 =Charge2_EndPos",
          "@B2.METER.STROKE_MM_3 =Charge3_EndPos",
-         "@B2.METER.STROKE_MM_4 ~column 4 stroke|stroke mm \\(col 4",
-         "@B2.METER.STROKE_MM_5 ~column 5 stroke|stroke mm \\(col 5",
-         "@B2.METER.STROKE_MM_6 ~column 6 stroke|stroke mm \\(col 6"
+         "@B2.METER.STROKE_MM_4 ~(Charge|Meter\\w*)[^>]*> column 4 stroke|stroke mm \\(col 4",
+         "@B2.METER.STROKE_MM_5 ~(Charge|Meter\\w*)[^>]*> column 5 stroke|stroke mm \\(col 5",
+         "@B2.METER.STROKE_MM_6 ~(Charge|Meter\\w*)[^>]*> column 6 stroke|stroke mm \\(col 6"
         ],
         [
          "scr.speed [rpm]",
@@ -3102,6 +3129,15 @@
   "550T": {
    "theme": "meiki",
    "brand": "MEIKI 550T",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "Meiki",
+    "status": "drawn from SOC-T HMI photos; not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "Injection\nControl 1",
@@ -3126,7 +3162,12 @@
       {
        "t": "Hold  |  Fill (stage 1 = right)",
        "span": 12,
-       "meiki": 1
+       "meiki": 1,
+       "id": "T55.INJ",
+       "count": {
+        "HOLD": "T55.INJ.HOLD_PRES",
+        "FILL": "T55.INJ.FILL_SPEED"
+       }
       },
       {
        "t": "Speed · Time · Pressure",
@@ -3788,6 +3829,15 @@
   "850T": {
    "theme": "meiki",
    "brand": "MEIKI 850T",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "Meiki",
+    "status": "drawn from SOC-T HMI photos; not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "Injection\nControl 1",
@@ -3812,7 +3862,12 @@
       {
        "t": "Hold  |  Fill (stage 1 = right)",
        "span": 12,
-       "meiki": 1
+       "meiki": 1,
+       "id": "T85.INJ",
+       "count": {
+        "HOLD": "T85.INJ.HOLD_PRES",
+        "FILL": "T85.INJ.FILL_SPEED"
+       }
       },
       {
        "t": "Speed · Time · Pressure",
@@ -4474,6 +4529,17 @@
   "650T": {
    "theme": "meiki",
    "brand": "650T (retired, Meiki layout)",
+   "template": {
+    "version": "v1",
+    "effective": "2016-01-01",
+    "model": "Meiki (retired)",
+    "status": "retired press: Meiki layout assumed, for viewing old records only",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
+   "assumed": true,
+   "retired": true,
    "pages": [
     {
      "tab": "Injection\nControl 1",
@@ -4482,7 +4548,12 @@
       {
        "t": "Hold  |  Fill (stage 1 = right)",
        "span": 12,
-       "meiki": 1
+       "meiki": 1,
+       "id": "T65.INJ",
+       "count": {
+        "HOLD": "T65.INJ.HOLD_PRES_SEG",
+        "FILL": "T65.INJ.FILL_SPEED_SEG"
+       }
       },
       {
        "t": "Segment / V-P",
@@ -4977,13 +5048,20 @@
      ],
      "more": "^(\\[[^\\]]*\\] *)?(Ejector|Ejt|Screw Ejector|Air ?Bl\\w*|Air(?! ?mou?ld))"
     }
-   ],
-   "assumed": true,
-   "retired": true
+   ]
   },
   "1300T": {
    "theme": "ls",
    "brand": "LS Mtron 1300T",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "LS Mtron",
+    "status": "Core (2026-12-09) and Valve Gates (2026-12-10) drawn from HMI photos; not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "Mold",
@@ -5588,7 +5666,9 @@
           "mm",
           "ENDPOS"
          ]
-        ]
+        ],
+        "id": "T13",
+        "countId": "T13.INJ.INJECT_STAGES"
        }
       },
       {
@@ -5645,7 +5725,9 @@
           "s",
           "TIME"
          ]
-        ]
+        ],
+        "id": "T13",
+        "countId": "T13.INJ.HOLD_STAGES"
        }
       },
       {
@@ -6365,6 +6447,15 @@
   "320T": {
    "theme": "mac",
    "brand": "Macosys 320T",
+   "template": {
+    "version": "v1",
+    "effective": "2026-12-11",
+    "model": "Macosys",
+    "status": "drawn from SOC-T HMI photos (3Inje 2026-12-10); not checked against an independently labelled photo",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
    "pages": [
     {
      "tab": "1Clmp",
@@ -6961,14 +7052,32 @@
   "150T": {
    "theme": "paper",
    "brand": "150T",
-   "pages": [],
-   "assumed": true
+   "template": {
+    "version": "paper-v1",
+    "effective": "2026-12-11",
+    "model": "Borche",
+    "status": "no HMI photos: setting-sheet (paper) mode, no HMI template",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
+   "assumed": true,
+   "pages": []
   },
   "125T": {
    "theme": "paper",
    "brand": "125T",
-   "pages": [],
-   "assumed": true
+   "template": {
+    "version": "paper-v1",
+    "effective": "2026-12-11",
+    "model": "",
+    "status": "no HMI photos: setting-sheet (paper) mode, no HMI template",
+    "verified": false,
+    "screenResolution": null,
+    "referencePhotos": []
+   },
+   "assumed": true,
+   "pages": []
   }
  },
  "sheet": {
@@ -8394,6 +8503,18 @@
   "T13.HEAT.TOL_LOW_HN": "Heating > Tol. low HN",
   "T13.HEAT.USE_TEMPCONTROL": "Heating > Use TempControl",
   "T13.HEAT.WARNING_TEMP": "Heating > Warning Temp",
+  "T13.HOLD.STAGE01.PRESSURE": "3) Injection > Hold stage 1 bar",
+  "T13.HOLD.STAGE01.SPEED": "3) Injection > Hold stage 1 mm/s",
+  "T13.HOLD.STAGE01.TIME": "3) Injection > Hold stage 1 s",
+  "T13.HOLD.STAGE02.PRESSURE": "3) Injection > Hold stage 2 bar",
+  "T13.HOLD.STAGE02.SPEED": "3) Injection > Hold stage 2 mm/s",
+  "T13.HOLD.STAGE02.TIME": "3) Injection > Hold stage 2 s",
+  "T13.HOLD.STAGE03.PRESSURE": "3) Injection > Hold stage 3 bar",
+  "T13.HOLD.STAGE03.SPEED": "3) Injection > Hold stage 3 mm/s",
+  "T13.HOLD.STAGE03.TIME": "3) Injection > Hold stage 3 s",
+  "T13.HOLD.STAGE04.PRESSURE": "3) Injection > Hold stage 4 bar",
+  "T13.HOLD.STAGE04.SPEED": "3) Injection > Hold stage 4 mm/s",
+  "T13.HOLD.STAGE04.TIME": "3) Injection > Hold stage 4 s",
   "T13.INJ.BAR_END": "3) Injection > bar End",
   "T13.INJ.COOLING_TIME": "3) Injection > Cooling time",
   "T13.INJ.CUT_OFF_POSITION": "3) Injection > Cut off position",
@@ -8412,6 +8533,27 @@
   "T13.INJ.RPM_END": "3) Injection > rpm End",
   "T13.INJ.SCREW_DIAMETER": "3) Injection > Screw Diameter",
   "T13.INJ.SET": "3) Injection > set",
+  "T13.INJ.STAGE01.POSITION": "3) Injection > Inject stage 1 mm",
+  "T13.INJ.STAGE01.PRESSURE": "3) Injection > Inject stage 1 bar",
+  "T13.INJ.STAGE01.SPEED": "3) Injection > Inject stage 1 mm/s",
+  "T13.INJ.STAGE02.POSITION": "3) Injection > Inject stage 2 mm",
+  "T13.INJ.STAGE02.PRESSURE": "3) Injection > Inject stage 2 bar",
+  "T13.INJ.STAGE02.SPEED": "3) Injection > Inject stage 2 mm/s",
+  "T13.INJ.STAGE03.POSITION": "3) Injection > Inject stage 3 mm",
+  "T13.INJ.STAGE03.PRESSURE": "3) Injection > Inject stage 3 bar",
+  "T13.INJ.STAGE03.SPEED": "3) Injection > Inject stage 3 mm/s",
+  "T13.INJ.STAGE04.POSITION": "3) Injection > Inject stage 4 mm",
+  "T13.INJ.STAGE04.PRESSURE": "3) Injection > Inject stage 4 bar",
+  "T13.INJ.STAGE04.SPEED": "3) Injection > Inject stage 4 mm/s",
+  "T13.INJ.STAGE05.POSITION": "3) Injection > Inject stage 5 mm",
+  "T13.INJ.STAGE05.PRESSURE": "3) Injection > Inject stage 5 bar",
+  "T13.INJ.STAGE05.SPEED": "3) Injection > Inject stage 5 mm/s",
+  "T13.INJ.STAGE06.POSITION": "3) Injection > Inject stage 6 mm",
+  "T13.INJ.STAGE06.PRESSURE": "3) Injection > Inject stage 6 bar",
+  "T13.INJ.STAGE06.SPEED": "3) Injection > Inject stage 6 mm/s",
+  "T13.INJ.STAGE07.POSITION": "3) Injection > Inject stage 7 mm",
+  "T13.INJ.STAGE07.PRESSURE": "3) Injection > Inject stage 7 bar",
+  "T13.INJ.STAGE07.SPEED": "3) Injection > Inject stage 7 mm/s",
   "T13.INJ.SUCKBACK": "3) Injection > Suckback",
   "T13.INJ.USE_BACKPRESSURE_RAMP": "3) Injection > Use Backpressure Ramp",
   "T13.INJ.USE_CHARGE_VELOCITY_RAMP": "3) Injection > Use Charge Velocity Ramp",
@@ -9083,7 +9225,88 @@
   "T55.EJ.START_SPEED": "Ejector · Air Blow > Start Speed",
   "T55.EJ.TIME": "Ejector · Air Blow > Time",
   "T55.EJ.TIP_POSITION": "Ejector · Air Blow > Tip Position",
+  "T55.INJ.FILL.STAGE01.POSITION": "Injection Control 1 > Fill 1 Position mm",
+  "T55.INJ.FILL.STAGE01.PRESSURE": "Injection Control 1 > Fill 1 Pressure MPa",
+  "T55.INJ.FILL.STAGE01.PRESSURE_MODE": "Injection Control 1 > Fill 1 pressure mode",
+  "T55.INJ.FILL.STAGE01.SPEED": "Injection Control 1 > Fill 1 Speed %",
+  "T55.INJ.FILL.STAGE01.SPEED_MODE": "Injection Control 1 > Fill 1 speed mode",
+  "T55.INJ.FILL.STAGE02.POSITION": "Injection Control 1 > Fill 2 Position mm",
+  "T55.INJ.FILL.STAGE02.PRESSURE": "Injection Control 1 > Fill 2 Pressure MPa",
+  "T55.INJ.FILL.STAGE02.PRESSURE_MODE": "Injection Control 1 > Fill 2 pressure mode",
+  "T55.INJ.FILL.STAGE02.SPEED": "Injection Control 1 > Fill 2 Speed %",
+  "T55.INJ.FILL.STAGE02.SPEED_MODE": "Injection Control 1 > Fill 2 speed mode",
+  "T55.INJ.FILL.STAGE03.POSITION": "Injection Control 1 > Fill 3 Position mm",
+  "T55.INJ.FILL.STAGE03.PRESSURE": "Injection Control 1 > Fill 3 Pressure MPa",
+  "T55.INJ.FILL.STAGE03.PRESSURE_MODE": "Injection Control 1 > Fill 3 pressure mode",
+  "T55.INJ.FILL.STAGE03.SPEED": "Injection Control 1 > Fill 3 Speed %",
+  "T55.INJ.FILL.STAGE03.SPEED_MODE": "Injection Control 1 > Fill 3 speed mode",
+  "T55.INJ.FILL.STAGE04.POSITION": "Injection Control 1 > Fill 4 Position mm",
+  "T55.INJ.FILL.STAGE04.PRESSURE": "Injection Control 1 > Fill 4 Pressure MPa",
+  "T55.INJ.FILL.STAGE04.PRESSURE_MODE": "Injection Control 1 > Fill 4 pressure mode",
+  "T55.INJ.FILL.STAGE04.SPEED": "Injection Control 1 > Fill 4 Speed %",
+  "T55.INJ.FILL.STAGE04.SPEED_MODE": "Injection Control 1 > Fill 4 speed mode",
+  "T55.INJ.FILL.STAGE05.POSITION": "Injection Control 1 > Fill 5 Position mm",
+  "T55.INJ.FILL.STAGE05.PRESSURE": "Injection Control 1 > Fill 5 Pressure MPa",
+  "T55.INJ.FILL.STAGE05.PRESSURE_MODE": "Injection Control 1 > Fill 5 pressure mode",
+  "T55.INJ.FILL.STAGE05.SPEED": "Injection Control 1 > Fill 5 Speed %",
+  "T55.INJ.FILL.STAGE05.SPEED_MODE": "Injection Control 1 > Fill 5 speed mode",
+  "T55.INJ.FILL.STAGE06.POSITION": "Injection Control 1 > Fill 6 Position mm",
+  "T55.INJ.FILL.STAGE06.PRESSURE": "Injection Control 1 > Fill 6 Pressure MPa",
+  "T55.INJ.FILL.STAGE06.PRESSURE_MODE": "Injection Control 1 > Fill 6 pressure mode",
+  "T55.INJ.FILL.STAGE06.SPEED": "Injection Control 1 > Fill 6 Speed %",
+  "T55.INJ.FILL.STAGE06.SPEED_MODE": "Injection Control 1 > Fill 6 speed mode",
+  "T55.INJ.FILL.STAGE07.POSITION": "Injection Control 1 > Fill 7 Position mm",
+  "T55.INJ.FILL.STAGE07.PRESSURE": "Injection Control 1 > Fill 7 Pressure MPa",
+  "T55.INJ.FILL.STAGE07.PRESSURE_MODE": "Injection Control 1 > Fill 7 pressure mode",
+  "T55.INJ.FILL.STAGE07.SPEED": "Injection Control 1 > Fill 7 Speed %",
+  "T55.INJ.FILL.STAGE07.SPEED_MODE": "Injection Control 1 > Fill 7 speed mode",
+  "T55.INJ.FILL.STAGE08.POSITION": "Injection Control 1 > Fill 8 Position mm",
+  "T55.INJ.FILL.STAGE08.PRESSURE": "Injection Control 1 > Fill 8 Pressure MPa",
+  "T55.INJ.FILL.STAGE08.PRESSURE_MODE": "Injection Control 1 > Fill 8 pressure mode",
+  "T55.INJ.FILL.STAGE08.SPEED": "Injection Control 1 > Fill 8 Speed %",
+  "T55.INJ.FILL.STAGE08.SPEED_MODE": "Injection Control 1 > Fill 8 speed mode",
+  "T55.INJ.FILL.STAGE09.POSITION": "Injection Control 1 > Fill 9 Position mm",
+  "T55.INJ.FILL.STAGE09.PRESSURE": "Injection Control 1 > Fill 9 Pressure MPa",
+  "T55.INJ.FILL.STAGE09.PRESSURE_MODE": "Injection Control 1 > Fill 9 pressure mode",
+  "T55.INJ.FILL.STAGE09.SPEED": "Injection Control 1 > Fill 9 Speed %",
+  "T55.INJ.FILL.STAGE09.SPEED_MODE": "Injection Control 1 > Fill 9 speed mode",
+  "T55.INJ.FILL.STAGE10.POSITION": "Injection Control 1 > Fill 10 Position mm",
+  "T55.INJ.FILL.STAGE10.PRESSURE": "Injection Control 1 > Fill 10 Pressure MPa",
+  "T55.INJ.FILL.STAGE10.PRESSURE_MODE": "Injection Control 1 > Fill 10 pressure mode",
+  "T55.INJ.FILL.STAGE10.SPEED": "Injection Control 1 > Fill 10 Speed %",
+  "T55.INJ.FILL.STAGE10.SPEED_MODE": "Injection Control 1 > Fill 10 speed mode",
   "T55.INJ.FILL_SPEED": "Injection Control 1 > Fill. Speed",
+  "T55.INJ.FILL_TIME": "Injection Control 1 > Fill time",
+  "T55.INJ.HOLD.STAGE01.POSITION": "Injection Control 1 > Hold 1 Position mm",
+  "T55.INJ.HOLD.STAGE01.PRESSURE": "Injection Control 1 > Hold 1 Pressure MPa",
+  "T55.INJ.HOLD.STAGE01.PRESSURE_MODE": "Injection Control 1 > Hold 1 pressure mode",
+  "T55.INJ.HOLD.STAGE01.SPEED": "Injection Control 1 > Hold 1 Speed %",
+  "T55.INJ.HOLD.STAGE01.SPEED_MODE": "Injection Control 1 > Hold 1 speed mode",
+  "T55.INJ.HOLD.STAGE01.TIME": "Injection Control 1 > Hold 1 Time s",
+  "T55.INJ.HOLD.STAGE02.POSITION": "Injection Control 1 > Hold 2 Position mm",
+  "T55.INJ.HOLD.STAGE02.PRESSURE": "Injection Control 1 > Hold 2 Pressure MPa",
+  "T55.INJ.HOLD.STAGE02.PRESSURE_MODE": "Injection Control 1 > Hold 2 pressure mode",
+  "T55.INJ.HOLD.STAGE02.SPEED": "Injection Control 1 > Hold 2 Speed %",
+  "T55.INJ.HOLD.STAGE02.SPEED_MODE": "Injection Control 1 > Hold 2 speed mode",
+  "T55.INJ.HOLD.STAGE02.TIME": "Injection Control 1 > Hold 2 Time s",
+  "T55.INJ.HOLD.STAGE03.POSITION": "Injection Control 1 > Hold 3 Position mm",
+  "T55.INJ.HOLD.STAGE03.PRESSURE": "Injection Control 1 > Hold 3 Pressure MPa",
+  "T55.INJ.HOLD.STAGE03.PRESSURE_MODE": "Injection Control 1 > Hold 3 pressure mode",
+  "T55.INJ.HOLD.STAGE03.SPEED": "Injection Control 1 > Hold 3 Speed %",
+  "T55.INJ.HOLD.STAGE03.SPEED_MODE": "Injection Control 1 > Hold 3 speed mode",
+  "T55.INJ.HOLD.STAGE03.TIME": "Injection Control 1 > Hold 3 Time s",
+  "T55.INJ.HOLD.STAGE04.POSITION": "Injection Control 1 > Hold 4 Position mm",
+  "T55.INJ.HOLD.STAGE04.PRESSURE": "Injection Control 1 > Hold 4 Pressure MPa",
+  "T55.INJ.HOLD.STAGE04.PRESSURE_MODE": "Injection Control 1 > Hold 4 pressure mode",
+  "T55.INJ.HOLD.STAGE04.SPEED": "Injection Control 1 > Hold 4 Speed %",
+  "T55.INJ.HOLD.STAGE04.SPEED_MODE": "Injection Control 1 > Hold 4 speed mode",
+  "T55.INJ.HOLD.STAGE04.TIME": "Injection Control 1 > Hold 4 Time s",
+  "T55.INJ.HOLD.STAGE05.POSITION": "Injection Control 1 > Hold 5 Position mm",
+  "T55.INJ.HOLD.STAGE05.PRESSURE": "Injection Control 1 > Hold 5 Pressure MPa",
+  "T55.INJ.HOLD.STAGE05.PRESSURE_MODE": "Injection Control 1 > Hold 5 pressure mode",
+  "T55.INJ.HOLD.STAGE05.SPEED": "Injection Control 1 > Hold 5 Speed %",
+  "T55.INJ.HOLD.STAGE05.SPEED_MODE": "Injection Control 1 > Hold 5 speed mode",
+  "T55.INJ.HOLD.STAGE05.TIME": "Injection Control 1 > Hold 5 Time s",
   "T55.INJ.HOLD_PRES": "Injection Control 1 > Hold Pres.",
   "T55.INJ.INJECTION_START": "Injection Control 1 > Injection Start",
   "T55.INJ.INJECT_DELAY": "Injection Control 1 > Inject. Delay",
@@ -9218,7 +9441,88 @@
   "T65.EJ.START_SPEED": "Ejector · Air Blow > Start Speed",
   "T65.EJ.TIME": "Ejector · Air Blow > Time",
   "T65.EJ.TIP_POSITION": "Ejector · Air Blow > Tip Position",
+  "T65.INJ.FILL.STAGE01.POSITION": "Injection Control 1 > Fill 1 Position mm",
+  "T65.INJ.FILL.STAGE01.PRESSURE": "Injection Control 1 > Fill 1 Pressure MPa",
+  "T65.INJ.FILL.STAGE01.PRESSURE_MODE": "Injection Control 1 > Fill 1 pressure mode",
+  "T65.INJ.FILL.STAGE01.SPEED": "Injection Control 1 > Fill 1 Speed %",
+  "T65.INJ.FILL.STAGE01.SPEED_MODE": "Injection Control 1 > Fill 1 speed mode",
+  "T65.INJ.FILL.STAGE02.POSITION": "Injection Control 1 > Fill 2 Position mm",
+  "T65.INJ.FILL.STAGE02.PRESSURE": "Injection Control 1 > Fill 2 Pressure MPa",
+  "T65.INJ.FILL.STAGE02.PRESSURE_MODE": "Injection Control 1 > Fill 2 pressure mode",
+  "T65.INJ.FILL.STAGE02.SPEED": "Injection Control 1 > Fill 2 Speed %",
+  "T65.INJ.FILL.STAGE02.SPEED_MODE": "Injection Control 1 > Fill 2 speed mode",
+  "T65.INJ.FILL.STAGE03.POSITION": "Injection Control 1 > Fill 3 Position mm",
+  "T65.INJ.FILL.STAGE03.PRESSURE": "Injection Control 1 > Fill 3 Pressure MPa",
+  "T65.INJ.FILL.STAGE03.PRESSURE_MODE": "Injection Control 1 > Fill 3 pressure mode",
+  "T65.INJ.FILL.STAGE03.SPEED": "Injection Control 1 > Fill 3 Speed %",
+  "T65.INJ.FILL.STAGE03.SPEED_MODE": "Injection Control 1 > Fill 3 speed mode",
+  "T65.INJ.FILL.STAGE04.POSITION": "Injection Control 1 > Fill 4 Position mm",
+  "T65.INJ.FILL.STAGE04.PRESSURE": "Injection Control 1 > Fill 4 Pressure MPa",
+  "T65.INJ.FILL.STAGE04.PRESSURE_MODE": "Injection Control 1 > Fill 4 pressure mode",
+  "T65.INJ.FILL.STAGE04.SPEED": "Injection Control 1 > Fill 4 Speed %",
+  "T65.INJ.FILL.STAGE04.SPEED_MODE": "Injection Control 1 > Fill 4 speed mode",
+  "T65.INJ.FILL.STAGE05.POSITION": "Injection Control 1 > Fill 5 Position mm",
+  "T65.INJ.FILL.STAGE05.PRESSURE": "Injection Control 1 > Fill 5 Pressure MPa",
+  "T65.INJ.FILL.STAGE05.PRESSURE_MODE": "Injection Control 1 > Fill 5 pressure mode",
+  "T65.INJ.FILL.STAGE05.SPEED": "Injection Control 1 > Fill 5 Speed %",
+  "T65.INJ.FILL.STAGE05.SPEED_MODE": "Injection Control 1 > Fill 5 speed mode",
+  "T65.INJ.FILL.STAGE06.POSITION": "Injection Control 1 > Fill 6 Position mm",
+  "T65.INJ.FILL.STAGE06.PRESSURE": "Injection Control 1 > Fill 6 Pressure MPa",
+  "T65.INJ.FILL.STAGE06.PRESSURE_MODE": "Injection Control 1 > Fill 6 pressure mode",
+  "T65.INJ.FILL.STAGE06.SPEED": "Injection Control 1 > Fill 6 Speed %",
+  "T65.INJ.FILL.STAGE06.SPEED_MODE": "Injection Control 1 > Fill 6 speed mode",
+  "T65.INJ.FILL.STAGE07.POSITION": "Injection Control 1 > Fill 7 Position mm",
+  "T65.INJ.FILL.STAGE07.PRESSURE": "Injection Control 1 > Fill 7 Pressure MPa",
+  "T65.INJ.FILL.STAGE07.PRESSURE_MODE": "Injection Control 1 > Fill 7 pressure mode",
+  "T65.INJ.FILL.STAGE07.SPEED": "Injection Control 1 > Fill 7 Speed %",
+  "T65.INJ.FILL.STAGE07.SPEED_MODE": "Injection Control 1 > Fill 7 speed mode",
+  "T65.INJ.FILL.STAGE08.POSITION": "Injection Control 1 > Fill 8 Position mm",
+  "T65.INJ.FILL.STAGE08.PRESSURE": "Injection Control 1 > Fill 8 Pressure MPa",
+  "T65.INJ.FILL.STAGE08.PRESSURE_MODE": "Injection Control 1 > Fill 8 pressure mode",
+  "T65.INJ.FILL.STAGE08.SPEED": "Injection Control 1 > Fill 8 Speed %",
+  "T65.INJ.FILL.STAGE08.SPEED_MODE": "Injection Control 1 > Fill 8 speed mode",
+  "T65.INJ.FILL.STAGE09.POSITION": "Injection Control 1 > Fill 9 Position mm",
+  "T65.INJ.FILL.STAGE09.PRESSURE": "Injection Control 1 > Fill 9 Pressure MPa",
+  "T65.INJ.FILL.STAGE09.PRESSURE_MODE": "Injection Control 1 > Fill 9 pressure mode",
+  "T65.INJ.FILL.STAGE09.SPEED": "Injection Control 1 > Fill 9 Speed %",
+  "T65.INJ.FILL.STAGE09.SPEED_MODE": "Injection Control 1 > Fill 9 speed mode",
+  "T65.INJ.FILL.STAGE10.POSITION": "Injection Control 1 > Fill 10 Position mm",
+  "T65.INJ.FILL.STAGE10.PRESSURE": "Injection Control 1 > Fill 10 Pressure MPa",
+  "T65.INJ.FILL.STAGE10.PRESSURE_MODE": "Injection Control 1 > Fill 10 pressure mode",
+  "T65.INJ.FILL.STAGE10.SPEED": "Injection Control 1 > Fill 10 Speed %",
+  "T65.INJ.FILL.STAGE10.SPEED_MODE": "Injection Control 1 > Fill 10 speed mode",
   "T65.INJ.FILL_SPEED_SEG": "Injection Control 1 > Fill. Speed seg",
+  "T65.INJ.FILL_TIME": "Injection Control 1 > Fill time",
+  "T65.INJ.HOLD.STAGE01.POSITION": "Injection Control 1 > Hold 1 Position mm",
+  "T65.INJ.HOLD.STAGE01.PRESSURE": "Injection Control 1 > Hold 1 Pressure MPa",
+  "T65.INJ.HOLD.STAGE01.PRESSURE_MODE": "Injection Control 1 > Hold 1 pressure mode",
+  "T65.INJ.HOLD.STAGE01.SPEED": "Injection Control 1 > Hold 1 Speed %",
+  "T65.INJ.HOLD.STAGE01.SPEED_MODE": "Injection Control 1 > Hold 1 speed mode",
+  "T65.INJ.HOLD.STAGE01.TIME": "Injection Control 1 > Hold 1 Time s",
+  "T65.INJ.HOLD.STAGE02.POSITION": "Injection Control 1 > Hold 2 Position mm",
+  "T65.INJ.HOLD.STAGE02.PRESSURE": "Injection Control 1 > Hold 2 Pressure MPa",
+  "T65.INJ.HOLD.STAGE02.PRESSURE_MODE": "Injection Control 1 > Hold 2 pressure mode",
+  "T65.INJ.HOLD.STAGE02.SPEED": "Injection Control 1 > Hold 2 Speed %",
+  "T65.INJ.HOLD.STAGE02.SPEED_MODE": "Injection Control 1 > Hold 2 speed mode",
+  "T65.INJ.HOLD.STAGE02.TIME": "Injection Control 1 > Hold 2 Time s",
+  "T65.INJ.HOLD.STAGE03.POSITION": "Injection Control 1 > Hold 3 Position mm",
+  "T65.INJ.HOLD.STAGE03.PRESSURE": "Injection Control 1 > Hold 3 Pressure MPa",
+  "T65.INJ.HOLD.STAGE03.PRESSURE_MODE": "Injection Control 1 > Hold 3 pressure mode",
+  "T65.INJ.HOLD.STAGE03.SPEED": "Injection Control 1 > Hold 3 Speed %",
+  "T65.INJ.HOLD.STAGE03.SPEED_MODE": "Injection Control 1 > Hold 3 speed mode",
+  "T65.INJ.HOLD.STAGE03.TIME": "Injection Control 1 > Hold 3 Time s",
+  "T65.INJ.HOLD.STAGE04.POSITION": "Injection Control 1 > Hold 4 Position mm",
+  "T65.INJ.HOLD.STAGE04.PRESSURE": "Injection Control 1 > Hold 4 Pressure MPa",
+  "T65.INJ.HOLD.STAGE04.PRESSURE_MODE": "Injection Control 1 > Hold 4 pressure mode",
+  "T65.INJ.HOLD.STAGE04.SPEED": "Injection Control 1 > Hold 4 Speed %",
+  "T65.INJ.HOLD.STAGE04.SPEED_MODE": "Injection Control 1 > Hold 4 speed mode",
+  "T65.INJ.HOLD.STAGE04.TIME": "Injection Control 1 > Hold 4 Time s",
+  "T65.INJ.HOLD.STAGE05.POSITION": "Injection Control 1 > Hold 5 Position mm",
+  "T65.INJ.HOLD.STAGE05.PRESSURE": "Injection Control 1 > Hold 5 Pressure MPa",
+  "T65.INJ.HOLD.STAGE05.PRESSURE_MODE": "Injection Control 1 > Hold 5 pressure mode",
+  "T65.INJ.HOLD.STAGE05.SPEED": "Injection Control 1 > Hold 5 Speed %",
+  "T65.INJ.HOLD.STAGE05.SPEED_MODE": "Injection Control 1 > Hold 5 speed mode",
+  "T65.INJ.HOLD.STAGE05.TIME": "Injection Control 1 > Hold 5 Time s",
   "T65.INJ.HOLD_PRES_SEG": "Injection Control 1 > Hold Pres. seg",
   "T65.INJ.INJECTION_START": "Injection Control 1 > Injection Start",
   "T65.INJ.INJECT_DELAY": "Injection Control 1 > Inject. Delay",
@@ -9365,7 +9669,88 @@
   "T85.EJ.START_SPEED": "Ejector · Air Blow > Start Speed",
   "T85.EJ.TIME": "Ejector · Air Blow > Time",
   "T85.EJ.TIP_POSITION": "Ejector · Air Blow > Tip Position",
+  "T85.INJ.FILL.STAGE01.POSITION": "Injection Control 1 > Fill 1 Position mm",
+  "T85.INJ.FILL.STAGE01.PRESSURE": "Injection Control 1 > Fill 1 Pressure MPa",
+  "T85.INJ.FILL.STAGE01.PRESSURE_MODE": "Injection Control 1 > Fill 1 pressure mode",
+  "T85.INJ.FILL.STAGE01.SPEED": "Injection Control 1 > Fill 1 Speed %",
+  "T85.INJ.FILL.STAGE01.SPEED_MODE": "Injection Control 1 > Fill 1 speed mode",
+  "T85.INJ.FILL.STAGE02.POSITION": "Injection Control 1 > Fill 2 Position mm",
+  "T85.INJ.FILL.STAGE02.PRESSURE": "Injection Control 1 > Fill 2 Pressure MPa",
+  "T85.INJ.FILL.STAGE02.PRESSURE_MODE": "Injection Control 1 > Fill 2 pressure mode",
+  "T85.INJ.FILL.STAGE02.SPEED": "Injection Control 1 > Fill 2 Speed %",
+  "T85.INJ.FILL.STAGE02.SPEED_MODE": "Injection Control 1 > Fill 2 speed mode",
+  "T85.INJ.FILL.STAGE03.POSITION": "Injection Control 1 > Fill 3 Position mm",
+  "T85.INJ.FILL.STAGE03.PRESSURE": "Injection Control 1 > Fill 3 Pressure MPa",
+  "T85.INJ.FILL.STAGE03.PRESSURE_MODE": "Injection Control 1 > Fill 3 pressure mode",
+  "T85.INJ.FILL.STAGE03.SPEED": "Injection Control 1 > Fill 3 Speed %",
+  "T85.INJ.FILL.STAGE03.SPEED_MODE": "Injection Control 1 > Fill 3 speed mode",
+  "T85.INJ.FILL.STAGE04.POSITION": "Injection Control 1 > Fill 4 Position mm",
+  "T85.INJ.FILL.STAGE04.PRESSURE": "Injection Control 1 > Fill 4 Pressure MPa",
+  "T85.INJ.FILL.STAGE04.PRESSURE_MODE": "Injection Control 1 > Fill 4 pressure mode",
+  "T85.INJ.FILL.STAGE04.SPEED": "Injection Control 1 > Fill 4 Speed %",
+  "T85.INJ.FILL.STAGE04.SPEED_MODE": "Injection Control 1 > Fill 4 speed mode",
+  "T85.INJ.FILL.STAGE05.POSITION": "Injection Control 1 > Fill 5 Position mm",
+  "T85.INJ.FILL.STAGE05.PRESSURE": "Injection Control 1 > Fill 5 Pressure MPa",
+  "T85.INJ.FILL.STAGE05.PRESSURE_MODE": "Injection Control 1 > Fill 5 pressure mode",
+  "T85.INJ.FILL.STAGE05.SPEED": "Injection Control 1 > Fill 5 Speed %",
+  "T85.INJ.FILL.STAGE05.SPEED_MODE": "Injection Control 1 > Fill 5 speed mode",
+  "T85.INJ.FILL.STAGE06.POSITION": "Injection Control 1 > Fill 6 Position mm",
+  "T85.INJ.FILL.STAGE06.PRESSURE": "Injection Control 1 > Fill 6 Pressure MPa",
+  "T85.INJ.FILL.STAGE06.PRESSURE_MODE": "Injection Control 1 > Fill 6 pressure mode",
+  "T85.INJ.FILL.STAGE06.SPEED": "Injection Control 1 > Fill 6 Speed %",
+  "T85.INJ.FILL.STAGE06.SPEED_MODE": "Injection Control 1 > Fill 6 speed mode",
+  "T85.INJ.FILL.STAGE07.POSITION": "Injection Control 1 > Fill 7 Position mm",
+  "T85.INJ.FILL.STAGE07.PRESSURE": "Injection Control 1 > Fill 7 Pressure MPa",
+  "T85.INJ.FILL.STAGE07.PRESSURE_MODE": "Injection Control 1 > Fill 7 pressure mode",
+  "T85.INJ.FILL.STAGE07.SPEED": "Injection Control 1 > Fill 7 Speed %",
+  "T85.INJ.FILL.STAGE07.SPEED_MODE": "Injection Control 1 > Fill 7 speed mode",
+  "T85.INJ.FILL.STAGE08.POSITION": "Injection Control 1 > Fill 8 Position mm",
+  "T85.INJ.FILL.STAGE08.PRESSURE": "Injection Control 1 > Fill 8 Pressure MPa",
+  "T85.INJ.FILL.STAGE08.PRESSURE_MODE": "Injection Control 1 > Fill 8 pressure mode",
+  "T85.INJ.FILL.STAGE08.SPEED": "Injection Control 1 > Fill 8 Speed %",
+  "T85.INJ.FILL.STAGE08.SPEED_MODE": "Injection Control 1 > Fill 8 speed mode",
+  "T85.INJ.FILL.STAGE09.POSITION": "Injection Control 1 > Fill 9 Position mm",
+  "T85.INJ.FILL.STAGE09.PRESSURE": "Injection Control 1 > Fill 9 Pressure MPa",
+  "T85.INJ.FILL.STAGE09.PRESSURE_MODE": "Injection Control 1 > Fill 9 pressure mode",
+  "T85.INJ.FILL.STAGE09.SPEED": "Injection Control 1 > Fill 9 Speed %",
+  "T85.INJ.FILL.STAGE09.SPEED_MODE": "Injection Control 1 > Fill 9 speed mode",
+  "T85.INJ.FILL.STAGE10.POSITION": "Injection Control 1 > Fill 10 Position mm",
+  "T85.INJ.FILL.STAGE10.PRESSURE": "Injection Control 1 > Fill 10 Pressure MPa",
+  "T85.INJ.FILL.STAGE10.PRESSURE_MODE": "Injection Control 1 > Fill 10 pressure mode",
+  "T85.INJ.FILL.STAGE10.SPEED": "Injection Control 1 > Fill 10 Speed %",
+  "T85.INJ.FILL.STAGE10.SPEED_MODE": "Injection Control 1 > Fill 10 speed mode",
   "T85.INJ.FILL_SPEED": "Injection Control 1 > Fill. Speed",
+  "T85.INJ.FILL_TIME": "Injection Control 1 > Fill time",
+  "T85.INJ.HOLD.STAGE01.POSITION": "Injection Control 1 > Hold 1 Position mm",
+  "T85.INJ.HOLD.STAGE01.PRESSURE": "Injection Control 1 > Hold 1 Pressure MPa",
+  "T85.INJ.HOLD.STAGE01.PRESSURE_MODE": "Injection Control 1 > Hold 1 pressure mode",
+  "T85.INJ.HOLD.STAGE01.SPEED": "Injection Control 1 > Hold 1 Speed %",
+  "T85.INJ.HOLD.STAGE01.SPEED_MODE": "Injection Control 1 > Hold 1 speed mode",
+  "T85.INJ.HOLD.STAGE01.TIME": "Injection Control 1 > Hold 1 Time s",
+  "T85.INJ.HOLD.STAGE02.POSITION": "Injection Control 1 > Hold 2 Position mm",
+  "T85.INJ.HOLD.STAGE02.PRESSURE": "Injection Control 1 > Hold 2 Pressure MPa",
+  "T85.INJ.HOLD.STAGE02.PRESSURE_MODE": "Injection Control 1 > Hold 2 pressure mode",
+  "T85.INJ.HOLD.STAGE02.SPEED": "Injection Control 1 > Hold 2 Speed %",
+  "T85.INJ.HOLD.STAGE02.SPEED_MODE": "Injection Control 1 > Hold 2 speed mode",
+  "T85.INJ.HOLD.STAGE02.TIME": "Injection Control 1 > Hold 2 Time s",
+  "T85.INJ.HOLD.STAGE03.POSITION": "Injection Control 1 > Hold 3 Position mm",
+  "T85.INJ.HOLD.STAGE03.PRESSURE": "Injection Control 1 > Hold 3 Pressure MPa",
+  "T85.INJ.HOLD.STAGE03.PRESSURE_MODE": "Injection Control 1 > Hold 3 pressure mode",
+  "T85.INJ.HOLD.STAGE03.SPEED": "Injection Control 1 > Hold 3 Speed %",
+  "T85.INJ.HOLD.STAGE03.SPEED_MODE": "Injection Control 1 > Hold 3 speed mode",
+  "T85.INJ.HOLD.STAGE03.TIME": "Injection Control 1 > Hold 3 Time s",
+  "T85.INJ.HOLD.STAGE04.POSITION": "Injection Control 1 > Hold 4 Position mm",
+  "T85.INJ.HOLD.STAGE04.PRESSURE": "Injection Control 1 > Hold 4 Pressure MPa",
+  "T85.INJ.HOLD.STAGE04.PRESSURE_MODE": "Injection Control 1 > Hold 4 pressure mode",
+  "T85.INJ.HOLD.STAGE04.SPEED": "Injection Control 1 > Hold 4 Speed %",
+  "T85.INJ.HOLD.STAGE04.SPEED_MODE": "Injection Control 1 > Hold 4 speed mode",
+  "T85.INJ.HOLD.STAGE04.TIME": "Injection Control 1 > Hold 4 Time s",
+  "T85.INJ.HOLD.STAGE05.POSITION": "Injection Control 1 > Hold 5 Position mm",
+  "T85.INJ.HOLD.STAGE05.PRESSURE": "Injection Control 1 > Hold 5 Pressure MPa",
+  "T85.INJ.HOLD.STAGE05.PRESSURE_MODE": "Injection Control 1 > Hold 5 pressure mode",
+  "T85.INJ.HOLD.STAGE05.SPEED": "Injection Control 1 > Hold 5 Speed %",
+  "T85.INJ.HOLD.STAGE05.SPEED_MODE": "Injection Control 1 > Hold 5 speed mode",
+  "T85.INJ.HOLD.STAGE05.TIME": "Injection Control 1 > Hold 5 Time s",
   "T85.INJ.HOLD_PRES": "Injection Control 1 > Hold Pres.",
   "T85.INJ.INJECTION_START": "Injection Control 1 > Injection Start",
   "T85.INJ.INJECT_DELAY": "Injection Control 1 > Inject. Delay",

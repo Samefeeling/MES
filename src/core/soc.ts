@@ -8,6 +8,10 @@
 // and the event that last wrote it. See docs/SOC.md.
 import { currentShift } from './shifts';
 import type { ShiftCode } from '../types';
+import type { SocLayouts } from './soc-layout';
+import { registryFor } from './soc/parameter-registry';
+import { readLayer } from './soc/photo-snapshot';
+import { applyReading } from './soc/value-resolution';
 
 /** Presses that are scrapped: their records stay searchable, but they have no
  *  standard, no press button and never appear in a press list. */
@@ -877,20 +881,19 @@ export function otherPressCounts(
  * field it read that differs, and every screen value. Nothing is applied —
  * the supervisor accepts each one.
  */
-export function readProposals(cur: Pick<SocStandard, 'values' | 'ms'>, read: SocReadResult): SocChange[] {
-  const fields = read.record.fields ?? {};
-  const values: Record<string, SocValue> = {};
-  const skip = new Set(['ToolNum', 'Machine', 'SheetDate', 'SourceDoc', 'SourceType', 'Status', 'Variant']);
-  for (const [k, v] of Object.entries(fields)) if (!skip.has(k) && v !== '' && v !== null) values[k] = v;
-  const ms: SocMs = {};
-  const raw = read.record.machine_specific;
-  if (Array.isArray(raw)) {
-    for (const line of raw) {
-      const i = line.lastIndexOf(' = ');
-      if (i > 0) ms[line.slice(0, i).trim()] = splitMsText(line.slice(i + 3));
-    }
-  } else if (raw) Object.assign(ms, normMs(raw));
-  const after = { values: { ...cur.values, ...values }, ms: { ...cur.ms, ...ms } };
+export function readProposals(
+  cur: Pick<SocStandard, 'values' | 'ms'>,
+  read: SocReadResult,
+  /** The layouts file: the reading is applied box by box (box IDs), so a box keeps one value. */
+  layouts?: SocLayouts | null,
+  unsure?: ReadonlySet<string>,
+): SocChange[] {
+  const layer = readLayer(read);
+  if (layouts) {
+    const { after } = applyReading(registryFor(layouts, read.press), cur, layer, { layouts, unsure });
+    return socDiff(cur, after);
+  }
+  const after = { values: { ...cur.values, ...layer.values }, ms: { ...cur.ms, ...normMs(layer.ms) } };
   return socDiff(cur, after);
 }
 
