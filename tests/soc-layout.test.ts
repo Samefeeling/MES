@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layoutsJson from '../src/dal/soc-layouts.json';
-import { auxPages, carryOver, coreProfileAlias, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, onceOf, unshownCols, unshownMs, withBundled, type SocCell, type SocLayouts } from '../src/core/soc-layout';
+import { auxPages, carryOver, cellId, coreProfileAlias, idOfKey, pagesFor, recordNotes, resolvePage, resolvePages, robotOn, onceOf, unshownCols, unshownMs, withBundled, type SocCell, type SocLayouts } from '../src/core/soc-layout';
 import { photoChecklist } from '../src/core/soc';
 
 const layouts = layoutsJson as unknown as SocLayouts;
@@ -22,7 +22,8 @@ describe('SOC screen layouts', () => {
       ms: { 'Injection > Speed seg 1 mode': ['STEP'] as [string], 'Molding Data 1 > Fill time': ['20.00', 's'] as [string, string] },
     };
     const blocks = resolvePage(pages[0], view);
-    const head = blocks[0].rows[0].filter((c) => c.kind === 'head').map((c) => (c as { text: string }).text);
+    const table = blocks.find((b) => b.title.startsWith('Hold'))!; // below the segment / V-P row, as on the press
+    const head = table.rows[0].filter((c) => c.kind === 'head').map((c) => (c as { text: string }).text);
     expect(head).toEqual(['Hold 1', '2', '1']);
     const v = cells(blocks);
     expect(v.find((c) => c.key === 'VP_Pos')).toMatchObject({ value: '180', unit: 'mm' });
@@ -332,13 +333,12 @@ describe('SOC screen values shown once, notes with the instructions', () => {
     expect(onceOf('90 | 90')).toBe('90');
     expect(onceOf('70/90')).toBe('70/90');
   });
-  it('lists the readings of a screen without a fixed box on that screen, but not notes written beside the boxes', () => {
+  it('lists a reading no box of the screen takes under Other, never in a list on the screen (user 2026-12-11)', () => {
     const { pages } = pagesFor(layouts, '550T');
-    const view = { values: {}, ms: { 'Clamp closing > Low pres. time': ['1.5', 's'], 'Clamp closing > note below LS2': ['x'] } } as never;
-    const blocks = resolvePages(pages, view);
+    const view = { values: {}, ms: { 'Clamp closing > Low pres. time': ['1.5', 's'], 'Mold Operation > Opening End': ['500.0', 'mm'] } } as never;
     const i = pages.findIndex((p) => p.tab === 'Mold\nOperation');
-    expect(cells(blocks[i]).map((c) => c.key)).toContain('ms:Clamp closing > Low pres. time');
-    expect(unshownMs(pages, view)).toEqual(['Clamp closing > note below LS2']);
+    expect(cells(resolvePages(pages, view)[i]).map((c) => c.key)).toContain('ms:Mold Operation > Opening End');
+    expect(unshownMs(pages, view)).toEqual(['Clamp closing > Low pres. time']);
   });
   it('puts packing and notes with the instructions, by category, and drops header dates', () => {
     const view = { values: {}, ms: { 'Packing > Bag': ['50 per bag'] as [string], 'Header > DATE': ['1/2/20'] as [string], 'Notes > check gate': ['yes'] as [string] } };
@@ -405,5 +405,241 @@ describe('Batt2 03 CLAMP UNIT, as on the press (HMI photo 11.12.26)', () => {
     ]);
     const grid = { values: {}, ms: { 'Ejector > RETRACT row 2 col 1': ['30'], 'Ejector > RETRACT row 2 col 2': ['35'] } as Record<string, [string]> };
     expect(at(resolvePage(page, grid), 'Ejector retract')[2]).toEqual(['speed', '30', '35']);
+  });
+});
+
+describe('Batt1 screens as on the press (HMI photos die 269, 2026-12-11)', () => {
+  it('puts every value read from the photos in a box of its own page, none in the Other list', () => {
+    const items: Array<[string, string]> = [
+      ["Core Puller > New O/F", "Off"],
+      ["Core Puller > O/F", "Off"],
+      ["Core Puller > Pos/Time", "Position"],
+      ["Core Puller > Position", "100.0"],
+      ["Core Puller > Delay IO", "20.00"],
+      ["Core Puller > Active IO", "35.00"],
+      ["Core Puller > Air Core", "Off"],
+      ["Core Puller > Squence", "On"],
+      ["Core Puller > In", "998.0"],
+      ["Core Puller > Out", "300.0"],
+      ["Core Puller > Core 1 In selector", "Sw"],
+      ["Core Puller > Core 1 In mode", "A"],
+      ["Core Puller > Core 1 In delay", ".20"],
+      ["Core Puller > Core 1 In ADV", "HOLD On"],
+      ["Core Puller > Core 1 Out selector", "Sw"],
+      ["Core Puller > Core 1 Out mode", "A"],
+      ["Core Puller > Core 1 Out delay", ".16"],
+      ["Core Puller > Core 2 In selector", "Sw"],
+      ["Core Puller > Core 2 In mode", "-"],
+      ["Core Puller > Core 2 In delay", ".20"],
+      ["Core Puller > Core 2 In Timer", "3.00"],
+      ["Core Puller > Core 2 In Spd", "85.0"],
+      ["Core Puller > Core 2 In Pre", "80.0"],
+      ["Core Puller > Core 2 Out selector", "Sw"],
+      ["Core Puller > Core 2 Out mode", "-"],
+      ["Core Puller > Core 2 Out delay", ".00"],
+      ["Core Puller > Core 2 Out Timer", "3.00"],
+      ["Core Puller > Core 2 Out Spd", "90.0"],
+      ["Core Puller > Core 2 Out Pre", "90.0"],
+      ["Core Puller > Core 2 In ADV", "HOLD On"],
+      ["Core Puller > Core 3 In selector", "Tm"],
+      ["Core Puller > Core 3 In mode", "-"],
+      ["Core Puller > Core 3 In delay", ".20"],
+      ["Core Puller > Core 3 In Timer", "3.00"],
+      ["Core Puller > Core 3 In Spd", "60.0"],
+      ["Core Puller > Core 3 In Pre", "80.0"],
+      ["Core Puller > Core 3 Out selector", "Tm"],
+      ["Core Puller > Core 3 Out mode", "-"],
+      ["Core Puller > Core 3 Out delay", ".20"],
+      ["Core Puller > Core 3 Out Timer", "3.00"],
+      ["Core Puller > Core 3 Out Spd", "60.0"],
+      ["Core Puller > Core 3 Out Pre", "80.0"],
+      ["Core Puller > Core 3 In ADV", "HOLD On"],
+      ["Core Puller > Core 4 In selector", "Tm"],
+      ["Core Puller > Core 4 In mode", "-"],
+      ["Core Puller > Core 4 In delay", ".20"],
+      ["Core Puller > Core 4 In Timer", "3.00"],
+      ["Core Puller > Core 4 In Spd", "60.0"],
+      ["Core Puller > Core 4 In Pre", "80.0"],
+      ["Core Puller > Core 4 Out selector", "Tm"],
+      ["Core Puller > Core 4 Out mode", "-"],
+      ["Core Puller > Core 4 Out delay", ".20"],
+      ["Core Puller > Core 4 Out Timer", "3.00"],
+      ["Core Puller > Core 4 Out Spd", "60.0"],
+      ["Core Puller > Core 4 Out Pre", "80.0"],
+      ["Core Puller > Core 4 In ADV", "HOLD On"],
+      ["Hold > PH1Time second row", "12.00"],
+      ["Hold > PH2Time second row", "12.00"],
+      ["Transfer > Position", "2"],
+      ["Transfer > Pre. 0", "25.0"],
+      ["Transfer > Fill 3", "12.00"],
+      ["Charge > CHG Dly", ".00"],
+      ["Charge > Charge High RPM", "selected"],
+      ["Charge > VSB1", "0"],
+      ["Charge > VSB2", "25.0"],
+      ["Charge > L10A", "0"],
+      ["PC Monitor > PC Monitor", "40.0"],
+      ["PC Monitor > CUSH_LOW", ".0"],
+      ["PC Monitor > CUSH_HI", ".0"],
+      ["PC Monitor > Charge", "650.00"],
+      ["Interrupt > Intr.Spd", "Off"],
+      ["Interrupt > Time", ".0"],
+      ["Interrupt > Spd", "12"],
+      ["Air blow > Air-1 Sel", "Off"],
+      ["Air blow > Air-1 Position", "20.0"],
+      ["Air blow > Air-1 Timer", "3.00"],
+      ["Air blow > Air-1 Delay", ".02"],
+      ["Air blow > Air-2 Sel", "Off"],
+      ["Air blow > Air-2 Position", "258.0"],
+      ["Air blow > Air-2 Timer", "3.00"],
+      ["Air blow > Air-2 Delay", ".02"],
+      ["Screw Ejector > Screw Time", "2.00"],
+      ["Screw Ejector > Unscrew Delay Time", ".20"],
+      ["Screw Ejector > Unscrew Time", "2.00"],
+      ["Screw Ejector > Mold Stop", "Off"],
+      ["Screw Ejector > Rotation Pos.", "258.0"],
+      ["Screw Ejector > Grease Man Lub.", "Off"],
+      ["Screw Ejector > Grease Mold shots", "400"],
+      ["Screw Ejector > Grease Mold time", "60.00"],
+      ["Screw Ejector > Grease Inject shots", "900"],
+      ["Screw Ejector > Grease Inject time", "15.00"],
+      ["Valve gate > VALVE GATE", "On"],
+      ["Valve gate > HYD.", "Off"],
+      ["Valve gate > Gate 1 Select", "Off"],
+      ["Valve gate > Gate 1 DEL", ".00"],
+      ["Valve gate > Gate 1 OPEN", "60.00"],
+      ["Valve gate > Gate 2 Select", "Off"],
+      ["Valve gate > Gate 2 DEL", ".00"],
+      ["Valve gate > Gate 2 OPEN", "60.00"],
+      ["Valve gate > Gate 3 Select", "On"],
+      ["Valve gate > Gate 3 DEL", ".00"],
+      ["Valve gate > Gate 3 OPEN", "60.00"],
+      ["Valve gate > Gate 4 Select", "On"],
+      ["Valve gate > Gate 4 DEL", ".00"],
+      ["Valve gate > Gate 4 OPEN", "60.00"],
+      ["Valve gate > Gate 5 Select", "Off"],
+      ["Valve gate > Gate 5 DEL", ".00"],
+      ["Valve gate > Gate 5 OPEN", "60.00"],
+      ["Valve gate > Gate 6 Select", "Off"],
+      ["Valve gate > Gate 6 DEL", ".00"],
+      ["Valve gate > Gate 6 OPEN", "60.00"],
+      ["Valve gate > Gate 7 Select", "Off"],
+      ["Valve gate > Gate 7 DEL", ".00"],
+      ["Valve gate > Gate 7 OPEN", ".00"],
+      ["Valve gate > Gate 8 Select", "Off"],
+      ["Valve gate > Gate 8 DEL", ".00"],
+      ["Valve gate > Gate 8 OPEN", ".00"],
+      ["Temperature > Heat Sel", "On"],
+      ["Temperature > Pre HeatSel", "Off"],
+      ["Temperature > HE- SetVal", "40"],
+      ["Temperature > HE- Pre Heat", "30"],
+      ["Temperature > HE- Low ALM", "20"],
+      ["Temperature > HE- Hi ALM", "350"],
+      ["Temperature > HNZ Pre Heat", "150"],
+      ["Temperature > HNZ Low ALM", "100"],
+      ["Temperature > HNZ Hi ALM", "310"],
+      ["Temperature > H1Z Pre Heat", "150"],
+      ["Temperature > H2Z Pre Heat", "150"],
+      ["Temperature > H3Z Pre Heat", "150"],
+      ["Temperature > H4Z Pre Heat", "150"],
+      ["Temperature > H5Z Pre Heat", "150"],
+      ["Temperature > H6Z Pre Heat", "150"],
+      ["Temperature > H7Z Pre Heat", "150"],
+      ["Temperature > H1Z Low ALM", "100"],
+      ["Temperature > H2Z Low ALM", "100"],
+      ["Temperature > H3Z Low ALM", "100"],
+      ["Temperature > H4Z Low ALM", "100"],
+      ["Temperature > H5Z Low ALM", "100"],
+      ["Temperature > H6Z Low ALM", "100"],
+      ["Temperature > H7Z Low ALM", "100"],
+      ["Temperature > H1Z Hi ALM", "300"],
+      ["Temperature > H2Z Hi ALM", "300"],
+      ["Temperature > H3Z Hi ALM", "300"],
+      ["Temperature > H4Z Hi ALM", "300"],
+      ["Temperature > H5Z Hi ALM", "300"],
+      ["Temperature > H6Z Hi ALM", "300"],
+      ["Temperature > H7Z Hi ALM", "350"],
+      ["Temperature > Warming Up", "25"],
+      ["Temperature > Temp ALM Sel", "On"],
+      ["Temperature > Temp ALM", "60"],
+      ["Temperature > V/V Out Sel", "On"],
+      ["Temperature > V/V Out", "40"],
+      ["Temperature > Heating Schedule Sel", "Off"],
+      ["Temperature > Heating Schedule On Time", "1 Sunday 17:42"],
+      ["Temperature > Heating Schedule Off Time", "1 Sunday 17:43"],
+      ["Temperature > T/C CONFIG CARD #1", "1JC 1JC"],
+      ["Temperature > T/C CONFIG CARD #2", "1JC 1JC"],
+      ["Temperature > Cold Prevent Opeartion Dly", "100"],
+      ["Function > Eject B Circuit", "Off"],
+      ["Function > Eject Hold", "Off"],
+      ["Function > Vibration Eject", "Off"],
+      ["Function > MV Charge", "Off"],
+      ["Function > Safety F Gate Sel", "On"],
+      ["Function > Open Time mode", "After EJT.ADV."],
+      ["Function > Open Time", "2.00"],
+      ["Function > Product Detect /ROBOT USE", "On"],
+      ["Function > Shut Off Nozzle", "Off"],
+      ["Function > NZ Ret Mode", "Contin."],
+      ["Function > NZ.Ret.Time", "2.00"],
+      ["Function > NZ Adv Pos", "1229.0"],
+      ["Function > NZ Ret Pos", ".0"],
+      ["Function > NZ In Spd", "50.0"],
+      ["Function > NZ Out Spd", "50.0"],
+      ["Function > NZ In Pre", "140.0"],
+      ["Function > NZ Out Pre", "20.0"],
+      ["PC Monitor > Inj_Pr_A", "160.0"],
+      ["PC Monitor > Inj_Pr_A Dly Time", "1.50"],
+      ["PC Monitor > Shot Val", "65000"],
+      ["PC Monitor > Gas Pos.", "100.0"],
+      ["PC Monitor > Steam Inj.", "Off"],
+      ["PC Monitor > Steam Mode", "EJT ADV."],
+      ["PC Monitor > H/N OPEN", "Off"],
+      ["PC Monitor > Purge", "Off"],
+      ["PC Monitor > Purge Time", "15.00"],
+      ["PC Monitor > Purge Counter", "5"],
+      ["PC Monitor > Arm of Take out Sel", "Off"],
+      ["PC Monitor > LS100_POS.", "258.0"],
+      ["Other select > Printing", "1 DEL. Auto"],
+      ["Other select > Auto Shut Down", "Off"],
+      ["Other select > Shut Down Dly", "1.00"],
+      ["Other select > Try Again Close", "2"],
+      ["Other select > Allowed Inj.Alarm", "R 2"],
+      ["Other select > Dry Cycle", "Off"],
+      ["Other select > Auto Start Switch", "On"],
+      ["Other select > Buzzer", "On"],
+      ["Other select > Cycle Time Monitor", "On"],
+      ["Other select > Charge Hold", "On"],
+      ["Other select > Open Loop", "Off"],
+    ];
+    const ms = Object.fromEntries(items.map(([k, v]) => [k, [v] as [string]]));
+    const { pages } = pagesFor(layouts, 'Batt1');
+    expect(unshownMs(pages, { values: {}, ms })).toEqual([]);
+    expect(pages.map((p) => p.title)).toEqual(['[Mold & Ejector]', 'Core Puller', 'Air Blow/Screw Ejector', 'Injection & Charge', 'VALVE GATE1', 'Temperature', 'Function Selection', 'Mold Data']);
+    expect(pages.find((p) => p.title === 'Function Selection')!.blocks.map((b) => b.t)).toEqual(['Function Select', 'PC Monitor', 'Other Select']);
+  });
+});
+
+describe('SOC parameter dictionary: one fixed ID per box (user 2026-12-11)', () => {
+  const all = Object.entries(layouts.layouts).flatMap(([press, L]) =>
+    L.pages.flatMap((p) => p.blocks.flatMap((b) => (b.rows ?? []).flat().filter((c): c is string => typeof c === 'string' && /^(@\S+\s+)?[=~]/.test(c)).map((c) => ({ press, c })))),
+  );
+  const params = (layoutsJson as unknown as { params: Record<string, string> }).params;
+  it('gives every value box an ID, each ID once, each in the dictionary with a label', () => {
+    const ids = all.map(({ c }) => cellId(c).id);
+    expect(ids.filter((x) => !x)).toEqual([]);
+    expect(ids.length).toBe(new Set(ids).size);
+    for (const id of ids) expect(params[id]).toBeTruthy();
+  });
+  it('puts a value read with a box ID in exactly that box, before any pattern', () => {
+    const { pages } = pagesFor(layouts, 'Batt1');
+    const view = { values: {}, ms: { 'Function Selection > 1.Eject B Circuit @B1.FUNC.1_EJECT_B_CIRCUIT': ['On'] as [string], 'Function > Eject B Circuit': ['Off'] as [string] } };
+    const cells = resolvePages(pages, view).flat().flatMap((b) => b.rows.flat());
+    const box = cells.find((c) => c.kind === 'value' && c.id === 'B1.FUNC.1_EJECT_B_CIRCUIT');
+    expect(box).toMatchObject({ value: 'On' });
+  });
+  it('types a value into an empty box under the box ID', () => {
+    const { pages } = pagesFor(layouts, '1600T');
+    const cells = resolvePages(pages, { values: {}, ms: {} }).flat().flatMap((b) => b.rows.flat());
+    const box = cells.find((c) => c.kind === 'value' && c.id === 'T16.FUNC.1_EJECT_B_CIRCUIT');
+    expect(box && box.kind === 'value' && idOfKey(box.key.slice(3))).toBe('T16.FUNC.1_EJECT_B_CIRCUIT');
   });
 });

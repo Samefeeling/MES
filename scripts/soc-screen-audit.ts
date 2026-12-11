@@ -91,6 +91,54 @@ function auditCsv(file: string): void {
   }
 }
 
+/**
+ * HMI photo records only (SOC-T screen photos, MES batches): every value read
+ * from a press screen must land in a box of that press's screens. Lists, per
+ * record, the screen values that would go under "Other".
+ *
+ *   npm run audit:soc -- PMD_SOCRecord.json --photos [press ...] [--tag out.json]
+ *
+ * --tag writes, per record, the box ID each screen value landed in
+ * ({recordId: {label: id}}), so the readings can carry their box ID
+ * (SOC skill: layout_ids.py tag).
+ */
+function auditPhotos(file: string, args: string[]): void {
+  const ti = args.indexOf('--tag');
+  const tagOut = ti >= 0 ? args[ti + 1] : '';
+  const only = args.filter((a, i) => a !== '--tag' && i !== ti + 1);
+  const tags: Record<string, Record<string, string>> = {};
+  type Row = { RecordId: string; Press: string; Kind: string; Template: string; Retired: string; ValuesJson: string; MSJson: string };
+  const rows = (JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, '')) as Row[]).filter(
+    (r) => r.Kind === 'SOC-T' && r.Retired !== 'True' && /screen|HMI|text screens|touch/i.test(r.Template) && !/SETTING SHEET|paper/i.test(r.Template) && (!only.length || only.includes(r.Press)),
+  );
+  let total = 0;
+  for (const r of rows.sort((a, b) => a.Press.localeCompare(b.Press) || a.RecordId.localeCompare(b.RecordId))) {
+    const view: SocView = { values: JSON.parse(r.ValuesJson || '{}'), ms: JSON.parse(r.MSJson || '{}') };
+    const { pages } = pagesFor(L, r.Press);
+    const aux = auxPages(L, r.Press, view, { today });
+    const auxMs = new Set(aux.flatMap((a) => a.blocks.flatMap((b) => b.rows.flat())).flatMap(msKeysOf).concat(aux.flatMap((a) => a.hidden ?? [])));
+    const seen = new Set<string>();
+    const tag: Record<string, string> = {};
+    for (const bl of resolvePages(pages, { ...view, ms: Object.fromEntries(Object.entries(view.ms).filter(([k]) => !auxMs.has(k))) }))
+      for (const b of bl)
+        for (const c of b.rows.flat())
+          msKeysOf(c).forEach((k) => {
+            seen.add(k);
+            if (c.kind === 'value' && c.id) tag[k] = c.id;
+          });
+    tags[r.RecordId] = tag;
+    const left = Object.keys(view.ms).filter((k) => !auxMs.has(k) && !seen.has(k) && !/^(\[[^\]]*\] *)?Monitor/i.test(k));
+    const { taken } = recordNotes(L, view, left);
+    const other = left.filter((k) => !taken.has(k));
+    total += other.length;
+    console.log(`${r.Press}  ${r.RecordId}  other ${other.length}`);
+    for (const k of other) console.log(`    ${k} = ${(view.ms[k] as string[]).filter(Boolean).join(' ')}`);
+  }
+  console.log(`\n${rows.length} photo records, ${total} screen values without a box`);
+  if (tagOut) writeFileSync(tagOut, JSON.stringify(tags, null, 1));
+}
+
 const arg = process.argv[2] ?? '';
-if (arg.endsWith('.json')) calibrate(arg, process.argv.slice(3), L, { readFileSync, writeFileSync });
+if (arg.endsWith('.json') && process.argv[3] === '--photos') auditPhotos(arg, process.argv.slice(4));
+else if (arg.endsWith('.json')) calibrate(arg, process.argv.slice(3), L, { readFileSync, writeFileSync });
 else auditCsv(arg);

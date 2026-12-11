@@ -90,7 +90,26 @@ export type SocCell =
       /** Edit keys (`ms:<label>` or a column) holding the same value as the
        *  cell: shown here, and kept equal to it when the cell is edited. */
       also?: string[];
+      /** The box's fixed ID (parameter dictionary), when the layout gives one. */
+      id?: string;
     };
+
+/**
+ * Fixed box IDs (the SOC parameter dictionary, user 2026-12-11): a layout cell
+ * may start with "@ID " ("@B1.FUNC.EJECT_B_CIRCUIT ~Eject B Circuit"); a screen
+ * value read for that box ends its label with " @ID" and lands in exactly that
+ * box. Labels without an ID (older records, paper sheets) still go by pattern.
+ */
+const CELL_ID = /^@([A-Z0-9][A-Z0-9._-]*)\s+/;
+const KEY_ID = /\s@([A-Z0-9][A-Z0-9._-]*)$/;
+export function cellId(c: string): { id: string; body: string } {
+  const m = CELL_ID.exec(c);
+  return m ? { id: m[1], body: c.slice(m[0].length) } : { id: '', body: c };
+}
+/** The box ID a screen-value label carries ('' when none). */
+export function idOfKey(k: string): string {
+  return KEY_ID.exec(k)?.[1] ?? '';
+}
 
 /** The screen values (ms labels) a cell shows. */
 export function msKeysOf(c: SocCell): string[] {
@@ -289,7 +308,8 @@ class Resolver {
     // the name as read first, then the name the screens know it by
     for (const pass of [0, 1]) {
       for (const k of Object.keys(this.view.ms)) {
-        if (MONITOR.test(k) || this.used.has(k)) continue;
+        // a value read for a box by its ID belongs to that box only
+        if (MONITOR.test(k) || this.used.has(k) || KEY_ID.test(k)) continue;
         const name = pass === 0 ? k : this.alias(k);
         if (!name || !rx.test(name)) continue;
         const a = normMsValue(this.view.ms[k]);
@@ -302,8 +322,23 @@ class Resolver {
 
   /** The same value also read under its screen name (a `~` alternative of
    *  the cell): shown once, in the cell. A different value stays listed. */
-  private sameOnScreen(parts: string[], v: string): string[] {
+  /** The screen value read for box `id` (label ending " @id"), not shown yet. */
+  byId(id: string): string | null {
+    if (!id) return null;
+    for (const k of Object.keys(this.view.ms)) if (!this.used.has(k) && idOfKey(k) === id) return k;
+    return null;
+  }
+
+  private sameOnScreen(parts: string[], v: string, id = ''): string[] {
     const out: string[] = [];
+    const ik = this.byId(id);
+    if (ik) {
+      const a = onceOf(normMsValue(this.view.ms[ik])[0] ?? '');
+      if (a === v || (a !== '' && Number(a) === Number(v))) {
+        this.used.add(ik);
+        out.push('ms:' + ik);
+      } else if (a !== '') this.conflicts.add(ik);
+    }
     for (const raw of parts) {
       const t = raw.trim();
       if (t[0] !== '~') continue;
@@ -314,7 +349,7 @@ class Resolver {
         continue;
       }
       for (const k of Object.keys(this.view.ms)) {
-        if (MONITOR.test(k) || this.used.has(k) || !(rx.test(k) || rx.test(this.alias(k) ?? '\0'))) continue;
+        if (MONITOR.test(k) || this.used.has(k) || KEY_ID.test(k) || !(rx.test(k) || rx.test(this.alias(k) ?? '\0'))) continue;
         const a = onceOf(normMsValue(this.view.ms[k])[0] ?? '');
         if (a === v || (a !== '' && Number(a) === Number(v))) {
           this.used.add(k);
@@ -335,8 +370,14 @@ class Resolver {
     return Object.keys(this.view.ms).some((k) => !MONITOR.test(k) && rx.test(k));
   }
 
-  cell(c: string): SocCell {
-    if (c === null || c === undefined || c === '') return { kind: 'empty' };
+  cell(raw: string): SocCell {
+    if (raw === null || raw === undefined || raw === '') return { kind: 'empty' };
+    const { id, body: c } = cellId(raw);
+    const v = this.cellBody(c, id);
+    return id && v.kind === 'value' ? { ...v, id } : v;
+  }
+
+  private cellBody(c: string, id: string): SocCell {
     if (c === '<') return { kind: 'span' };
     if (c[0] === '#') return { kind: 'head', text: c.slice(1) };
     if (c[0] !== '=' && c[0] !== '~') return { kind: 'label', text: c };
@@ -357,7 +398,7 @@ class Resolver {
       const v = this.view.values[col];
       if (v !== undefined && v !== '') {
         this.used.add('f:' + col);
-        const also = this.sameOnScreen(parts, fmt(v));
+        const also = this.sameOnScreen(parts, fmt(v), id);
         // another column of this box with the same value (one box copied
         // into several columns of a sheet): shown once, here
         for (const o of parts) {
@@ -368,6 +409,14 @@ class Resolver {
         }
         return { kind: 'value', key: col, value: fmt(v), unit: lu || unitOf(this.view, col), flag: this.view.flags?.[col], ...(also.length ? { also } : {}) };
       }
+    }
+    // the value read for this box by its ID
+    const ik = this.byId(id);
+    if (ik) {
+      this.used.add(ik);
+      const a = normMsValue(this.view.ms[ik]);
+      const also = (a[0] ?? '') === '' ? [] : this.sameOnScreen(parts, onceOf(a[0] ?? ''));
+      return { kind: 'value', key: msKey(ik), value: a[0] ?? '', unit: okU(a[1]) || lu, note: a[2] || undefined, ...(also.length ? { also } : {}) };
     }
     for (const t of parts) {
       if (t[0] !== '~') continue;
@@ -381,7 +430,9 @@ class Resolver {
       }
     }
     // an empty box: its column, else a screen label its pattern takes, so it can be typed into
-    const typed = firstCol ? '' : parts.filter((t) => t[0] === '~').map((t) => boxLabel(t.slice(1), this.section)).find((x) => !!x) ?? '';
+    let typed = firstCol ? '' : parts.filter((t) => t[0] === '~').map((t) => boxLabel(t.slice(1), this.section)).find((x) => !!x) ?? '';
+    // a box with an ID takes a typed value under its ID, so it lands back in this box
+    if (!firstCol && id) typed = `${typed || this.section} @${id}`;
     return { kind: 'value', key: firstCol || (typed ? msKey(typed) : ''), value: '', unit: lu, flag: firstCol ? this.view.flags?.[firstCol] : undefined };
   }
 
@@ -396,7 +447,9 @@ class Resolver {
   }
 
   meikiRows(): string[][] {
-    const nf = Math.max(this.segN('Inj', ['SPD', 'PRES', 'ENDPOS'], 10, 'Fill\\. Speed seg'), 1);
+    // a stage whose mode box was read off the screen is drawn too (the press shows every stage box)
+    const modeN = Math.max(0, ...Object.keys(this.view.ms).map((k) => Number(/stage (\d+) (speed|pressure) mode/i.exec(k)?.[1] ?? 0)));
+    const nf = Math.max(this.segN('Inj', ['SPD', 'PRES', 'ENDPOS'], 10, 'Fill\\. Speed seg'), Math.min(modeN, 10), 1);
     const nh = Math.max(this.segN('Hold', ['SPD', 'PRES', 'TIME'], 5, 'Hold Pres\\. seg'), 1);
     const H: number[] = [];
     const F: number[] = [];
@@ -583,6 +636,8 @@ const ROBOT_ITEMS: Array<[string, string]> = [
   ['Hot Gun', 'Hot Gun'],
   ['Hot Stamp', 'Hot Stamp'],
   ['Cooling Rack Time', 'Cooling Rack'],
+  ['Mode', '(ABB|KUKA|Robot cell[^>]*>) *mode$'],
+  ['Speed', '(ABB|KUKA|Robot cell[^>]*>) *speed$'],
 ];
 /** Airmould: one module (MOD 1) — delay, then stage time / pressure. */
 function gasRows(r: Resolver, pre: 'Gas_' | 'Gas2_', stages: number): SocCell[][] {

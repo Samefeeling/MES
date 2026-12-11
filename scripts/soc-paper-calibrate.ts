@@ -8,7 +8,7 @@
 //
 //   npm run audit:soc -- PMD_SOCRecord.json [--out map.json] [--apply]
 import type { SocRecord } from '../src/core/soc';
-import { pagesFor, recordNotes, resolvePages, type SocLayoutPage, type SocLayouts, type SocView } from '../src/core/soc-layout';
+import { cellId, pagesFor, recordNotes, resolvePages, type SocLayoutPage, type SocLayouts, type SocView } from '../src/core/soc-layout';
 import { recordFromRow } from '../src/dal/soc-export';
 
 type Fs = { readFileSync: (p: string, e: 'utf8') => string; writeFileSync: (p: string, d: string) => void };
@@ -214,8 +214,10 @@ export function boxPatterns(pages: readonly SocLayoutPage[]): RegExp[] {
   for (const p of pages)
     for (const b of p.blocks ?? [])
       for (const row of b.rows ?? [])
-        for (const cell of row) {
-          if (typeof cell !== 'string' || (cell[0] !== '=' && cell[0] !== '~')) continue;
+        for (const raw of row) {
+          if (typeof raw !== 'string') continue;
+          const cell = cellId(raw).body;
+          if (cell[0] !== '=' && cell[0] !== '~') continue;
           const i = cell.lastIndexOf('|');
           const src = i > 0 && UNITS.test(cell.slice(i + 1)) ? cell.slice(0, i) : cell;
           for (const t of src[0] === '~' ? [src] : src.split(','))
@@ -231,8 +233,9 @@ export function boxPatterns(pages: readonly SocLayoutPage[]): RegExp[] {
 
 /** The box's layout cell already takes this label. */
 function boxKnows(L: SocLayouts, press: string, w: { pi: number; bi: number; r: number; c: number }, name: string): boolean {
-  const cell = L.layouts[press]?.pages[w.pi]?.blocks[w.bi]?.rows?.[w.r]?.[w.c];
-  if (typeof cell !== 'string') return false;
+  const raw = L.layouts[press]?.pages[w.pi]?.blocks[w.bi]?.rows?.[w.r]?.[w.c];
+  if (typeof raw !== 'string') return false;
+  const cell = cellId(raw).body;
   const i = cell.lastIndexOf('|');
   const src = i > 0 && UNITS.test(cell.slice(i + 1)) ? cell.slice(0, i) : cell;
   const parts = src[0] === '~' ? [src] : src.split(',');
@@ -248,8 +251,11 @@ export function applySuggestions(L: SocLayouts, suggestions: Suggestion[]): numb
     if (!s.strong || s.kind !== 'label' || !s.where || /[,|]/.test(s.name)) continue;
     const page = L.layouts[s.press].pages[s.where.pi];
     const row = page.blocks[s.where.bi]?.rows?.[s.where.r];
-    const cell = row?.[s.where.c];
-    if (typeof cell !== 'string' || (cell[0] !== '=' && cell[0] !== '~')) continue;
+    const raw = row?.[s.where.c];
+    if (typeof raw !== 'string') continue;
+    const { id, body: cell } = cellId(raw);
+    const pre = id ? `@${id} ` : '';
+    if (cell[0] !== '=' && cell[0] !== '~') continue;
     const i = cell.lastIndexOf('|');
     const unit = i > 0 && UNITS.test(cell.slice(i + 1)) ? cell.slice(i) : '';
     const src = unit ? cell.slice(0, i) : cell;
@@ -257,7 +263,7 @@ export function applySuggestions(L: SocLayouts, suggestions: Suggestion[]): numb
     // the box already knows the label: the leftover was a second, different reading, not a mapping gap
     if (boxKnows(L, s.press, s.where, s.name)) continue;
     // a pattern-only cell is one regex: widen it; a column cell takes one more `~` alternative
-    row![s.where.c] = src[0] === '~' ? `~(?:${src.slice(1)})|(?:${alt})${unit}` : `${src},~${alt}${unit}`;
+    row![s.where.c] = pre + (src[0] === '~' ? `~(?:${src.slice(1)})|(?:${alt})${unit}` : `${src},~${alt}${unit}`);
     added++;
   }
   return added;
