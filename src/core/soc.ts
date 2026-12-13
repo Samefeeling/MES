@@ -145,7 +145,9 @@ export type SocEventType =
   | 'Import'
   | 'Revert'
   | 'Note'
-  | 'CrossPress';
+  | 'CrossPress'
+  /** Why a change (made by photos) was made, given afterwards; sourceRecord = that event's id. */
+  | 'Reason';
 
 export interface SocChange {
   /** Column name, or `ms:<Screen > Label>` for a machine-specific value. */

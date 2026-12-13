@@ -77,16 +77,18 @@ standard's status and revision are in the die title's tooltip, not on the page.
   3. a Legacy row of PMD_SOC (the old 46 rows without the new key)
   4. the newest digitised record on this press
   5. nothing — with **Take photos** and a count of records on other presses.
-- **Newest photos, completed from before.** The setting shown is the one
-  above; every value its photos did not show is taken from the earlier
-  settings of the die on this press (its records and its other standards,
-  newest first), box by box: every reading is first turned into its
+- **Newest photos, completed from trusted settings** (user 2026-12-11). The
+  setting shown is the one above; a box its photos did not show is filled
+  only from (`src/core/soc-calibrate.ts`, `calibrationSources`): settings
+  saved in the MES and HMI-photo records of the die on this press, newest
+  first; then a paper-sheet value only when two or more sheets of the die on
+  this press agree on it. Otherwise the box stays empty until the next
+  photos. The fill goes box by box: every reading is first turned into its
   parameter ID, and only a box whose ID the photos did not fill is completed
-  (another spelling, column or alias of a photo value never covers it).
-  Device values only go to device pages. Such a cell has an amber
-  corner; tapping it says where the value came from. A screen value held under
-  another spelling is not taken twice, product fields (product, material,
-  colour, weight, set by) and derived totals never are. Saving stores the
+  (another spelling, column or alias of a photo value never covers it);
+  device values only go to device pages. Such a cell has an amber corner;
+  tapping it names the source ("photos 2026-11-01", "3 paper sheets agree").
+  Product fields and derived totals are never filled. Saving stores the
   completed setting (`carryOver` in `src/core/soc-layout.ts`).
 - **Usual range** = 5th–95th percentile of this press's records (at least 3
   readings). A value outside it needs a reason; saved without a supervisor
@@ -94,9 +96,15 @@ standard's status and revision are in the die title's tooltip, not on the page.
 - **Status**: Provisional → Approved (supervisor) → Superseded. Every save is
   a new revision; any earlier revision can be restored from History
   (supervisor), which is itself a new revision (`Revert`).
-- **AI readings never change a standard by themselves.** A supervisor ticks
-  the values, they open on the SOC page as a draft, and only that save
-  (event type `AIRead`) changes the standard.
+- **Photos become the standard.** A worker's photos, once read, are taken in
+  on the 5-minute beat (event `AIRead`): new values fill empty boxes, changed
+  values replace the old ones, and every change is logged (old → new). A
+  change that replaced a value and has no reason yet is listed on the SOC page
+  ("n changes from photos without a reason · Say why"); anyone can give the
+  reason (event `Reason`, `SourceRecord` = the photo event). The records stay
+  as history. An **Approved** standard changed by photos shows the new values
+  at once but becomes Provisional with NeedsApproval; the approved revision
+  stays in History and can be restored ([SOC-HMI.md](SOC-HMI.md) §5).
 - **Concurrency**: the standard is saved with its ETag. If another iPad saved
   first, the save is refused ("someone else saved this SOC") and nothing is
   overwritten.
@@ -427,16 +435,33 @@ There is no refresh button: the SOC page reads again by itself (see The page).
 
 ## Importing the SOC data
 
-The import is still needed to write the export into the lists (search across
-presses, approvals, events). `#/soc/review` → **Import SOC data** (supervisor). Reads `PMDSOC/Export`,
-creates the lists if needed and writes:
+Not needed for the SOC pages, which read the export by themselves. Records
+come from the export first (an old copy in the list never hides a corrected
+record). `#/soc/review` → **Import SOC data** only copies the export into the
+SharePoint lists (list views, Power Automate): standards created if new and
+replaced only if untouched; records and instructions created or updated.
 
-- standards: created if new; replaced only if still untouched
-  (Provisional, revision ≤ 1, no MES event); otherwise kept.
-- records and instructions: created, or updated when a column changed.
+## Analysis download
 
-Running it twice changes nothing the second time. Keep the page open; ~1,000
-rows take a few minutes (rows are written one by one).
+`#/soc/review` → **Download SOC analysis (Excel)** (supervisor). One workbook,
+built in the page from every standard, record and event:
+
+- **Standards**: each standard (BASE and part), each box: ID, label, value,
+  unit and source (standard / photos <date> / n paper sheets agree).
+- **Changes**: every change saved in the MES: time, die, press, part, job,
+  event type, box, old, new, delta, delta %, reason (also one given later),
+  who, supervisor, shift, air temperature, RH, dew point, tower and chiller
+  water, material, lot, MB %, regrind %, first-off, actual cycle and weight,
+  scrap, defects, revision, source record.
+- **Readings**: every record (photos and paper) per box: die, press, date,
+  kind, setter, product, material, box, value, unit.
+- **Ranges**: per press and box: readings, photo readings, dies, min, P05,
+  median, P95, max, suggested window (P05–P95 of the photo records when 3 or
+  more, else of all records) and how many standards sit inside it.
+
+Boxes are keyed by their fixed ID (`params` in `soc-layouts.json`), so the
+same box lines up across records, standards and changes. The file is
+deflated in the browser (`writeXlsxPacked`, about a tenth of the plain size).
 
 ## Power Automate (standard connectors)
 
@@ -484,6 +509,8 @@ a daylight-saving change is 0.5 h off).
 | `src/core/soc.ts` | pure rules: lookup order, diff, windows, history rows, event ids, search, photo checklist |
 | `src/core/soc-layout.ts` | renders a press's screens and devices (`layouts.json` cell syntax, DME modules, robot cell) |
 | `src/core/soc/` | HMI architecture: parameter registry, ID routing, value resolution, HMI model, photo snapshot (read.json v2), screen model, audit, golden comparison — see [SOC-HMI.md](SOC-HMI.md) |
+| `src/core/soc-calibrate.ts` | which earlier settings may fill a box (photos, agreeing paper), reasons for photo changes, the analysis tables |
+| `src/core/xlsx-write.ts` | small `.xlsx` writer (stored or deflated zip), first row bold, frozen, filterable |
 | `src/dal/soc-export.ts` | row ↔ domain mapping, import rules |
 | `src/dal/sharepoint/soc.ts` | lists, ETag saves, folders, uploads, import |
 | `src/dal/memory-soc.ts` | demo backend (seed: dies 212/254/280/65, aliases 3597/689/1422) |

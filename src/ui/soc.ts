@@ -50,7 +50,7 @@ import {
   standardForPart,
   standardFromRecord,
 } from '../core/soc';
-import { type SocBlock, type SocCarrySource, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, robotOn, unitOf } from '../core/soc-layout';
+import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, robotOn, unitOf } from '../core/soc-layout';
 import { screenModel as coreScreenModel } from '../core/soc/screen-model';
 import type { SocReviewItem } from '../core/soc/routing';
 import { closeModal, escapeHtml, openModal } from './modal';
@@ -59,6 +59,7 @@ import { isSupervisor } from './supervisor-auth';
 import { peekSocContext, type SocContext } from './nav-context';
 import { compressPhoto, dataUrlToBlob } from './photo';
 import { takeInReadings } from './soc-intake';
+import { calibrationSources, changesWithoutReason, reasonsOf, replacedChanges } from '../core/soc-calibrate';
 
 export interface SocRoute {
   press: string;
@@ -264,27 +265,20 @@ async function load(): Promise<void> {
 }
 
 /**
- * The newest photos are the setting; what they did not show is taken from
- * the earlier settings of the die on this press (records and the other
- * standards, newest first) — only into the boxes of the press screens, never
- * into "More on this screen" or "Other". Saving keeps the completed setting.
+ * The newest photos are the setting; a box they did not show is filled only
+ * from trusted settings of the die on this press (src/core/soc-calibrate.ts:
+ * MES-saved settings and HMI photos, newest first, then paper values two or
+ * more sheets agree on) and only into a box whose parameter ID the photos did
+ * not fill. A box nothing trusted holds stays empty. Saving keeps the result.
  */
 function completed(std: SocStandard): { std: SocStandard; from: Record<string, string> } {
   const s = S!;
   const b = s.bundle!;
   if (!s.layouts) return { std, from: {} };
-  const dated: Array<{ at: string; src: SocCarrySource }> = [
-    ...b.records.map((r) => ({ at: r.date, src: { label: `record ${r.date || r.recordId}`, values: r.values, ms: r.ms } })),
-    ...b.standards
-      .filter((x) => x !== std && x.title !== std.title && x.status !== 'Superseded')
-      .map((x) => ({
-        at: x.verifiedDate || x.sheetDate,
-        src: { label: x.partNum ? `part standard ${x.partNum}` : 'die standard', values: x.values, ms: x.ms },
-      })),
-  ];
-  dated.sort((a, c) => (c.at || '').localeCompare(a.at || ''));
-  // box by box (box IDs): an earlier value under another name never covers a newer one
-  const got = carryOver(std.values, std.ms, dated.map((d) => d.src), { layouts: s.layouts, press: s.route.press });
+  // trusted sources only (soc-calibrate.ts): MES-saved settings and HMI photos
+  // (newest first), then paper values 2+ sheets agree on; box by box (box IDs),
+  // so an earlier value under another name never covers a newer one
+  const got = carryOver(std.values, std.ms, calibrationSources(b.records, b.standards, std), { layouts: s.layouts, press: s.route.press });
   const keys = Object.keys(got.from);
   if (!keys.length) return { std, from: {} };
   const out: SocStandard = { ...std, values: got.values, ms: got.ms };
@@ -445,8 +439,13 @@ function settingTab(): string {
     </section>`;
   }
   const inh = Object.keys(s.carry).length;
-  return `${insHtml}${screens(s.draft ?? s.base, s.route.press, true)}${
-    inh ? `<p class="soc-mu soc-inh-key"><span class="soc-inh-sw"></span>${inh} value${inh === 1 ? '' : 's'} not on the latest photos — taken from the earlier setting (tap for where).</p>` : ''
+  const why = s.draft ? [] : unexplained();
+  return `${insHtml}${
+    why.length
+      ? `<p class="soc-why">${why.length} change${why.length === 1 ? '' : 's'} from photos without a reason <button type="button" class="soc-mini" data-why>Say why</button></p>`
+      : ''
+  }${screens(s.draft ?? s.base, s.route.press, true)}${
+    inh ? `<p class="soc-mu soc-inh-key"><span class="soc-inh-sw"></span>${inh} value${inh === 1 ? '' : 's'} not on the latest photos — taken from earlier photos or from paper sheets that agree (tap for where).</p>` : ''
   }`;
 }
 
@@ -700,7 +699,8 @@ function editBar(): string {
 function historyTab(): string {
   const s = S!;
   if (s.viewRecord) return recordView(s.viewRecord);
-  const evs = s.bundle!.events;
+  const evs = s.bundle!.events.filter((e) => e.type !== 'Reason');
+  const why = reasonsOf(s.bundle!.events);
   const sv = isSupervisor();
   const rows = evs
     .map((e) => {
@@ -719,7 +719,9 @@ function historyTab(): string {
         <span class="soc-ev-type">${escapeHtml(e.type)}</span> ${escapeHtml(e.press)}${e.partNum ? ` · ${escapeHtml(e.partNum)}` : ''}${e.revTo ? ` · r${e.revTo}` : ''}
         · ${escapeHtml(e.setBy || e.spUser || '')}${e.shift ? ` · ${escapeHtml(e.shift)}` : ''}${e.jobNumber ? ` · ${escapeHtml(e.jobNumber)}` : ''}
         ${e.needsApproval ? '<span class="soc-flag">needs approval</span>' : ''}${e.state !== 'Done' ? `<span class="soc-flag">${escapeHtml(e.state)}</span>` : ''}</summary>
-        ${cond ? `<div class="soc-mu">${cond}</div>` : ''}${e.reason ? `<div>${escapeHtml(e.reason)}</div>` : ''}${e.note ? `<div class="soc-note">${escapeHtml(e.note)}</div>` : ''}
+        ${cond ? `<div class="soc-mu">${cond}</div>` : ''}${e.reason ? `<div>${escapeHtml(e.reason)}</div>` : ''}${
+          e.type === 'AIRead' && why.get(e.id) ? `<div>Why: <b>${escapeHtml([why.get(e.id)!.code, why.get(e.id)!.text].filter(Boolean).join(' — '))}</b> (${escapeHtml(why.get(e.id)!.by)})</div>` : ''
+        }${e.note ? `<div class="soc-note">${escapeHtml(e.note)}</div>` : ''}
         ${ch ? `<ul class="soc-ch">${ch}</ul>` : ''}${e.changes.length > 40 ? `<div class="soc-mu">… ${e.changes.length - 40} more</div>` : ''}${restore}</details>`;
     })
     .join('');
@@ -837,6 +839,7 @@ function wire(): void {
   });
   q('[data-use-rec]')?.addEventListener('click', () => useRecord(s.viewRecord!));
   all('[data-restore]').forEach((b) => b.addEventListener('click', () => restoreVersion(b.dataset.restore!)));
+  q('[data-why]')?.addEventListener('click', openWhy);
   q<HTMLInputElement>('[data-photo-input]')?.addEventListener('change', (e) => void addPhotos((e.target as HTMLInputElement).files));
   all('[data-photo-del]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -1237,6 +1240,109 @@ function insSummary(list: readonly SocInstruction[]): string {
   return list
     .map((i) => `${!i.title ? 'Added' : i.active ? 'Changed' : 'Removed'} instruction (${i.priority} ${siCat(i.category)}${i.press ? '' : ', every press'}): ${i.instruction}`)
     .join('\n');
+}
+
+/** Photo readings of this press that replaced values and still have no reason. */
+function unexplained(): SocEvent[] {
+  const s = S!;
+  return changesWithoutReason(s.bundle!.events.filter((e) => e.press === s.route.press));
+}
+
+/** Say why the photos changed values: one Reason event per photo event (no standard change). */
+function openWhy(): void {
+  const s = S!;
+  const list = unexplained();
+  if (!list.length) return;
+  const items = list
+    .map(
+      (e, i) => `<fieldset class="soc-why-ev"><legend>${escapeHtml(e.at.replace('T', ' ').slice(0, 16))}${e.setBy ? ` · ${escapeHtml(e.setBy)}` : ''}${e.jobNumber ? ` · ${escapeHtml(e.jobNumber)}` : ''}</legend>
+      <ul class="soc-ch">${replacedChanges(e)
+        .slice(0, 20)
+        .map((c) => `<li><code>${escapeHtml(labelOf(c.key))}</code> ${escapeHtml(String(c.from ?? '—'))} → <b>${escapeHtml(String(c.to ?? '—'))}</b></li>`)
+        .join('')}</ul>
+      <label>Reason<select name="code${i}"><option></option>${REASONS.map((r) => `<option>${r}</option>`).join('')}</select></label>
+      <label>Why (optional)<input name="text${i}" autocomplete="off"></label></fieldset>`,
+    )
+    .join('');
+  const mc = openModal(`<form class="soc-modal" data-why-form><h3>Why were these values changed?</h3>${items}
+    <label>By<select name="setBy">${personOptions(s.operators, s.ctx?.operator ?? '')}</select></label>
+    <div class="soc-problems" data-problems></div>
+    <div class="soc-modal-btns"><button type="button" class="btn-ghost-big" data-x>Back</button><button type="submit" class="btn-save" data-go>Save</button></div></form>`);
+  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
+  mc.querySelector<HTMLFormElement>('[data-why-form]')!.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.currentTarget as HTMLFormElement);
+    const by = String(f.get('setBy') ?? '').trim();
+    const probs = mc.querySelector<HTMLElement>('[data-problems]')!;
+    const given = list.map((e, i) => ({ e, code: String(f.get(`code${i}`) ?? '').trim(), text: String(f.get(`text${i}`) ?? '').trim() })).filter((g) => g.code || g.text);
+    if (!given.length) {
+      probs.textContent = 'Give a reason for at least one.';
+      return;
+    }
+    if (!by) {
+      probs.textContent = 'Choose who gives the reason (By).';
+      return;
+    }
+    const btn = mc.querySelector<HTMLButtonElement>('[data-go]')!;
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    void (async () => {
+      for (const g of given) await saveReason(g.e, g.code, g.text, by);
+    })()
+      .then(async () => {
+        closeModal();
+        toast('Reason saved', 'ok');
+        await load();
+        paint();
+      })
+      .catch((err) => {
+        btn.disabled = false;
+        btn.textContent = 'Save';
+        probs.textContent = `Not saved: ${(err as Error).message}`;
+      });
+  });
+}
+
+async function saveReason(of: SocEvent, code: string, text: string, by: string): Promise<void> {
+  const s = S!;
+  const now = new Date();
+  const st = shiftStamp(now);
+  await s.dal.saveSoc!({
+    event: {
+      ...emptyConditions(),
+      ...emptyOutcome(),
+      id: newSocEventId(now, s.dal.getDeviceId?.() ?? 'web'),
+      type: 'Reason',
+      die: of.die,
+      press: of.press,
+      partNum: of.partNum,
+      jobNumber: of.jobNumber,
+      product: of.product,
+      socTitle: of.socTitle,
+      revFrom: null,
+      revTo: null,
+      at: localIso(now),
+      reasonCode: code,
+      reason: text,
+      note: `Reason for ${of.type} ${of.at.replace('T', ' ').slice(0, 16)}`,
+      sourceRecord: of.id,
+      photosFolder: '',
+      changes: [],
+      snapshot: null,
+      state: 'Done',
+      needsApproval: false,
+      shift: st.shift,
+      shiftId: st.shiftId,
+      setBy: by,
+      supervisor: s.ctx?.supervisor ?? '',
+      spUser: s.spUser,
+      airTemp: s.weather?.airTemp ?? null,
+      rh: s.weather?.rh ?? null,
+      dewPoint: s.weather?.dewPoint ?? null,
+    },
+    history: [],
+    standard: null,
+  });
 }
 
 /** Store the changed special instructions; a note in History says what changed and who. */

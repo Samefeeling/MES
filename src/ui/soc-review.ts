@@ -4,6 +4,8 @@
 // standard changes only when that draft is saved. #/soc/review
 import type { PmdDataLayer } from '../dal/types';
 import { type SocChange, type SocRead, labelOf, pickSoc, readProposals, standardFromRecord, uncertainKeys } from '../core/soc';
+import { socAnalysisSheets } from '../core/soc-calibrate';
+import { writeXlsxPacked } from '../core/xlsx-write';
 import { escapeHtml } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -15,12 +17,16 @@ export async function renderSocReview(dal: PmdDataLayer, host: HTMLElement): Pro
     return;
   }
   host.innerHTML = `<div class="soc"><header class="soc-head"><a class="soc-back" href="#/">← MES</a><div class="soc-title"><b>SOC review &amp; import</b></div></header>
+    <section class="soc-imp"><div class="soc-h">Analysis</div>
+      <p class="soc-mu">Every standard (each box and where its value came from), every change (old, new, delta, why, who, shift, weather, material, first-off), every reading of every record, and the range of each box per press.</p>
+      <button type="button" class="btn-load" data-analysis>Download SOC analysis (Excel)</button><span data-an-msg class="soc-mu"></span></section>
     <section class="soc-imp"><div class="soc-h">Import SOC data</div>
-      <p class="soc-mu">Reads PMDSOC/Export (written by the SOC digitising on the office PC) into the SOC lists. Standards edited or approved in the MES are never overwritten.</p>
+      <p class="soc-mu">Not needed for the SOC pages: they read PMDSOC/Export by themselves. This only copies the export into the SharePoint lists (for list views and Power Automate). Standards edited or approved in the MES are never overwritten.</p>
       <button type="button" class="btn-load" data-import>Import SOC data</button><span data-imp-msg class="soc-mu"></span></section>
     <section><div class="soc-h">Photo batches</div><div data-list>Loading…</div></section>
     <section data-detail></section></div>`;
   host.querySelector('[data-import]')!.addEventListener('click', () => void runImport(dal, host));
+  host.querySelector('[data-analysis]')!.addEventListener('click', () => void downloadAnalysis(dal, host));
   await paintList(dal, host);
 }
 
@@ -124,6 +130,36 @@ async function runImport(dal: PmdDataLayer, host: HTMLElement): Promise<void> {
     toast('SOC data imported', r.errors.length ? 'warn' : 'ok');
   } catch (e) {
     msg.textContent = ` Import failed: ${(e as Error).message}`;
+  }
+  btn.disabled = false;
+}
+
+/** The analysis workbook (src/core/soc-calibrate.ts socAnalysisSheets), downloaded as .xlsx. */
+async function downloadAnalysis(dal: PmdDataLayer, host: HTMLElement): Promise<void> {
+  const msg = host.querySelector<HTMLElement>('[data-an-msg]')!;
+  const btn = host.querySelector<HTMLButtonElement>('[data-analysis]')!;
+  if (!dal.getSocAnalysisData || !dal.getSocLayouts) {
+    msg.textContent = ' Not available on this backend.';
+    return;
+  }
+  btn.disabled = true;
+  msg.textContent = ' Reading…';
+  try {
+    const [data, layouts] = await Promise.all([dal.getSocAnalysisData(), dal.getSocLayouts()]);
+    msg.textContent = ' Building…';
+    const sheets = socAnalysisSheets(layouts, data);
+    const bytes = await writeXlsxPacked(sheets);
+    const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SOC analysis ${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    msg.textContent = ` ${sheets.map((sh) => `${sh.name} ${sh.rows.length - 1}`).join(' · ')}`;
+  } catch (e) {
+    msg.textContent = ` Not built: ${(e as Error).message}`;
   }
   btn.disabled = false;
 }

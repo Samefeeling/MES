@@ -2,6 +2,7 @@
 // history, records, special instructions and photo batches, plus the PMDSOC
 // folder (photos, read.json, the export). Every list is created, and every
 // missing column added, the first time it is used. See docs/SOC.md.
+import type { SocAnalysisData } from '../../core/soc-calibrate';
 import { LISTS, SOC_COLUMNS, type SocColumn } from './schema';
 import { fetchThroughThrottle, toServerRelativePath } from './http';
 import { odataString } from './values';
@@ -53,6 +54,15 @@ interface SocExportRows {
 function mergeByTitle(listRows: Row[], exportRows: Row[]): Row[] {
   const have = new Set(listRows.map((r) => String(r.Title ?? '')));
   return listRows.concat(exportRows.filter((r) => !have.has(String(r.Title ?? ''))));
+}
+
+/** Records are read-only copies of the export (only the import writes them):
+ *  the export row wins, so a record corrected in the office is not hidden by
+ *  the copy an earlier import left in the list. */
+function mergeExportFirst(listRows: Row[], exportRows: Row[]): Row[] {
+  if (!exportRows.length) return listRows;
+  const have = new Set(exportRows.map((r) => String(r.Title ?? '')));
+  return exportRows.concat(listRows.filter((r) => !have.has(String(r.Title ?? ''))));
 }
 
 const dieOf = (v: unknown): string => socDieKey(v === null || v === undefined ? '' : String(v));
@@ -269,7 +279,7 @@ export class SharePointSoc extends SharePointRecords {
       stdList,
       (x?.standards ?? []).filter((r) => dieOf(r.ToolNum ?? String(r.Title ?? '').split('|')[0]) === key),
     );
-    const recRows = mergeByTitle(recList, (x?.records ?? []).filter((r) => dieOf(r.Die) === key));
+    const recRows = mergeExportFirst(recList, (x?.records ?? []).filter((r) => dieOf(r.Die) === key));
     const insRows = mergeByTitle(insList, (x?.instructions ?? []).filter((r) => dieOf(r.Die) === key));
     const records = recRows.map(recordFromRow);
     return {
@@ -297,7 +307,7 @@ export class SharePointSoc extends SharePointRecords {
       this.readSocExport(),
     ]);
     const fromExport = (exp.value?.records ?? []).filter((r) => !die || dieOf(r.Die) === die);
-    return searchRecords(mergeByTitle(listRows, fromExport).map(recordFromRow), s).slice(0, 200);
+    return searchRecords(mergeExportFirst(listRows, fromExport).map(recordFromRow), s).slice(0, 200);
   }
 
   async listSocInstructions(die: string): Promise<SocInstruction[]> {
@@ -307,6 +317,20 @@ export class SharePointSoc extends SharePointRecords {
       this.readSocExport(),
     ]);
     return mergeByTitle(listRows, (exp.value?.instructions ?? []).filter((r) => dieOf(r.Die) === key)).map(instructionFromRow);
+  }
+
+  async getSocAnalysisData(): Promise<SocAnalysisData> {
+    const [stdList, recList, evRows, exp] = await Promise.all([
+      this.socItems('socStandard', ''),
+      this.socItems('socRecord', ''),
+      this.socItems('socEvent', ''),
+      this.readSocExport(),
+    ]);
+    return {
+      standards: mergeByTitle(stdList, exp.value?.standards ?? []).map(standardFromRow),
+      records: mergeExportFirst(recList, exp.value?.records ?? []).map(recordFromRow),
+      events: evRows.map(eventFromRow),
+    };
   }
 
   async listSocEvents(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]> {

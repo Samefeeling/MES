@@ -15,6 +15,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../core/soc';
+import type { SocAnalysisData } from '../core/soc-calibrate';
 import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, nextInstructionTitle, searchRecords, socClaimFree, socDieKey } from '../core/soc';
 import type { SocLayouts } from '../core/soc-layout';
 import { SocConflictError, type SocImportResult } from './types';
@@ -113,6 +114,11 @@ export class MemorySocStore {
     }
     ev.state = 'Done';
     return { standard: clone(stored), event: clone(ev) };
+  }
+
+  async getSocAnalysisData(): Promise<SocAnalysisData> {
+    await this.load();
+    return clone({ standards: this.standards, records: this.records, events: this.events });
   }
 
   async listSocEvents(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]> {

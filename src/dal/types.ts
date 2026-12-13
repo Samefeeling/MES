@@ -13,6 +13,7 @@ import type {
   SocStandard,
   SocWeather,
 } from '../core/soc';
+import type { SocAnalysisData } from '../core/soc-calibrate';
 import type { SocLayouts } from '../core/soc-layout';
 import type {
   BdCode,
@@ -328,6 +329,8 @@ export interface PmdDataLayer {
   }): Promise<{ standard: SocStandard | null; event: SocEvent }>;
   /** Recent events of a die (on every press), newest first. */
   listSocEvents?(f: { die?: string; press?: string; limit?: number }): Promise<SocEvent[]>;
+  /** Every standard, record (export first) and event, all dies and presses: the analysis workbook. */
+  getSocAnalysisData?(): Promise<SocAnalysisData>;
   /** Put a batch of SOC photos (compressed JPEGs) into PMDSOC/<folder> with
    *  its job.json, and add the PMD_SOCRead row (Waiting). */
   uploadSocPhotos?(read: SocRead, files: Array<{ name: string; data: Blob }>): Promise<SocRead>;
