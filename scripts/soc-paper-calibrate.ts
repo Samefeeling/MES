@@ -10,14 +10,11 @@
 import type { SocRecord } from '../src/core/soc';
 import { cellId, pagesFor, recordNotes, resolvePages, type SocLayoutPage, type SocLayouts, type SocView } from '../src/core/soc-layout';
 import { recordFromRow } from '../src/dal/soc-export';
+import { isHmiRecord, isPaperRecord } from '../src/core/soc-calibrate';
 
 type Fs = { readFileSync: (p: string, e: 'utf8') => string; writeFileSync: (p: string, d: string) => void };
 
-/** HMI photos of the press's own screens (not a paper sheet, a DME workbook or a packaging photo). */
-export const isHmiRecord = (r: SocRecord): boolean =>
-  r.kind === 'SOC-T' && /screen|HMI|touch|F-key/i.test(r.template) && !/SETTING SHEET|workbook|packaging/i.test(r.template);
-/** A paper setting sheet (scanned archive sheet or a SOC-T photo of a sheet). */
-export const isPaperRecord = (r: SocRecord): boolean => !isHmiRecord(r) && !/workbook|packaging/i.test(r.template);
+export { isHmiRecord, isPaperRecord };
 
 const num = (v: unknown): number | null => {
   const m = /-?\d+(?:\.\d+)?/.exec(String(v ?? ''));
