@@ -4356,6 +4356,28 @@ button {
   color: var(--muted);
   font-weight: 600;
 }
+.completed-missed-count {
+  margin-left: 10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-dim);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 700;
+}
+/* Finished before the window and nobody confirmed it: asked about again. */
+.completed-table tr.missed:not(.done) td {
+  background: #fffbeb;
+}
+.completed-missed {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--warn);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
 .completed-close {
   border: 0;
   background: none;

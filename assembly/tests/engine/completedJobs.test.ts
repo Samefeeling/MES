@@ -6,6 +6,7 @@ import {
   doneQtyByJob,
   doneQtyThrough,
   confirmWindow,
+  missedWindow,
   isAssemblyPlanner,
   isAssessedLine,
   parseCompletedJobsCsv,
@@ -87,6 +88,23 @@ describe('the days a supervisor is asked about', () => {
     expect(confirmWindow(new Date(2026, 11, 29, 7))).toEqual({ from: '2026-12-24', to: '2026-12-28' });
     setFactoryCalendar({ listed: [{ day: '2026-11-17', name: 'RDO' }] });
     expect(confirmWindow(new Date(2026, 10, 18, 7))).toEqual({ from: '2026-11-16', to: '2026-11-17' });
+  });
+});
+
+describe('the week before the window, for orders nobody confirmed', () => {
+  afterEach(() => setFactoryCalendar({ listed: [], holidays: true }));
+
+  it('is the six days before yesterday on an ordinary morning', () => {
+    expect(missedWindow(new Date(2026, 10, 18, 7))).toEqual({ from: '2026-11-11', to: '2026-11-16' });
+  });
+
+  it('stops where a Monday window starts', () => {
+    // Window Fri 13 – Sun 15; the week is Mon 9 – Sun 15.
+    expect(missedWindow(new Date(2026, 10, 16, 7))).toEqual({ from: '2026-11-09', to: '2026-11-12' });
+  });
+
+  it('is nothing when the window already covers the week', () => {
+    expect(missedWindow(new Date(2026, 10, 18, 7), { from: '2026-11-10', to: '2026-11-17' })).toBeNull();
   });
 });
 

@@ -35,6 +35,7 @@ import {
   completionsBetween,
   isAssessedLine,
   confirmWindow,
+  missedWindow,
   doneQtyByJob,
   doneQtyThrough,
   parseCompletedJobsCsv,
@@ -416,6 +417,9 @@ export function mergeRefresh(next: readonly CompletionItem[], heldItems: readonl
 async function load(board: AssemblyGanttView, now: Date, stamp: number | null): Promise<void> {
   const set = useCompletionStore.setState;
   const window = confirmWindow(now);
+  // The week before the window: orders nobody put names to on their own
+  // morning are asked about again until somebody does.
+  const missed = missedWindow(now, window);
   const csv = readCsvConfigFromEnv();
   const sp = readConfigFromEnv();
   const planningList = planningListName();
@@ -444,14 +448,14 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
       return { ...item, people: skilled.map((w) => ({ id: String(w.id), name: w.name })) };
     });
     const shown = sameWindow ? keep(items) : items;
-    set({ status: 'ready', window, local: true, error: null, warnings: [], doneQty: {}, items: shown, lineGroups: groupsFor(shown) });
+    set({ status: 'ready', window, missedFrom: null, local: true, error: null, warnings: [], doneQty: {}, items: shown, lineGroups: groupsFor(shown) });
     return;
   }
   if (!hasCompletedJobsSource(csv, sp)) {
-    set({ status: 'off', window, items: [], error: null, warnings: [], doneQty: {} });
+    set({ status: 'off', window, missedFrom: null, items: [], error: null, warnings: [], doneQty: {} });
     return;
   }
-  set({ status: useCompletionStore.getState().status === 'ready' ? 'ready' : 'loading', window, local: false });
+  set({ status: useCompletionStore.getState().status === 'ready' ? 'ready' : 'loading', window, missedFrom: missed?.from ?? null, local: false });
   if (stamp === null || csvRead?.stamp !== stamp) {
     const text = await fetchCompletedJobsCsv(csv, sp);
     if (!text.ok || text.value === null) {
@@ -468,7 +472,7 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
     csvRead = { stamp: stamp ?? -1, parsed: read, doneQty: doneQtyByJob(read.rows), byJob };
   }
   const { parsed, doneQty, byJob } = csvRead;
-  const completions = completionsBetween(parsed.rows, window.from, window.to);
+  const completions = completionsBetween(parsed.rows, missed?.from ?? window.from, window.to);
   const jobs = [...new Set(completions.map((c) => c.jobNum))];
   let planning = new Map<string, StoredDay[]>();
   let completed = new Map<string, StoredDay[]>();
@@ -486,12 +490,17 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
     if (read.ok) planning = read.value;
   }
   const workerLines = usePlanStore.getState().workerLines;
+  const onScreen = new Set(useCompletionStore.getState().items.map((i) => i.completion.key));
   // An order the board files under TBP is left out too, whatever its planner.
   const items = completions
     .map((c) =>
       itemFor(board, c, planning.get(c.jobNum) ?? [], completed.get(c.jobNum) ?? [], doneQtyThrough(byJob.get(c.jobNum) ?? [], c.jobNum, c.day), workerLines),
     )
-    .filter((item) => isAssessedLine(item.line));
+    .filter((item) => isAssessedLine(item.line))
+    // Before the window, only what nobody has confirmed — and what this
+    // screen already shows, so one confirmed here does not vanish under the
+    // supervisor's hand at the next refresh.
+    .filter((item) => !isMissed(item, window) || !item.confirmed || onScreen.has(item.completion.key));
   const shown = keep(items);
   set({
     status: 'ready',
@@ -502,6 +511,10 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
     warnings: parsed.errors.slice(0, 3),
   });
 }
+
+/** A completion from before the window: asked about again because nobody confirmed it. */
+export const isMissed = (item: CompletionItem, window: { from: string } | null): boolean =>
+  !!window && item.completion.day < window.from;
 
 /** Write who finished one order. */
 export async function confirmCompletion(key: string): Promise<void> {

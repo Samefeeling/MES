@@ -1,5 +1,6 @@
 /**
- * Yesterday's finished orders and who finished them — the dialog's state.
+ * Yesterday's finished orders — and any of the week before nobody confirmed —
+ * and who finished them: the dialog's state.
  *
  * Read from `CompletedJobs.csv`, `ASSY_Planning` and `ASSY_CompletedJobs` by
  * `features/assembly/completions`; nothing here talks to SharePoint.
@@ -64,6 +65,11 @@ export interface LineGroupCrew {
 interface CompletionState {
   status: 'idle' | 'loading' | 'ready' | 'off' | 'failed';
   window: { from: string; to: string } | null;
+  /**
+   * First day of the week before the window still read: its orders nobody
+   * has confirmed are listed too, so none is missed. Null when not read.
+   */
+  missedFrom: string | null;
   items: CompletionItem[];
   error: string | null;
   /** Problems reading the file that did not stop it being read. */
@@ -97,6 +103,7 @@ const samePerson = (a: Person, b: Person): boolean =>
 export const useCompletionStore = create<CompletionState>((set) => ({
   status: 'idle',
   window: null,
+  missedFrom: null,
   items: [],
   error: null,
   warnings: [],

@@ -223,6 +223,24 @@ export function confirmWindow(today: Date): { from: string; to: string } {
   };
 }
 
+/** How far back an order nobody has put names to is still asked about. */
+export const MISSED_LOOKBACK_DAYS = 7;
+
+/**
+ * The days before the confirm window still asked about: the past week up to
+ * the window's first day — only for orders nobody has confirmed, so one
+ * missed on its own morning is not lost. Null when the window already
+ * reaches back that far.
+ */
+export function missedWindow(today: Date, window = confirmWindow(today)): { from: string; to: string } | null {
+  const from = prevMidnight(today);
+  from.setDate(from.getDate() - (MISSED_LOOKBACK_DAYS - 1));
+  const to = fromDayKey(window.from);
+  to.setDate(to.getDate() - 1);
+  const span = { from: toDayKey(from), to: toDayKey(to) };
+  return span.from <= span.to ? span : null;
+}
+
 /** `Fri 14/11` — how the dialog names a day. */
 export function shortDay(key: string): string {
   const d = fromDayKey(key);

@@ -503,7 +503,8 @@ not behind the label. An order nobody is free for is left for the supervisor.
 `CompletedJobs.csv` (Epicor's labour entries, beside the PMD dashboard's
 `Planning.csv`) says which orders were finished. Every planner but PMD, from
 the last working day to yesterday, one completion per order per day
-(`engine/assembly/completedJobs`). The **✓ Completed** chip in the header counts
+(`engine/assembly/completedJobs`) — plus, marked *missed*, any of the past
+seven days nobody has confirmed yet (`missedWindow`). The **✓ Completed** chip in the header counts
 the ones nobody has confirmed; the dialog opens by itself once a session for a
 signed-in supervisor. Each order offers the crew the board had on it that day;
 the supervisor corrects and confirms — or types/scans the order number and

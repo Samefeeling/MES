@@ -1,6 +1,7 @@
 /**
- * "Who finished it?" — Epicor's finished orders of the last working day,
- * grouped by line in the board's own order, each offered with that line's
+ * "Who finished it?" — Epicor's finished orders of the last working day, and
+ * any of the week before that nobody has put names to yet (marked missed, so
+ * none slips through), grouped by line in the board's own order, each offered with that line's
  * group on the board that day less anyone on leave, for the supervisor to
  * review and confirm — a line at a time, or all at once.
  *
@@ -18,7 +19,7 @@ import { signInAt, useSupervisorStore } from '@/store/supervisorStore';
 import { hasNames, unconfirmedCount, useCompletionStore, type CompletionItem, type Person } from '@/store/completionStore';
 import { Button } from '@/ui';
 import { usePlanStore } from '@/store/planStore';
-import { confirmCompletion, groupByLine, loadCompletions } from './completions';
+import { confirmCompletion, groupByLine, isMissed, loadCompletions } from './completions';
 import { loadRecentTemps, saveRecentTemp, tempChoices } from './recentTemps';
 
 const windowText = (w: { from: string; to: string } | null): string =>
@@ -75,7 +76,7 @@ export function CompletedOrdersChip() {
       type="button"
       className={`completed-chip${waiting ? ' waiting' : ''}${status === 'failed' ? ' failed' : ''}`}
       onClick={() => setOpen(true)}
-      title="Orders Epicor shows finished on the last working day, and who finished them"
+      title="Orders Epicor shows finished on the last working day — and any of the past week nobody confirmed — and who finished them"
     >
       ✓ Completed{status === 'failed' ? ' · not read' : waiting ? ` · ${waiting} to confirm` : items.length ? ` · ${items.length}` : ''}
     </button>
@@ -455,6 +456,7 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
   const q = norm(query);
   const shown = q ? s.items.filter((i) => norm(i.completion.jobNum).includes(q)) : s.items;
   const waiting = unconfirmedCount(s.items);
+  const missedCount = s.items.filter((i) => isMissed(i, s.window) && !i.confirmed).length;
 
   const quickConfirm = () => {
     const exact = s.items.filter((i) => norm(i.completion.jobNum) === q);
@@ -485,6 +487,11 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
         <div className="completed-head">
           <h2 id="completed-title">
             Completed orders <span className="completed-window">{windowText(s.window)}</span>
+            {missedCount > 0 && (
+              <span className="completed-missed-count" title={`Finished since ${s.missedFrom ? shortDay(s.missedFrom) : 'last week'} with nobody confirmed — listed until they are`}>
+                + {missedCount} missed since {s.missedFrom ? shortDay(s.missedFrom) : 'last week'}
+              </span>
+            )}
           </h2>
           <button type="button" className="completed-close" aria-label="Close" onClick={() => setOpen(false)}>
             ×
@@ -573,9 +580,14 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
                   ...group.items.map((item) => {
                 const c = item.completion;
                 return (
-                  <tr key={c.key} className={item.confirmed ? 'done' : ''}>
+                  <tr key={c.key} className={[item.confirmed ? 'done' : '', isMissed(item, s.window) ? 'missed' : ''].filter(Boolean).join(' ')}>
                     <td className="completed-job">{c.jobNum}</td>
-                    <td>{shortDay(c.day)} {c.lastAt.slice(11, 16)}</td>
+                    <td>
+                      {shortDay(c.day)} {c.lastAt.slice(11, 16)}
+                      {isMissed(item, s.window) && !item.confirmed && (
+                        <span className="completed-missed" title="Finished before this window and nobody has confirmed who finished it">missed</span>
+                      )}
+                    </td>
                     <td className="completed-part" title={c.description}>
                       <b>{c.partNum}</b> {c.description}
                     </td>

@@ -92,21 +92,40 @@ export async function storedDaysFor(
       out.set(job, rows);
     }
   };
-  for (const job of wanted) {
-    const asked = await fetchRowsWhere(cfg, list, 'Title', job);
-    if (asked === null) {
-      // This transport cannot ask by column: read the list once instead.
-      const all = await fetchListItemsWithIds(cfg, list);
-      if (!all.ok) return err(all.error.message);
-      out.clear();
-      keep(all.value);
-      return ok(out);
+  // A few orders asked at once: the dialog reads a week of orders (the
+  // window and the unconfirmed ones before it), one request each.
+  const queue = [...wanted];
+  let whole = false;
+  let failure: string | null = null;
+  const reader = async (): Promise<void> => {
+    while (queue.length && !whole && failure === null) {
+      const job = queue.shift()!;
+      const asked = await fetchRowsWhere(cfg, list, 'Title', job);
+      if (asked === null) {
+        whole = true;
+        return;
+      }
+      if (!asked.ok) {
+        failure = asked.error.message;
+        return;
+      }
+      keep(asked.value);
     }
-    if (!asked.ok) return err(asked.error.message);
-    keep(asked.value);
+  };
+  await Promise.all(Array.from({ length: Math.min(STORED_DAY_READERS, queue.length) }, reader));
+  if (failure !== null) return err(failure);
+  if (whole) {
+    // This transport cannot ask by column: read the list once instead.
+    const all = await fetchListItemsWithIds(cfg, list);
+    if (!all.ok) return err(all.error.message);
+    out.clear();
+    keep(all.value);
   }
   return ok(out);
 }
+
+/** Orders asked about at the same time by `storedDaysFor`. */
+const STORED_DAY_READERS = 4;
 
 /**
  * Write one confirmation: over the row already holding it, or a new row.
