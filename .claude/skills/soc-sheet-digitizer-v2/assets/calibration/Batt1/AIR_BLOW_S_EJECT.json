@@ -1,0 +1,125 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt1",
+ "pageId": "AIR_BLOW_S_EJECT",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B1.AIR.AIR_1_SEL": [
+   210.0,
+   232.0,
+   60.0,
+   28.0
+  ],
+  "B1.AIR.AIR_1_POSITION": [
+   292.0,
+   232.0,
+   135.0,
+   28.0
+  ],
+  "B1.AIR.AIR_1_TIMER": [
+   473.0,
+   234.0,
+   105.0,
+   28.0
+  ],
+  "B1.AIR.AIR_BLOW_DELAY_TIMER": [
+   473.0,
+   270.0,
+   105.0,
+   28.0
+  ],
+  "B1.AIR.AIR_2_SEL": [
+   210.0,
+   300.0,
+   60.0,
+   28.0
+  ],
+  "B1.AIR.AIR_2_POSITION": [
+   292.0,
+   302.0,
+   135.0,
+   28.0
+  ],
+  "B1.AIR.AIR_2_TIMER": [
+   473.0,
+   302.0,
+   105.0,
+   28.0
+  ],
+  "B1.AIR.AIR_BLOW_DELAY_TIMER_2": [
+   473.0,
+   337.0,
+   105.0,
+   28.0
+  ],
+  "B1.AIR.SCREW_TIME": [
+   955.0,
+   200.0,
+   135.0,
+   28.0
+  ],
+  "B1.AIR.UNSCREW_DELAY_TIME": [
+   955.0,
+   232.0,
+   135.0,
+   28.0
+  ],
+  "B1.AIR.UNSCREW_TIME": [
+   955.0,
+   266.0,
+   135.0,
+   28.0
+  ],
+  "B1.AIR.MOLD_STOP": [
+   850.0,
+   298.0,
+   45.0,
+   28.0
+  ],
+  "B1.AIR.ROTATION_POS": [
+   952.0,
+   328.0,
+   135.0,
+   28.0
+  ],
+  "B1.AIR.MAN_LUB": [
+   1072.0,
+   390.0,
+   48.0,
+   28.0
+  ],
+  "B1.AIR.SHOTS_MOLD": [
+   628.0,
+   476.0,
+   80.0,
+   28.0
+  ],
+  "B1.AIR.SHOTS_INJECT": [
+   880.0,
+   476.0,
+   78.0,
+   28.0
+  ],
+  "B1.AIR.TIME_MOLD": [
+   628.0,
+   513.0,
+   92.0,
+   28.0
+  ],
+  "B1.AIR.TIME_INJECT": [
+   880.0,
+   513.0,
+   92.0,
+   28.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T12:48:41",
+ "referencePhoto": "269/2026-12-11 SFM508119 Gabriel Mehana-Lee/03.jpg"
+}
