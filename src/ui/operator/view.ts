@@ -253,7 +253,7 @@ export function buildMeta(): string {
       )} in the Tool board — read its SOC notes or add one">Die# ${escapeHtml(dieNumber)}</button>`
     : ` <span class="m-die-num" title="Die # for this part (from PMD_ProductDieColor.DieNumber)">Die# —</span>`;
   // SOC link: the die's machine setting on this press. Same look and size as
-  // the Die# link, set 24 px apart so neither is tapped by mistake.
+  // the Die# link, set 48 px apart so neither is tapped by mistake.
   const socBtn =
     dieNumber && S!.mc && socAvailable(dalRef)
       ? `<button type="button" class="m-die-num m-die-jump m-soc-btn" data-soc-open title="Machine setting (SOC) of die ${escapeHtml(dieNumber)} on ${escapeHtml(S!.mc)}">SOC</button>`

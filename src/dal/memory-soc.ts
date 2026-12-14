@@ -20,6 +20,7 @@ import { dewPoint, isRetiredPress, otherPressCounts, otherRecordsOf, nextInstruc
 import type { SocLayouts } from '../core/soc-layout';
 import { SocConflictError, type SocImportResult } from './types';
 import { asReadResult } from '../core/soc/photo-snapshot';
+import { socReadMatches, type SocPhotoFilter } from '../core/soc/photo-history';
 import { instructionFromRow, recordFromRow, standardFromRow } from './soc-export';
 
 /** Demo die → the real die whose SOC data it borrows. */
@@ -135,6 +136,7 @@ export class MemorySocStore {
     await this.load();
     const r = { ...clone(read), photoCount: files.length, status: 'Waiting' as const };
     this.reads = this.reads.filter((x) => x.batchId !== r.batchId).concat(r);
+    this.photoFiles.set(r.photosFolder, files.map((f) => ({ name: f.name, url: URL.createObjectURL(f.data) })));
     // Demo: pretend the reader answered at once with the current standard's
     // values, one of them changed, so the review page has something to show.
     const std = this.standards.find((x) => x.die === this.real(r.die) && x.press === r.press);
@@ -174,12 +176,8 @@ export class MemorySocStore {
     return [...(this.photoFiles.get(folder) ?? [])];
   }
 
-  async listSocReads(f?: { status?: SocRead['status'][]; die?: string }): Promise<SocRead[]> {
-    return clone(
-      this.reads
-        .filter((r) => (!f?.status || f.status.includes(r.status)) && (!f?.die || r.die === socDieKey(f.die)))
-        .sort((a, b) => b.takenAt.localeCompare(a.takenAt)),
-    );
+  async listSocReads(f?: SocPhotoFilter): Promise<SocRead[]> {
+    return clone(this.reads.filter((r) => socReadMatches(r, f)).sort((a, b) => b.takenAt.localeCompare(a.takenAt)));
   }
 
   async getSocReadResult(read: SocRead): Promise<SocReadResult | null> {

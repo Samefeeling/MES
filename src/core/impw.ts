@@ -441,24 +441,34 @@ export const EMPTY_IMPW_SITE: ImpwSiteConfig = {
 };
 
 /**
- * Type of Improvement — one value, by the plant's own decision.
+ * Type of Improvement — the two the plant files KPI improvements under, by
+ * its own decision (12/2026): Process Gap, or Internal Quality Issues when
+ * the shift missed on yield or rejects. The narrower question — what KIND of
+ * gap — is what `Type` below answers.
  *
- * Every ticket PMD raises comes from the same place: a shift missed a KPI
- * because something about how the job ran was not good enough. That is a
- * process gap whether the cause was a breakdown or scrap, and letting the
- * meeting pick between three near-synonyms only produced a register that
- * could not be grouped. The narrower question — what KIND of gap — is what
- * `Type` below answers.
- *
- * Still a list, not a constant: `fillImpwOptions` matches Mango's own
- * {id, name} entries against it, so the tenant can add a second accepted
- * name here without any other change.
+ * `fillImpwOptions` offers only Mango's own {id, name} entries matching
+ * these, so the select cannot drift to the tenant's other types.
  */
-export const IMPW_IMPROVEMENT_TYPES = ['Process Gap'];
+export const IMPW_TYPE_PROCESS_GAP = 'Process Gap';
+export const IMPW_TYPE_INTERNAL_QUALITY = 'Internal Quality Issues';
+export const IMPW_IMPROVEMENT_TYPES = [IMPW_TYPE_PROCESS_GAP, IMPW_TYPE_INTERNAL_QUALITY];
 
-/** The one PMD picks. Separate from the list so a rename cannot silently
- *  leave the draft pointing at a value the tenant no longer offers. */
-export const IMPW_DEFAULT_IMPROVEMENT_TYPE = IMPW_IMPROVEMENT_TYPES[0];
+/** The one picked when nothing points at quality. */
+export const IMPW_DEFAULT_IMPROVEMENT_TYPE = IMPW_TYPE_PROCESS_GAP;
+
+/** Coordinator of every PMD improvement (plant decision, 12/2026). */
+export const IMPW_COORDINATOR = 'Paul Fiddling (AU)';
+
+/**
+ * "Name" on the ticket: the shift's own lead, not whoever is signed in at the
+ * KPI meeting (plant decision, 12/2026). A shift not named here falls back to
+ * the signed-in user. Editable on every ticket.
+ */
+export const IMPW_SHIFT_NAMES: Readonly<Record<string, string>> = {
+  Day: 'Tin Maung',
+  Afternoon: 'Jean-Michel Thomas',
+  Night: 'Joe Talamaivao',
+};
 
 // `Type` — the web form's own classification, kept in improvementDetails
 // because the v4 create body has no field for it (docs/mango-api-v4.md).
@@ -495,7 +505,7 @@ export function suggestImpwClassification(f: ImpwFinding): { type: string; impro
   const quality = f.triggers.includes('yield') || f.triggers.includes('reject');
   return {
     type: equipment ? IMPW_TYPE_EQUIPMENT : quality ? IMPW_TYPE_QUALITY : IMPW_TYPE_PROCESS,
-    improvement: IMPW_DEFAULT_IMPROVEMENT_TYPE,
+    improvement: quality && !equipment ? IMPW_TYPE_INTERNAL_QUALITY : IMPW_DEFAULT_IMPROVEMENT_TYPE,
     other: equipment ? IMPW_OTHERS[0] : IMPW_OTHERS[1],
   };
 }
@@ -511,6 +521,43 @@ export interface ImpwRaiser {
 export function impwOccurrenceDate(shiftId: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})-/.exec(shiftId);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+/**
+ * The day the shift happened, as the ISO instant the API wants: local noon of
+ * the ShiftId's date — noon, so the date reads the same in UTC (Mango) as on
+ * the floor. Null when the ShiftId has no date.
+ */
+export function impwOccurrenceIso(shiftId: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})-/.exec(shiftId);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12).toISOString() : null;
+}
+
+/**
+ * The date written in a Brief Description (`… Night shift 26/08/2026 …`), as
+ * the ISO instant for Date of occurrence; null when it names no real date.
+ */
+export function impwDateFromDescription(description: string): string | null {
+  const m = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(description);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = new Date(y, mo - 1, d, 12);
+  return at.getDate() === d && at.getMonth() === mo - 1 ? at.toISOString() : null;
+}
+
+/** dd/mm/yyyy ⇄ the ISO instant, for a date input (yyyy-mm-dd). */
+export function impwIsoToInputDate(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** A date input's yyyy-mm-dd as the ISO instant (local noon); null when empty or not a date. */
+export function impwInputDateToIso(value: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  return m ? impwOccurrenceIso(`${m[1]}-${m[2]}-${m[3]}-`) : null;
 }
 
 /** Shift code out of a ShiftId, for the human sentences. */
@@ -591,15 +638,17 @@ export function buildImpwDraft(
     source: 'Employee',
     type: classification.type,
     investigator: IMPW_DEFAULT_INVESTIGATOR,
-    originatorName: clamp(raiser.name, IMPW_NAME_MAX),
-    improvementDate: now.toISOString(),
+    originatorName: clamp(IMPW_SHIFT_NAMES[shift] ?? raiser.name, IMPW_NAME_MAX),
+    // The day it happened — the date the Brief Description names — not the
+    // day of the meeting that raised it.
+    improvementDate: impwOccurrenceIso(f.shiftId) ?? now.toISOString(),
     improvementDetails: clamp(`Investigate rootcause\n\n${impwDetailsBody(f, raiser)}`, IMPW_DETAILS_MAX - 80),
     region: 'Minto (AU)',
     branch: 'Resero - Minto',
     department: 'Manufacturing - AU',
     other: classification.other,
-    coordinator: { ...(matchImpwOption([site.coordinator], 'Paul Fiddling (AU)')
-      ?? { id: '', name: 'Paul Fiddling (AU)' }) },
+    coordinator: { ...(matchImpwOption([site.coordinator], IMPW_COORDINATOR)
+      ?? { id: '', name: IMPW_COORDINATOR }) },
   };
 }
 

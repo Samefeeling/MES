@@ -13,7 +13,11 @@ import {
   impwEndpoint,
   impwDraftIssues,
   impwFindingKey,
+  impwDateFromDescription,
+  impwInputDateToIso,
   impwIsoToFormDate,
+  impwIsoToInputDate,
+  impwOccurrenceIso,
   impwMangoDate,
   impwOccurrenceDate,
   impwParts,
@@ -378,12 +382,16 @@ describe('buildImpwDraft', () => {
     expect(missingImpwFields(d)).toEqual(['Type of Improvement', 'Coordinator']);
   });
 
-  it('takes Name from the signed-in user and flags a missing one', () => {
-    expect(buildImpwDraft(finding({ breakdownHrs: 1 }), raiser, SITE).originatorName).toBe(
-      'Christopher King',
-    );
-    const anon = buildImpwDraft(finding({ breakdownHrs: 1 }), { name: '' }, SITE);
-    expect(missingImpwFields(anon)).toContain('Name');
+  it('takes Name from the shift lead, else the signed-in user, and flags a missing one', () => {
+    // finding() is a Night shift.
+    expect(buildImpwDraft(finding({ breakdownHrs: 1 }), raiser, SITE).originatorName).toBe('Joe Talamaivao');
+    const day = detectImpwFindings([slice({ breakdownHrs: 1, shiftId: '2026-08-26-Day' })], RULES)[0];
+    expect(buildImpwDraft(day, raiser, SITE).originatorName).toBe('Tin Maung');
+    const pm = detectImpwFindings([slice({ breakdownHrs: 1, shiftId: '2026-08-26-Afternoon' })], RULES)[0];
+    expect(buildImpwDraft(pm, raiser, SITE).originatorName).toBe('Jean-Michel Thomas');
+    const odd = { ...finding({ breakdownHrs: 1 }), shiftId: '2026-08-26' };
+    expect(buildImpwDraft(odd, raiser, SITE).originatorName).toBe('Christopher King');
+    expect(missingImpwFields({ ...buildImpwDraft(odd, { name: '' }, SITE) })).toContain('Name');
   });
 
   it('carries the coordinator through as the id-and-name pair Mango issued', () => {
@@ -392,11 +400,25 @@ describe('buildImpwDraft', () => {
     expect(d.typeOfImprovement).toEqual({ id: 'toi-1', name: 'process gap' });
   });
 
-  it('dates the ticket when the form opens while retaining the historical shift in the evidence', () => {
+  it('dates the ticket on the day it happened — the date the Brief Description names', () => {
     const now = new Date('2026-09-07T07:30:00Z');
-    expect(buildImpwDraft(finding({ breakdownHrs: 1 }), raiser, SITE, now).improvementDate).toBe(
-      now.toISOString(),
-    );
+    const d = buildImpwDraft(finding({ breakdownHrs: 1 }), raiser, SITE, now);
+    expect(d.improvementDate).toBe(new Date(2026, 7, 26, 12).toISOString());
+    expect(impwIsoToFormDate(d.improvementDate)).toBe('26/08/2026');
+    expect(d.description).toContain('26/08/2026');
+    // No date in the ShiftId: the day the form opens.
+    const odd = { ...finding({ breakdownHrs: 1 }), shiftId: 'x' };
+    expect(buildImpwDraft(odd, raiser, SITE, now).improvementDate).toBe(now.toISOString());
+  });
+
+  it('reads Date of occurrence from a Brief Description and a date input', () => {
+    expect(impwDateFromDescription('1600T Night shift 03/12/2026 · SF — Breakdown')).toBe(new Date(2026, 11, 3, 12).toISOString());
+    expect(impwDateFromDescription('no date here')).toBeNull();
+    expect(impwDateFromDescription('31/02/2026')).toBeNull();
+    expect(impwOccurrenceIso('2026-12-03-Day')).toBe(new Date(2026, 11, 3, 12).toISOString());
+    expect(impwIsoToInputDate(new Date(2026, 11, 3, 12).toISOString())).toBe('2026-12-03');
+    expect(impwInputDateToIso('2026-12-03')).toBe(new Date(2026, 11, 3, 12).toISOString());
+    expect(impwInputDateToIso('')).toBeNull();
   });
 
   it('leads Brief Description with the press — Mango lists tickets by it', () => {
@@ -538,12 +560,12 @@ describe('IMPW validation', () => {
     expect(impwApiPayload(d)).not.toHaveProperty('source');
   });
 
-  it('classifies the kind of gap, but files every KPI ticket under one Type of Improvement', () => {
+  it('classifies the kind of gap, and files a quality miss under Internal Quality Issues', () => {
     const quality = detectImpwFindings([slice({ output: 900, reject: 100, yieldPct: 90 })], RULES)[0];
-    expect(suggestImpwClassification(quality)).toEqual({ type: 'Quality', improvement: 'Process Gap', other: 'PMD - AU' });
+    expect(suggestImpwClassification(quality)).toEqual({ type: 'Quality', improvement: 'Internal Quality Issues', other: 'PMD - AU' });
     const process = detectImpwFindings([slice({ breakdownHrs: 1, breakdowns: [{ code: 'MAT-01', label: 'Material shortage', owner: 'Operator', hours: 1, notes: [] }] })], RULES)[0];
     expect(suggestImpwClassification(process)).toEqual({ type: 'Process Improvement', improvement: 'Process Gap', other: 'PMD - AU' });
-    expect(IMPW_IMPROVEMENT_TYPES).toEqual(['Process Gap']);
+    expect(IMPW_IMPROVEMENT_TYPES).toEqual(['Process Gap', 'Internal Quality Issues']);
   });
 
   it('offers Design Defect but never picks it — a KPI miss cannot prove a design is wrong', () => {
@@ -644,7 +666,7 @@ describe('IMPW validation', () => {
 
   it('treats whitespace as blank', () => {
     const found = detectImpwFindings([slice({ breakdownHrs: 1 })], RULES)[0];
-    const d = buildImpwDraft(found, { name: '   ' }, SITE);
+    const d = { ...buildImpwDraft(found, { name: 'A' }, SITE), originatorName: '   ' };
     expect(missingImpwFields(d)).toEqual(['Name']);
   });
 
@@ -850,7 +872,7 @@ describe('impwPlainText', () => {
     expect(text.startsWith('IMPW — Improvement Workflow')).toBe(true);
     expect(text).toContain('Brief Description *');
     expect(text).toContain('Type of Improvement *: process gap');
-    expect(text).toContain('Name *: CK');
+    expect(text).toContain('Name *: Joe Talamaivao');
     // The form takes dd/mm/yyyy even though the API takes ISO.
     expect(text).toContain('Date of occurrence *: 26/08/2026');
     expect(text).toContain('Coordinator *: Paul Fiddling (AU)');

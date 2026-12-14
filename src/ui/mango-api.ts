@@ -81,12 +81,14 @@ export function loadMangoConnection(): MangoConnection {
   }
 }
 
-export function saveMangoConnection(c: MangoConnection): void {
+/** False when the browser would not store it (private mode, storage blocked). */
+export function saveMangoConnection(c: MangoConnection): boolean {
   resetMangoToken();
   try {
     localStorage.setItem(CONN_KEY, JSON.stringify(c));
+    return true;
   } catch {
-    /* private mode — this device files by clipboard instead */
+    return false; // private mode — this device files by clipboard after a reload
   }
 }
 

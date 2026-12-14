@@ -53,6 +53,7 @@ import {
 import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, robotOn, unitOf } from '../core/soc-layout';
 import { screenModel as coreScreenModel } from '../core/soc/screen-model';
 import type { SocReviewItem } from '../core/soc/routing';
+import { socPhotoFilter, socPhotoLinks, stepPhoto, type SocPhotoLink, type SocPhotoScope } from '../core/soc/photo-history';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -118,6 +119,10 @@ interface State {
   /** Photo batches of this press not taken in yet. */
   /** PMD_ProductDieColor.ActualColor of the part (header), when the operator sheet did not hand it over. */
   colour: string;
+  /** History's photo links: by machine, by item (die) or by job. */
+  photoScope: SocPhotoScope;
+  /** The links last read, for `key` (scope and what it asked by); null while none. */
+  photoLinks: { key: string; at: number; links: SocPhotoLink[] | null; failed: boolean } | null;
 }
 
 let S: State | null = null;
@@ -184,6 +189,8 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     sig: '',
     stamp: '',
     colour: '',
+    photoScope: 'item',
+    photoLinks: null,
   };
   host.innerHTML = '<div class="soc"><div class="soc-loading">Loading SOC…</div></div>';
   if (isRetiredPress(route.press)) {
@@ -362,6 +369,7 @@ function paint(): void {
   s.host.innerHTML = `<div class="soc${editing ? ' soc-editing' : ''}">${header()}<div class="soc-body">${body}</div>${editing ? editBar() : ''}</div>`;
   wire();
   fitHmi(s.host);
+  if (s.tab === 'history' && !s.viewRecord) void loadPhotoLinks();
 }
 
 /** Width the HMI grid is laid out at; narrower screens scale it down whole (never reflowed). */
@@ -739,11 +747,190 @@ function historyTab(): string {
     )
     .join('');
   return `<section class="soc-hist">
+    ${photoHistory()}
     <form class="soc-search" data-search-form role="search"><input type="search" name="q" value="${escapeHtml(s.search.q)}" placeholder="Search records: die, product, press…" autocomplete="off" aria-label="Search records">
       <button type="submit" class="btn-load">Search</button></form>
     ${s.search.busy ? '<p class="soc-mu">Searching…</p>' : res ? `<div class="soc-h">Found ${s.search.results.length}</div><ul class="soc-results">${res}</ul>` : ''}
     <div class="soc-h">Changes</div>${rows || '<p class="soc-mu">No changes recorded in the MES yet.</p>'}${legacy}
     <div class="soc-h">Records on ${escapeHtml(s.route.press)}</div><ul class="soc-recs">${recs || '<li class="soc-mu">none</li>'}</ul></section>`;
+}
+
+const PHOTO_SCOPES: Array<{ scope: SocPhotoScope; label: string; title: (r: SocRoute) => string }> = [
+  { scope: 'press', label: 'By machine', title: (r) => `Every die photographed on ${r.press}` },
+  { scope: 'item', label: 'By item', title: (r) => `Die ${socDieKey(r.die)} on every press` },
+  { scope: 'job', label: 'By job', title: (r) => (r.job ? `Job ${r.job}` : 'No job on this page') },
+];
+
+/** How long a list of photo links is used before it is read again. */
+const PHOTO_LINKS_TTL_MS = 2 * 60_000;
+
+const photoKey = (s: State): string => `${s.photoScope}|${s.route.press}|${socDieKey(s.route.die)}|${s.route.job}`;
+
+/**
+ * The SOC photos kept in PMDSOC/Photos, as links — by machine (this press),
+ * by item (this die, every press) or by job — newest first. A link opens its
+ * photos to swipe through. Read when shown; kept two minutes.
+ */
+function photoHistory(): string {
+  const s = S!;
+  if (!s.dal.listSocReads || !s.dal.listSocPhotos) return '';
+  const r = s.route;
+  const tabs = PHOTO_SCOPES.map(
+    (p) =>
+      `<button type="button" class="${p.scope === s.photoScope ? 'on' : ''}" data-photo-scope="${p.scope}" title="${escapeHtml(p.title(r))}"${
+        p.scope === 'job' && !r.job ? ' disabled' : ''
+      }>${p.label}</button>`,
+  ).join('');
+  const what = PHOTO_SCOPES.find((p) => p.scope === s.photoScope)!.title(r);
+  const held = s.photoLinks && s.photoLinks.key === photoKey(s) ? s.photoLinks : null;
+  const list = !held || (!held.links && !held.failed)
+    ? '<p class="soc-mu">Reading the photo folders…</p>'
+    : held.failed
+      ? '<p class="soc-mu">The photo list could not be read — try ↻.</p>'
+      : held.links!.length
+        ? `<ul class="soc-plinks">${held.links!.map((l, i) => photoLinkRow(l, i)).join('')}</ul>`
+        : '<p class="soc-mu">No SOC photos here yet.</p>';
+  return `<div class="soc-h soc-ph-head">SOC photos <span class="soc-tabs soc-ph-tabs">${tabs}</span>
+      <button type="button" class="soc-mini soc-ph-reload" data-photo-reload title="Read the photo folders again">↻</button></div>
+    <p class="soc-mu soc-ph-what">${escapeHtml(what)}${held?.links ? ` · ${held.links.length} batch${held.links.length === 1 ? '' : 'es'}` : ''}</p>
+    ${list}`;
+}
+
+function photoLinkRow(l: SocPhotoLink, i: number): string {
+  const s = S!;
+  const bits = [
+    l.at,
+    s.photoScope === 'item' ? l.press : `die ${l.die}`,
+    l.jobNumber,
+    l.shift,
+    l.setter,
+    l.partNum && s.photoScope !== 'job' ? l.partNum : '',
+  ].filter(Boolean);
+  const src = l.source === 'operator' ? 'operator 📷' : l.source === 'folder' ? 'folder' : l.source === 'manual' ? 'lookup page' : 'SOC';
+  return `<li><button type="button" class="soc-link" data-photo-link="${i}" title="${escapeHtml(l.folder)}">📷 ${escapeHtml(bits.join(' · '))}${
+    l.photos !== null ? ` · <b>${l.photos}</b> photo${l.photos === 1 ? '' : 's'}` : ''
+  } <span class="soc-ph-src">${src}</span></button></li>`;
+}
+
+/** Read the links of the scope shown, unless a recent read holds them. */
+async function loadPhotoLinks(): Promise<void> {
+  const s = S;
+  if (!s || s.tab !== 'history' || s.viewRecord || !s.dal.listSocReads) return;
+  const key = photoKey(s);
+  const held = s.photoLinks;
+  const reading = held?.links === null && !held.failed;
+  if (held && held.key === key && (reading || Date.now() - held.at < PHOTO_LINKS_TTL_MS)) return;
+  const filter = socPhotoFilter(s.photoScope, { press: s.route.press, die: s.route.die, job: s.route.job });
+  s.photoLinks = { key, at: Date.now(), links: null, failed: false };
+  let next: State['photoLinks'];
+  try {
+    const [reads, folders] = await Promise.all([
+      filter ? s.dal.listSocReads(filter) : Promise.resolve([]),
+      s.photoScope === 'item' && s.dal.listSocPhotoFolders ? s.dal.listSocPhotoFolders(s.route.die).catch(() => []) : Promise.resolve([]),
+    ]);
+    next = { key, at: Date.now(), links: socPhotoLinks(reads, folders), failed: false };
+  } catch {
+    next = { key, at: Date.now(), links: null, failed: true };
+  }
+  if (S !== s || photoKey(s) !== key) return;
+  s.photoLinks = next;
+  if (s.tab === 'history' && !s.viewRecord) paint();
+}
+
+/**
+ * One batch's photos, full screen: swipe (or ‹ ›, the arrow keys) for the
+ * next, the strip below to jump, ✕ or Escape to close.
+ */
+async function openPhotoViewer(link: SocPhotoLink): Promise<void> {
+  const s = S!;
+  closePhotoViewer();
+  const box = document.createElement('div');
+  box.className = 'soc-viewer';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'SOC photos');
+  const title = [link.at, link.press, `die ${link.die}`, link.jobNumber, link.shift, link.setter].filter(Boolean).join(' · ');
+  box.innerHTML = `<div class="soc-vw-bar"><span class="soc-vw-title">${escapeHtml(title)}</span><span class="soc-vw-n" data-vw-n></span>
+    <a class="soc-vw-open" data-vw-open target="_blank" rel="noopener" title="Open the photo on its own (zoom)">Open ↗</a>
+    <button type="button" class="soc-vw-x" data-vw-close aria-label="Close">✕</button></div>
+    <div class="soc-vw-stage" data-vw-stage><p class="soc-vw-msg">Reading the photos…</p></div>
+    <div class="soc-vw-strip" data-vw-strip></div>`;
+  document.body.appendChild(box);
+  viewer = { box, onKey: () => undefined };
+  const close = (): void => closePhotoViewer();
+  box.querySelector('[data-vw-close]')!.addEventListener('click', close);
+
+  let photos: Array<{ name: string; url: string }> = [];
+  try {
+    photos = await s.dal.listSocPhotos!(link.folder);
+  } catch {
+    photos = [];
+  }
+  if (!viewer || viewer.box !== box) return;
+  const stage = box.querySelector<HTMLElement>('[data-vw-stage]')!;
+  if (!photos.length) {
+    stage.innerHTML = '<p class="soc-vw-msg">No photos in this folder.</p>';
+    return;
+  }
+  const strip = box.querySelector<HTMLElement>('[data-vw-strip]')!;
+  strip.innerHTML = photos
+    .map((p, i) => `<button type="button" data-vw-go="${i}" title="${escapeHtml(p.name)}"><img src="${escapeHtml(p.url)}" alt="" loading="lazy"></button>`)
+    .join('');
+  stage.innerHTML = `<button type="button" class="soc-vw-nav prev" data-vw-step="-1" aria-label="Previous photo">‹</button>
+    <img class="soc-vw-img" data-vw-img alt="" draggable="false">
+    <button type="button" class="soc-vw-nav next" data-vw-step="1" aria-label="Next photo">›</button>`;
+  const img = stage.querySelector<HTMLImageElement>('[data-vw-img]')!;
+  let at = 0;
+  const show = (i: number): void => {
+    at = stepPhoto(i, 0, photos.length);
+    const p = photos[at];
+    img.src = p.url;
+    img.alt = p.name;
+    box.querySelector<HTMLAnchorElement>('[data-vw-open]')!.href = p.url;
+    box.querySelector('[data-vw-n]')!.textContent = `${at + 1} / ${photos.length} · ${p.name}`;
+    strip.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === at));
+    strip.children[at]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // the neighbours, so a swipe shows the next photo at once
+    for (const d of [1, -1]) new Image().src = photos[stepPhoto(at, d, photos.length)].url;
+  };
+  stage.querySelectorAll<HTMLElement>('[data-vw-step]').forEach((b) =>
+    b.addEventListener('click', () => show(stepPhoto(at, Number(b.dataset.vwStep), photos.length))),
+  );
+  strip.querySelectorAll<HTMLElement>('[data-vw-go]').forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.vwGo))));
+  // Swipe: a mostly-sideways drag of 40 px or more turns the page.
+  let start: { x: number; y: number } | null = null;
+  img.addEventListener('pointerdown', (e) => {
+    start = { x: e.clientX, y: e.clientY };
+  });
+  img.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) show(stepPhoto(at, dx < 0 ? 1 : -1, photos.length));
+  });
+  img.addEventListener('pointercancel', () => {
+    start = null;
+  });
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'ArrowRight') show(stepPhoto(at, 1, photos.length));
+    else if (e.key === 'ArrowLeft') show(stepPhoto(at, -1, photos.length));
+    else if (e.key === 'Escape') close();
+    else return;
+    e.preventDefault();
+  };
+  document.addEventListener('keydown', onKey);
+  viewer.onKey = onKey;
+  show(0);
+}
+
+let viewer: { box: HTMLElement; onKey: (e: KeyboardEvent) => void } | null = null;
+
+function closePhotoViewer(): void {
+  if (!viewer) return;
+  document.removeEventListener('keydown', viewer.onKey);
+  viewer.box.remove();
+  viewer = null;
 }
 
 function recordView(r: SocRecord): string {
@@ -848,6 +1035,22 @@ function wire(): void {
     }),
   );
   q('[data-photo-upload]')?.addEventListener('click', () => void uploadPhotos());
+  all('[data-photo-scope]').forEach((b) =>
+    b.addEventListener('click', () => {
+      s.photoScope = b.dataset.photoScope as SocPhotoScope;
+      paint();
+    }),
+  );
+  q('[data-photo-reload]')?.addEventListener('click', () => {
+    s.photoLinks = null; // the paint reads them again
+    paint();
+  });
+  all('[data-photo-link]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const link = s.photoLinks?.links?.[Number(b.dataset.photoLink)];
+      if (link) void openPhotoViewer(link);
+    }),
+  );
 }
 
 function startEdit(): void {
@@ -1508,5 +1711,6 @@ async function paintBatches(): Promise<void> {
 
 /** Forget the page (route change). */
 export function unmountSoc(): void {
+  closePhotoViewer();
   S = null;
 }

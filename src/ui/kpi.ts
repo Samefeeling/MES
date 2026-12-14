@@ -108,13 +108,16 @@ import { parseHandover } from '../core/handover';
 import {
   buildImpwDraft,
   IMPW_IMPROVEMENT_TYPES,
+  IMPW_COORDINATOR,
+  impwDateFromDescription,
+  impwInputDateToIso,
+  impwIsoToInputDate,
   IMPW_TYPES,
   IMPW_OTHERS,
   matchImpwOption,
   detectImpwFindings,
   foldBreakdowns,
   impwDraftIssues,
-  impwIsoToFormDate,
   impwMangoDate,
   impwPlainText,
   impwTicketFromHandovers,
@@ -2719,7 +2722,7 @@ function buildImpwPanel(): string {
  * Mango login. The password is never shown back, never logged, and never
  * goes into the ticket text or the clipboard.
  */
-function openMangoConnection(): void {
+function openMangoConnection(after?: () => void): void {
   if (!isSupervisor()) return;
   const c = S!.mango;
   const saved = isMangoConfigured(c);
@@ -2799,26 +2802,42 @@ function openMangoConnection(): void {
     void mangoSignIn(next).then(async (r) => {
       if (!result) return;
       const access = r.ok ? await fetchImpwOptions(next) : r;
-      result.innerHTML = access.ok
-        ? '<p class="kpi-impw-ok">✓ Improvement API accessible. Press Save. Ticket creation is confirmed only when Mango returns a number.</p>'
-        : `<p class="kpi-impw-bad" role="alert">${escapeHtml(access.message)}</p>`;
+      if (!access.ok) {
+        result.innerHTML = `<p class="kpi-impw-bad" role="alert">${escapeHtml(access.message)}</p>`;
+        return;
+      }
+      // A sign-in that works is kept at once: a Test that passed and was
+      // never saved left the device filing by clipboard ("Copy & open Mango")
+      // while the person believed the API was on.
+      const kept = keepMangoConnection(next);
+      result.innerHTML = kept
+        ? '<p class="kpi-impw-ok">✓ Improvement API accessible — sign-in saved on this device. Ticket creation is confirmed only when Mango returns a number.</p>'
+        : '<p class="kpi-impw-bad" role="alert">✓ Mango answered, but this browser refused to store the sign-in (private mode or storage blocked) — it works until the page is reloaded.</p>';
     });
   });
 
   mc.querySelector('[data-mango-save]')?.addEventListener('click', () => {
     const next = readConn();
-    saveMangoConnection(next);
-    S!.mango = next;
-    // The option lists belong to whoever is signed in; a new sign-in must
-    // re-ask rather than offer the last account's coordinators.
-    S!.impwOptions = null;
+    const kept = keepMangoConnection(next);
     closeModal();
     toast(
-      isMangoConfigured(next) ? 'Mango connection saved' : 'Saved — sign-in still incomplete',
-      isMangoConfigured(next) ? 'ok' : 'warn',
+      !kept ? 'This browser did not store the sign-in — it works until the page is reloaded'
+        : isMangoConfigured(next) ? 'Mango connection saved' : 'Saved — sign-in still incomplete',
+      kept && isMangoConfigured(next) ? 'ok' : 'warn',
     );
     render();
+    after?.();
   });
+}
+
+/** Store the sign-in and use it from now on; false when the browser would not keep it. */
+function keepMangoConnection(next: MangoConnection): boolean {
+  const kept = saveMangoConnection(next);
+  S!.mango = next;
+  // The option lists belong to whoever is signed in; a new sign-in must
+  // re-ask rather than offer the last account's coordinators.
+  S!.impwOptions = null;
+  return kept;
 }
 
 function findingByKey(key: string): ImpwFinding | undefined {
@@ -2888,6 +2907,8 @@ function readImpwForm(mc: HTMLElement, base: ImpwDraft): ImpwDraft {
         break;
     }
   });
+  const when = mc.querySelector<HTMLInputElement>('[data-impw-date]');
+  if (when) out.improvementDate = impwInputDateToIso(when.value) ?? '';
   // Signed in: the value is Mango's own id, and the name comes back from
   // the list it was issued in, so the pair can never be half-edited.
   mc.querySelectorAll<HTMLSelectElement>('[data-impw-opt]').forEach((sel) => {
@@ -2911,7 +2932,9 @@ function readImpwForm(mc: HTMLElement, base: ImpwDraft): ImpwDraft {
 function impwIssuesHtml(draft: ImpwDraft, target: ImpwTarget): string {
   const issues = impwDraftIssues(draft, target);
   if (!issues.length) {
-    return `<p class="kpi-impw-ok">Ready to submit.</p>`;
+    return target === 'api'
+      ? `<p class="kpi-impw-ok">Ready to create in Mango.</p>`
+      : `<p class="kpi-impw-ok">Ready to copy into Mango.</p>`;
   }
   return `<p class="kpi-impw-bad" role="alert">Complete the required fields. ${issues
     .map((i) => escapeHtml(i))
@@ -2950,6 +2973,9 @@ function openImpwTicket(finding: ImpwFinding): void {
   }
   // The dialog does two genuinely different things depending on whether the
   // Mango sign-in is set, so it must not promise the same one in both.
+  // Read again: a sign-in saved since this page loaded (another tab, the
+  // connection dialog) counts at once.
+  S!.mango = loadMangoConnection();
   const direct = isMangoConfigured(S!.mango);
   const target: ImpwTarget = direct ? 'api' : 'paste';
   let draft = buildImpwDraft(finding, S!.who, S!.impwSite);
@@ -2998,6 +3024,15 @@ function openImpwTicket(finding: ImpwFinding): void {
   const submitNote = direct
     ? 'The ticket number will be saved to this shift’s Handover.'
     : 'Copy the draft, then complete submission in Mango.';
+  // Why the button copies instead of creating: the sign-in is kept per
+  // browser, so a device it was never saved on files by clipboard.
+  const noApi = direct
+    ? ''
+    : `<p class="kpi-impw-bad kpi-impw-noapi">No Mango API sign-in is saved on this device, so this ticket is copied for pasting into Mango instead of created.${
+        isSupervisor()
+          ? ' <button type="button" class="kpi-impw-linkbtn" data-impw-setup>Set up API access</button>'
+          : ' A supervisor can set it up under IMPW → API access.'
+      }</p>`;
   const mc = openModal(`<div class="bd-modal kpi-impw-modal" role="dialog" aria-modal="true" aria-labelledby="impw-dialog-title">
     <div class="kpi-impw-modal-head">
       <div>
@@ -3008,7 +3043,7 @@ function openImpwTicket(finding: ImpwFinding): void {
       </div>
       <button type="button" class="kpi-impw-close" data-impw-cancel aria-label="Close dialog">&times;</button>
     </div>
-    <div class="kpi-impw-issues">${impwIssuesHtml(draft, target)}</div>
+    ${noApi}<div class="kpi-impw-issues">${impwIssuesHtml(draft, target)}</div>
     <div class="kpi-impw-form">
       <h3 class="kpi-impw-section">Improvement details</h3>${IMPW_TEXT_FIELDS.filter((f) => f.field === 'description').map(textRow).join('')}
       ${IMPW_OPTION_FIELDS.filter((f) => f.field === 'typeOfImprovement').map(optionRow).join('')}
@@ -3016,9 +3051,7 @@ function openImpwTicket(finding: ImpwFinding): void {
       <label class="kpi-impw-field"><span class="kpi-impw-label">Type <b class="kpi-impw-req">*</b></span><select data-impw="type">${IMPW_TYPES.map((v) => `<option${v === draft.type ? ' selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select></label>
       <div class="kpi-impw-field kpi-impw-when-field">
         <span class="kpi-impw-label">Date of occurrence <b class="kpi-impw-req">*</b></span>
-        <output data-impw-when>${escapeHtml(
-          impwIsoToFormDate(draft.improvementDate),
-        )}</output>
+        <input type="date" data-impw-date value="${escapeHtml(impwIsoToInputDate(draft.improvementDate))}" title="The day it happened — follows the date in the Brief Description">
       </div>
       ${IMPW_TEXT_FIELDS.filter((f) => f.area).map(textRow).join('')}<h3 class="kpi-impw-section">Assignment</h3>${IMPW_TEXT_FIELDS.filter((f) => f.field === 'originatorName').map(textRow).join('')}${IMPW_OPTION_FIELDS.filter((f) => f.field === 'coordinator').map(optionRow).join('')}<label class="kpi-impw-field"><span class="kpi-impw-label">Investigator</span><input type="text" data-impw="investigator" title="Who the plant is asking to investigate. Mango's v4 API has no investigator field, so this is written into the details — Mango assigns the real one, and pressing the ticket number reads it back." value="${escapeHtml(draft.investigator ?? '')}"></label><h3 class="kpi-impw-section">Location &amp; department</h3>${IMPW_TEXT_FIELDS.filter((f) => ['region', 'branch', 'department', 'other'].includes(f.field)).map(textRow).join('')}
     </div>
@@ -3031,13 +3064,21 @@ function openImpwTicket(finding: ImpwFinding): void {
 
   const issuesHost = mc.querySelector<HTMLElement>('.kpi-impw-issues');
   const submitBtn = mc.querySelector<HTMLButtonElement>('[data-impw-submit]');
+  // Date of occurrence follows the date the Brief Description names, when an
+  // edit to the description changes it; a date typed in the box stands until then.
+  const descEl = mc.querySelector<HTMLTextAreaElement | HTMLInputElement>('[data-impw="description"]');
+  const dateEl = mc.querySelector<HTMLInputElement>('[data-impw-date]');
+  let descDate = impwDateFromDescription(descEl?.value ?? '');
   const revalidate = (): void => {
+    const now = impwDateFromDescription(descEl?.value ?? '');
+    if (now && now !== descDate && dateEl) dateEl.value = impwIsoToInputDate(now);
+    descDate = now;
     draft = readImpwForm(mc, draft);
     if (issuesHost) issuesHost.innerHTML = impwIssuesHtml(draft, target);
     if (submitBtn) submitBtn.disabled = submitting || impwDraftIssues(draft, target).length > 0;
   };
   const wire = (): void => {
-    mc.querySelectorAll('[data-impw], [data-impw-opt], [data-impw-opt-name]').forEach((el) => {
+    mc.querySelectorAll('[data-impw], [data-impw-opt], [data-impw-opt-name], [data-impw-date]').forEach((el) => {
       el.addEventListener('change', revalidate);
     });
   };
@@ -3050,6 +3091,11 @@ function openImpwTicket(finding: ImpwFinding): void {
   }
 
   mc.querySelectorAll('[data-impw-cancel]').forEach((button) => button.addEventListener('click', closeModal));
+  mc.querySelector('[data-impw-setup]')?.addEventListener('click', () =>
+    openMangoConnection(() => {
+      if (isMangoConfigured(S!.mango)) openImpwTicket(finding);
+    }),
+  );
   mc.querySelector('[data-impw-copy]')?.addEventListener('click', () => {
     draft = readImpwForm(mc, draft);
     void copyImpwText(impwPlainText(draft)).then((ok) =>
@@ -3128,6 +3174,10 @@ async function fillImpwOptions(
       // narrowing to nothing would leave the ticket unfileable. Mango's own
       // full list beats an empty select.
       const narrowed = list.filter((o) => IMPW_IMPROVEMENT_TYPES.some((name) => !!matchImpwOption([o], name)));
+      if (narrowed.length) list = narrowed;
+    } else {
+      // Every PMD improvement goes to the one coordinator — the same rule.
+      const narrowed = list.filter((o) => !!matchImpwOption([o], IMPW_COORDINATOR));
       if (narrowed.length) list = narrowed;
     }
     const chosen = (matchImpwOption(list, draft[key].name) ?? list.find((o) => o.id === draft[key].id))?.id;
@@ -4058,7 +4108,7 @@ function render(): void {
     S!.impwShowDecided = !S!.impwShowDecided;
     render();
   });
-  app.querySelector('[data-impw-conn]')?.addEventListener('click', openMangoConnection);
+  app.querySelector('[data-impw-conn]')?.addEventListener('click', () => openMangoConnection());
   app.querySelectorAll<HTMLButtonElement>('[data-impw-sync]').forEach((b) => b.addEventListener('click', async () => {
     const finding = findingByKey(b.dataset.impwSync!);
     if (!finding) return;

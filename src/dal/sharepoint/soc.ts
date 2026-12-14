@@ -7,7 +7,8 @@ import { LISTS, SOC_COLUMNS, type SocColumn } from './schema';
 import { fetchThroughThrottle, toServerRelativePath } from './http';
 import { odataString } from './values';
 import { SharePointRecords } from './records';
-import { SocConflictError, type SocImportResult } from '../types';
+import { SocConflictError, type SocImportResult, type SocPhotoFolder, type SocReadFilter } from '../types';
+import { socReadMatches } from '../../core/soc/photo-history';
 import type {
   SocBundle,
   SocEvent,
@@ -512,12 +513,55 @@ export class SharePointSoc extends SharePointRecords {
     }
   }
 
-  async listSocReads(f?: { status?: SocRead['status'][]; die?: string }): Promise<SocRead[]> {
+  async listSocReads(f?: SocReadFilter): Promise<SocRead[]> {
     const parts: string[] = [];
     if (f?.die) parts.push(`Die eq '${odataString(socDieKey(f.die))}'`);
+    if (f?.press) parts.push(`Press eq '${odataString(f.press)}'`);
+    if (f?.partNum) parts.push(`PartNum eq '${odataString(f.partNum)}'`);
+    if (f?.jobNumber) parts.push(`JobNumber eq '${odataString(f.jobNumber)}'`);
     if (f?.status?.length) parts.push('(' + f.status.map((s) => `Status eq '${s}'`).join(' or ') + ')');
-    const rows = await this.socItems('socRead', parts.join(' and '));
-    return rows.map(readFromRow).sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+    let rows: Row[];
+    try {
+      rows = await this.socItems('socRead', parts.join(' and '));
+    } catch (e) {
+      // Press / PartNum / JobNumber are not indexed: past the list view
+      // threshold SharePoint refuses the filter, so read the list and filter here.
+      if (!(f?.press || f?.partNum || f?.jobNumber)) throw e;
+      rows = await this.socItems('socRead');
+    }
+    return rows
+      .map(readFromRow)
+      .filter((r) => socReadMatches(r, f))
+      .sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+  }
+
+  async listSocPhotoFolders(die: string): Promise<SocPhotoFolder[]> {
+    const key = socDieKey(die).replace(/["*:<>?/\\|#%&~{}]/g, '').trim();
+    if (!this.socFolderPath || !key) return [];
+    const path = `${toServerRelativePath(this.socFolderPath)}/Photos/${key}`;
+    try {
+      const env = await this.getJson<{
+        d: { results: Array<{ Name: string; Folders?: { results?: Array<{ Name: string; ItemCount?: number }> } }> };
+      }>(
+        `${this.siteUrl}/_api/web/GetFolderByServerRelativeUrl('${this.encPath(path)}')/Folders?$select=Name,Folders/Name,Folders/ItemCount&$expand=Folders`,
+      );
+      const out: SocPhotoFolder[] = [];
+      for (const press of env.d.results) {
+        if (press.Name === 'Forms') continue;
+        for (const batch of press.Folders?.results ?? []) {
+          out.push({
+            folder: `Photos/${key}/${press.Name}/${batch.Name}`,
+            die: key,
+            press: press.Name,
+            name: batch.Name,
+            files: typeof batch.ItemCount === 'number' ? batch.ItemCount : null,
+          });
+        }
+      }
+      return out;
+    } catch {
+      return []; // no folder for the die yet
+    }
   }
 
   async getSocReadResult(read: SocRead): Promise<SocReadResult | null> {

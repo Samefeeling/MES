@@ -12,7 +12,7 @@ the current rule.
 ## Where it is
 
 - **Operator sheet**: the teal **SOC** button after the Die # in the job
-  header (24 px away from Die #, so it is not tapped by mistake). Shown only
+  header (48 px away from Die #, so it is not tapped by mistake). Shown only
   when the job has a die number and a press.
 - **Route**: `#/soc/<press>/<die>?part=<PartNum>&job=<JobNumber>`.
 - **Readings list and import**: `#/soc/review` (supervisor). Readings are
@@ -204,6 +204,17 @@ PMDSOC/
                01.jpg …, job.json (written last), read.json (from the reader)
   Archive/     original scans and SOC-T photos (SourceLink targets)
 ```
+
+## Photo history (History tab)
+
+**SOC photos** at the top of History lists every photo batch kept in
+`PMDSOC/Photos` as a link, newest first — **By machine** (this press, every
+die), **By item** (this die, every press; also folders with no
+`PMD_SOCRead` row, e.g. from the lookup page) or **By job** (the job the
+page was opened for). A link opens its photos full screen: swipe, ‹ ›, or
+the arrow keys for the next, the strip below to jump, **Open ↗** for the
+photo on its own (zoom), ✕ / Escape to close. The list is read when shown
+and kept two minutes (↻ reads it again). `src/core/soc/photo-history.ts`.
 
 ## Photo reading — now local, later automatic
 

@@ -168,6 +168,22 @@ describe('SharePoint SOC', () => {
     expect((await dal().listSocReads({ status: ['Accepted'] }))[0].reviewedBy).toBe('Sam');
   });
 
+  it('lists photo batches by press, part and job, and the die\'s folders that have no row', async () => {
+    const base = { partNum: 'G1', setter: 'Karl', shift: 'Day', photoCount: 0, status: 'Waiting' as const, reviewedBy: '', reviewedAt: '', eventId: '' };
+    await dal().uploadSocPhotos({ ...base, batchId: 'P1', die: '212', press: '850T', jobNumber: 'SFM1', takenAt: '2026-12-08T08:00:00', photosFolder: 'Photos/212/850T/2026-12-08 SFM1 Karl' }, [{ name: '01.jpg', data: new Blob(['1']) }]);
+    await dal().uploadSocPhotos({ ...base, batchId: 'P2', die: '269', press: '850T', jobNumber: 'SFM2', partNum: 'H2', takenAt: '2026-12-09T08:00:00', photosFolder: 'Photos/269/850T/2026-12-09 SFM2 Karl' }, [{ name: '01.jpg', data: new Blob(['1']) }]);
+    // the lookup page's folder: photos, no PMD_SOCRead row
+    site.seedFile(`${PMDSOC}/Photos/212/650T/2026-11-30 SFM0 Ana/M01.jpg`, 'jpeg');
+    expect((await dal().listSocReads({ press: '850T' })).map((r) => r.batchId)).toEqual(['P2', 'P1']);
+    expect((await dal().listSocReads({ partNum: 'h2' })).map((r) => r.batchId)).toEqual(['P2']);
+    expect((await dal().listSocReads({ jobNumber: 'SFM1' })).map((r) => r.batchId)).toEqual(['P1']);
+    const folders = await dal().listSocPhotoFolders('212');
+    // (the fake site keeps paths lower-cased; SharePoint keeps their case)
+    expect(folders.map((f) => f.folder.toLowerCase()).sort()).toEqual(['photos/212/650t/2026-11-30 sfm0 ana', 'photos/212/850t/2026-12-08 sfm1 karl']);
+    expect(folders.find((f) => f.press.toUpperCase() === '650T')?.files).toBe(1);
+    expect(await dal().listSocPhotoFolders('999')).toEqual([]);
+  });
+
   it('lets only one device claim a batch for the background intake (If-Match on the read row)', async () => {
     await dal().uploadSocPhotos(
       { batchId: 'B2', die: '212', press: '850T', partNum: '', jobNumber: 'SFM2', setter: 'Karl', shift: 'Day', takenAt: '2026-12-08T09:00:00', photosFolder: 'Photos/212/850T/2026-12-08 SFM2 Karl', photoCount: 0, status: 'Waiting', reviewedBy: '', reviewedAt: '', eventId: '' },

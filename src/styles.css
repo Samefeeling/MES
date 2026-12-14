@@ -1670,6 +1670,7 @@ button.die-maint-badge.wo-ok:hover{background:#dcfce7;border-color:#4ade80}
 .kpi-impw-issues{padding:12px 24px 0}
 .kpi-impw-modal .kpi-impw-bad{font-size:12px;font-weight:500;border:0;background:#fff7ed;color:#9a3412;padding:9px 12px;border-radius:6px}
 .kpi-impw-modal .kpi-impw-ok{font-size:12px;font-weight:500}
+.kpi-impw-modal .kpi-impw-noapi{margin:0 0 8px}
 .kpi-impw-modal .kpi-impw-form{padding:0 24px 22px;gap:14px 20px;scrollbar-gutter:auto}
 .kpi-impw-section{grid-column:1/-1;margin:20px 0 0;font-size:13px;font-weight:650;color:#334155;padding-bottom:9px;border-bottom:1px solid #e2e8f0}
 .kpi-impw-modal .kpi-impw-label{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#475569}
@@ -1903,10 +1904,9 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .assembly-people-table td.kpi-plan-line{white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 
 /* ===== SOC (machine setting) — src/ui/soc.ts, docs/SOC.md ===== */
-/* The SOC button sits after the Die# pill, well apart from it (24px) and in
-   its own colour, with a full-size touch target, so neither is hit by mistake. */
-/* SOC link after Die#: looks like Die# (.m-die-num .m-die-jump), 24 px apart. */
-.m-soc-btn{margin-left:24px}
+/* SOC link after Die#: looks like Die# (.m-die-num .m-die-jump), 48 px apart
+   (24 px still got Die# tapped by mistake on the iPads). */
+.m-soc-btn{margin-left:48px}
 .soc{max-width:1180px;margin:0 auto;padding:10px 12px 110px}
 .soc-loading{padding:40px;text-align:center;color:var(--mu)}
 /* header: back · die and product · Setting / History / Photos · Edit */
@@ -2085,6 +2085,32 @@ form.soc-search input{flex:1;font-size:17px;padding:10px 12px;border-radius:10px
 .soc-note{white-space:pre-wrap;margin:6px 0}
 .soc-mini{margin-top:6px;padding:6px 10px;border-radius:8px;border:1px solid #94a3b8;background:#fff;cursor:pointer}
 .soc-legacy{margin:12px 0;background:#fff;border:1px dashed #94a3b8;border-radius:10px;padding:8px 12px}
+/* SOC photo history (History tab) and its full-screen viewer */
+.soc-ph-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.soc-ph-tabs button{min-height:40px;padding:4px 14px;font-size:14px}
+.soc-ph-reload{margin-top:0;min-height:40px;min-width:44px}
+.soc-ph-what{margin:2px 0 6px}
+.soc-plinks{list-style:none;padding:0;margin:0 0 10px;max-height:360px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.soc-plinks li{border-bottom:1px solid #f1f5f9}
+.soc-plinks li:last-child{border-bottom:0}
+.soc-plinks .soc-link{width:100%;padding:10px 12px;min-height:48px}
+.soc-ph-src{margin-left:6px;font-size:11px;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#475569}
+.soc-viewer{position:fixed;inset:0;z-index:10000;background:#0f172a;display:flex;flex-direction:column;color:#fff}
+.soc-vw-bar{display:flex;align-items:center;gap:12px;padding:8px 12px;font-size:15px}
+.soc-vw-title{font-weight:700;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.soc-vw-n{color:#cbd5e1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.soc-vw-open{color:#bae6fd;text-decoration:none;padding:8px 10px}
+.soc-vw-x{border:0;background:#334155;color:#fff;border-radius:10px;min-width:48px;min-height:48px;font-size:20px;cursor:pointer}
+.soc-vw-stage{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+.soc-vw-img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.soc-vw-nav{position:absolute;top:50%;transform:translateY(-50%);border:0;border-radius:50%;width:56px;height:56px;background:rgba(255,255,255,.18);color:#fff;font-size:34px;line-height:1;cursor:pointer;z-index:1}
+.soc-vw-nav.prev{left:10px}
+.soc-vw-nav.next{right:10px}
+.soc-vw-msg{color:#cbd5e1}
+.soc-vw-strip{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 12px}
+.soc-vw-strip button{flex:0 0 auto;border:2px solid transparent;border-radius:6px;padding:0;background:none;cursor:pointer}
+.soc-vw-strip button.on{border-color:#38bdf8}
+.soc-vw-strip img{display:block;width:84px;height:63px;object-fit:cover;border-radius:4px}
 .soc-recs,.soc-results{list-style:none;padding:0;margin:0}
 .soc-recs li,.soc-results li{padding:2px 0}
 .soc-link{background:none;border:0;padding:8px 4px;font:inherit;color:var(--theme-dark);text-align:left;cursor:pointer;min-height:40px}

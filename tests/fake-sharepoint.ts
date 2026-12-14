@@ -174,6 +174,34 @@ export class FakeSharePoint {
       if (!names.length && !this.folders.has(base.slice(0, -1))) return spError(404, 'File Not Found.');
       return json({ d: { results: names.map((k) => ({ Name: k.slice(base.length), ServerRelativeUrl: k })) } });
     }
+    // Sub-folders, as the files under them make them; `$expand=Folders` adds
+    // each one's own sub-folders with their ItemCount (files and folders).
+    const subs = /^\/_api\/web\/GetFolderByServerRelativeUrl\('([^']+)'\)\/Folders(?:\?(.*))?$/i.exec(url);
+    if (subs && method === 'GET') {
+      const base = subs[1].replace(/''/g, "'").toLowerCase() + '/';
+      const paths = [...this.files.keys(), ...this.folders].filter((k) => k.startsWith(base)).map((k) => k.slice(base.length));
+      if (!paths.length) return spError(404, 'File Not Found.');
+      const children = (under: string[]): string[] => [...new Set(under.filter((k) => k.includes('/')).map((k) => k.split('/')[0]))].sort();
+      const expand = /\$expand=Folders/i.test(subs[2] ?? '');
+      return json({
+        d: {
+          results: children(paths).map((name) => {
+            const inner = paths.filter((k) => k.startsWith(`${name}/`)).map((k) => k.slice(name.length + 1));
+            return expand
+              ? {
+                  Name: name,
+                  Folders: {
+                    results: children(inner).map((n) => ({
+                      Name: n,
+                      ItemCount: new Set(inner.filter((k) => k.startsWith(`${n}/`)).map((k) => k.slice(n.length + 1).split('/')[0])).size,
+                    })),
+                  },
+                }
+              : { Name: name };
+          }),
+        },
+      });
+    }
     const add = /^\/_api\/web\/GetFolderByServerRelativeUrl\('([^']+)'\)\/Files\/add\(url='([^']+)',overwrite=true\)$/i.exec(url);
     if (add && method === 'POST') {
       this.seedFile(`${add[1].replace(/''/g, "'")}/${add[2].replace(/''/g, "'")}`, upload ?? '');

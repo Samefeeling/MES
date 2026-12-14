@@ -15,6 +15,7 @@ import type {
 } from '../core/soc';
 import type { SocAnalysisData } from '../core/soc-calibrate';
 import type { SocLayouts } from '../core/soc-layout';
+import type { SocPhotoFilter, SocPhotoFolderRef } from '../core/soc/photo-history';
 import type {
   BdCode,
   BreakdownLogDetail,
@@ -341,8 +342,12 @@ export interface PmdDataLayer {
   addSocPhoto?(read: SocRead, file: { name: string; data: Blob }): Promise<SocRead>;
   /** The photos in a folder of PMDSOC (relative path), for thumbnails. */
   listSocPhotos?(folder: string): Promise<Array<{ name: string; url: string }>>;
-  /** Photo batches, newest first. */
-  listSocReads?(f?: { status?: SocRead['status'][]; die?: string }): Promise<SocRead[]>;
+  /** Photo batches, newest first: of a die, a press, a part or a job, in a status. */
+  listSocReads?(f?: SocReadFilter): Promise<SocRead[]>;
+  /** Batch folders under PMDSOC/Photos/<die>/ (every press) — the photos
+   *  kept there with no PMD_SOCRead row as well (the lookup page, older
+   *  intake). Optional: without it, History lists the rows alone. */
+  listSocPhotoFolders?(die: string): Promise<SocPhotoFolder[]>;
   /** The batch's read.json once the reader has written it; null before. */
   getSocReadResult?(read: SocRead): Promise<SocReadResult | null>;
   /** Mark a batch Read / Accepted / Rejected. */
@@ -365,6 +370,11 @@ export interface PmdDataLayer {
   // Identity
   whoAmI(): Promise<UserContext>;
 }
+
+/** What a list of photo batches is narrowed to. */
+export type SocReadFilter = SocPhotoFilter;
+/** One batch folder of PMDSOC/Photos/<die>/<press>/<name>. */
+export type SocPhotoFolder = SocPhotoFolderRef;
 
 export interface SocImportResult {
   standards: { created: number; updated: number; kept: number };

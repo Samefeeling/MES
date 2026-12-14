@@ -61,10 +61,16 @@ SOC button after Die # → `#/soc/<press>/<die>`; standards per die × press × 
     ties a token to the acquiring IP, and one 401 retry re-authenticates);
   - `GET /api/v4/improvement/new` → the tenant's own Type of Improvement
     and Coordinator lists, so those two are **picked from Mango**, never
-    guessed. Every KPI ticket is filed under one Type of Improvement —
-    **Process Gap** — so the register can be grouped; the dialog narrows
-    Mango's list to it, and falls back to the full list if this tenant
-    spells it differently rather than leaving nothing to pick. The web
+    guessed. A KPI ticket is filed under **Process Gap**, or **Internal
+    Quality Issues** when the shift missed on yield or rejects (not a
+    breakdown) — the dialog narrows Mango's list to those two, and the
+    Coordinator list to **Paul Fiddling (AU)**, falling back to the full list
+    if this tenant spells them differently rather than leaving nothing to
+    pick. **Name** is the shift's lead (Day Tin Maung, Afternoon Jean-Michel
+    Thomas, Night Joe Talamaivao — `IMPW_SHIFT_NAMES`), else the signed-in
+    user; **Date of occurrence** is the shift's own date (the one the Brief
+    Description names, and it follows an edit of that date), not the day of
+    the meeting. The web
     form's own `Type` (Design Defect / Equipment / Process Improvement /
     Quality) is suggested from what actually went wrong, and never
     auto-picks Design Defect — a KPI miss cannot prove a design is wrong.
@@ -107,8 +113,12 @@ SOC button after Die # → `#/soc/<press>/<die>`; standards per die × press × 
   part" does not tell a reader whether the ticket is theirs. Region / Branch /
   Department / Other are optional to the API but must name something that
   already exists in the tenant; a blank one is omitted rather than sent.
-  With no sign-in stored, Yes copies the filled form and opens IMPW to
-  paste into, and any API failure falls back to that same path quoting
+  With no sign-in stored **in this browser** (it is kept per device, in
+  `localStorage`), Yes copies the filled form and opens IMPW to paste into —
+  the dialog says so, with **Set up API access** for a supervisor; a
+  successful **Test API access** saves the sign-in at once (a Test that
+  passed but was never saved used to leave the device on the clipboard
+  path, 12/2026), and any API failure falls back to that same path quoting
   Mango's own response — filing a ticket never depends on the API being
   reachable. Mango stays the system of record; PMD keeps no register.
   Decisions are remembered per browser (`pmd.impwDecisions` — the ticket
