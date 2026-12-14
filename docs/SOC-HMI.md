@@ -168,11 +168,29 @@ yet. The DAL turns a v2 `read.json` into v1 keys `label @ID` on load
 (`asReadResult`), so the intake and the readings list take both; `export-v1`
 writes the same for an MES build without v2 support.
 
-Still open in the reader: the v1 SharePoint transport (intake.py import /
-readback) is not in this repository and not replaced; perspective
-correction and per-box crops need `screenResolution` and box rectangles in
-the templates (not measured yet); page identification is done by the person
-or Claude reading the photo against `sheet`, not by an automatic classifier.
+Photo processing in the reader (§8.1 of the redesign), all in `soc_v2.py`:
+`doctor` (can this PC read and write the PMDSOC photos: folder found,
+OneDrive online-only photos, a test file written into a batch folder and
+removed) → `new` (machine from job.json) → `page` → `grid` / `align` (four
+screen corners → the screen straightened onto the press's canvas: rotation,
+tilt and keystone removed) → `overlay` (the page's calibrated boxes on the
+straightened screen) → `cells` (every box cut out and labelled with its ID)
+→ `add` (each reading keeps its `region` on the original photo) →
+`validate` → `finalize` (snapshot closed; `revise` keeps the closed version
+as `read.v2.revN.json`). Box positions are measured once per press page from
+a real photo into `assets/calibration/<press>/<pageId>.json` (geometry only,
+`draft` until a person checks the overlay). Work images go to a local work
+folder, never into PMDSOC. The skill's own test
+(`tests/test_soc_v2.py`, run from `tests/soc-digitizer-v2.test.ts`) draws a
+page, photographs it in software with a known perspective and checks that
+every box is cut from the right place and its region lands on the photo.
+
+Still open in the reader: no page is calibrated yet (needs the real photos
+on the office PC: `calib set` / `overlay` / `calib check` per page); the v1
+SharePoint transport (intake.py import / readback) is not in this repository
+and not replaced (the synced PMDSOC folder is the transport); page
+identification and corner picking are done by the person or Claude looking
+at the photo, not by an automatic classifier.
 
 ## 5. Values: which value a box shows
 
@@ -213,8 +231,12 @@ change: no new list or column was added).
 3. A box missing, extra or moved: change the template in
    `src/dal/soc-layouts.json` with a **new template version** when the press's
    screen really changed; a box's ID never changes or moves to another box.
-4. Run `npm test`, `npm run audit:soc:hmi`, `npm run soc:dictionary -- --check`
-   against the skill's copy, then copy the file to the skill.
+4. Run `npm test`, `npm run audit:soc:hmi`, then `npm run soc:skill-sync`
+   (the reader's template copy).
+6. Box positions for the reader: on the office PC, per page, `soc_v2.py align`
+   a clear photo, `calib set` the blocks (and odd boxes), `overlay`, and
+   `calib check` once every box sits on its field; commit
+   `assets/calibration/<press>/<pageId>.json` (never the photo).
 5. Annotate at least one photo per page in the golden set (`tests/soc-golden`),
    by a person, values copied from the photo only.
 

@@ -151,3 +151,14 @@ describe.skipIf(!python)('reader helper (soc_v2.py) → MES', () => {
     }
   });
 });
+
+// The reader's image steps (straighten → calibrated boxes → box tiles → region
+// on the photo → snapshot close/revise) on a synthetic photo with a known
+// perspective. Needs Pillow; skipped where it is not installed.
+const pillow = !!python && spawnSync(python, ['-c', 'import PIL'], { encoding: 'utf8' }).status === 0;
+describe.skipIf(!pillow)('reader image pipeline (Pillow)', () => {
+  it('a tilted photo is straightened, matched to the calibrated page and every box cut and located', () => {
+    const r = spawnSync(python!, ['-m', 'unittest', 'discover', '-s', join(SKILL, 'tests'), '-t', join(SKILL, 'tests')], { encoding: 'utf8', timeout: 120_000 });
+    expect(r.stderr).toMatch(/\nOK\s*$/);
+  }, 130_000);
+});

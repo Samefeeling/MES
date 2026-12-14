@@ -9,3 +9,4 @@ scripts/*.pfx
 scripts/*.pem
 
 *.tsbuildinfo
+__pycache__/
