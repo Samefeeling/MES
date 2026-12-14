@@ -70,6 +70,12 @@ interface CompletionState {
    * has confirmed are listed too, so none is missed. Null when not read.
    */
   missedFrom: string | null;
+  /**
+   * Days the supervisor picked to look at instead (every order finished in
+   * them, confirmed or not); null for this morning's window. Let go when the
+   * dialog closes.
+   */
+  range: { from: string; to: string } | null;
   items: CompletionItem[];
   error: string | null;
   /** Problems reading the file that did not stop it being read. */
@@ -88,6 +94,7 @@ interface CompletionState {
   /** Line name → its group, as the dialog's line headings show it. */
   lineGroups: Record<string, LineGroupCrew>;
   setOpen: (open: boolean) => void;
+  setRange: (range: { from: string; to: string } | null) => void;
   setPeople: (key: string, people: Person[]) => void;
   /** Add one person to an order, if they are not on it already. */
   addPerson: (key: string, person: Person) => void;
@@ -104,6 +111,7 @@ export const useCompletionStore = create<CompletionState>((set) => ({
   status: 'idle',
   window: null,
   missedFrom: null,
+  range: null,
   items: [],
   error: null,
   warnings: [],
@@ -112,7 +120,8 @@ export const useCompletionStore = create<CompletionState>((set) => ({
   local: false,
   doneQty: {},
   lineGroups: {},
-  setOpen: (open) => set({ open }),
+  setOpen: (open) => set(open ? { open } : { open, range: null }),
+  setRange: (range) => set({ range }),
   setPeople: (key, people) =>
     set((s) => ({
       items: s.items.map((item) =>

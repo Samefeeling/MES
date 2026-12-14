@@ -241,6 +241,17 @@ export function missedWindow(today: Date, window = confirmWindow(today)): { from
   return span.from <= span.to ? span : null;
 }
 
+/** The most days the dialog looks back over at once (one list read per order). */
+export const RANGE_MAX_DAYS = 31;
+
+/** `from`, moved up so `from`–`to` spans at most RANGE_MAX_DAYS days. */
+export function clampRangeFrom(from: string, to: string): string {
+  const first = fromDayKey(to);
+  first.setDate(first.getDate() - (RANGE_MAX_DAYS - 1));
+  const min = toDayKey(first);
+  return from < min ? min : from;
+}
+
 /** `Fri 14/11` — how the dialog names a day. */
 export function shortDay(key: string): string {
   const d = fromDayKey(key);

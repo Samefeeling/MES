@@ -7,6 +7,7 @@ import {
   doneQtyThrough,
   confirmWindow,
   missedWindow,
+  clampRangeFrom,
   isAssemblyPlanner,
   isAssessedLine,
   parseCompletedJobsCsv,
@@ -105,6 +106,13 @@ describe('the week before the window, for orders nobody confirmed', () => {
 
   it('is nothing when the window already covers the week', () => {
     expect(missedWindow(new Date(2026, 10, 18, 7), { from: '2026-11-10', to: '2026-11-17' })).toBeNull();
+  });
+});
+
+describe('the days a supervisor picks to look back over', () => {
+  it('keeps a range of up to 31 days, and shortens a longer one from its start', () => {
+    expect(clampRangeFrom('2026-12-01', '2026-12-14')).toBe('2026-12-01');
+    expect(clampRangeFrom('2026-10-01', '2026-12-14')).toBe('2026-11-14');
   });
 });
 

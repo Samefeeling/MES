@@ -419,7 +419,9 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
   const window = confirmWindow(now);
   // The week before the window: orders nobody put names to on their own
   // morning are asked about again until somebody does.
-  const missed = missedWindow(now, window);
+  // …or the days the supervisor picked: every order in them, confirmed or not.
+  const picked = useCompletionStore.getState().range;
+  const missed = picked ? null : missedWindow(now, window);
   const csv = readCsvConfigFromEnv();
   const sp = readConfigFromEnv();
   const planningList = planningListName();
@@ -438,9 +440,9 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
   };
 
   if (demo) {
-    const sameWindow = useCompletionStore.getState().window?.from === window.from;
+    const sameWindow = !picked && useCompletionStore.getState().window?.from === window.from;
     // The demo roster has nobody on past days: offer two people of the line.
-    const items = demoCompletions(board, window).filter((c) => isAssessedLine(c.planner)).map((c) => {
+    const items = demoCompletions(board, picked ?? window).filter((c) => isAssessedLine(c.planner)).map((c) => {
       const item = itemFor(board, c, [], [], c.qty, usePlanStore.getState().workerLines);
       if (item.people.length) return item;
       const key = LINES.find((l) => l.name === item.line)?.key;
@@ -472,7 +474,7 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
     csvRead = { stamp: stamp ?? -1, parsed: read, doneQty: doneQtyByJob(read.rows), byJob };
   }
   const { parsed, doneQty, byJob } = csvRead;
-  const completions = completionsBetween(parsed.rows, missed?.from ?? window.from, window.to);
+  const completions = completionsBetween(parsed.rows, picked?.from ?? missed?.from ?? window.from, picked?.to ?? window.to);
   const jobs = [...new Set(completions.map((c) => c.jobNum))];
   let planning = new Map<string, StoredDay[]>();
   let completed = new Map<string, StoredDay[]>();
@@ -500,7 +502,7 @@ async function load(board: AssemblyGanttView, now: Date, stamp: number | null): 
     // Before the window, only what nobody has confirmed — and what this
     // screen already shows, so one confirmed here does not vanish under the
     // supervisor's hand at the next refresh.
-    .filter((item) => !isMissed(item, window) || !item.confirmed || onScreen.has(item.completion.key));
+    .filter((item) => !!picked || !isMissed(item, window) || !item.confirmed || onScreen.has(item.completion.key));
   const shown = keep(items);
   set({
     status: 'ready',

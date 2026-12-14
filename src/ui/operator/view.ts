@@ -253,7 +253,9 @@ export function buildMeta(): string {
       )} in the Tool board — read its SOC notes or add one">Die# ${escapeHtml(dieNumber)}</button>`
     : ` <span class="m-die-num" title="Die # for this part (from PMD_ProductDieColor.DieNumber)">Die# —</span>`;
   // SOC link: the die's machine setting on this press. Same look and size as
-  // the Die# link, set 48 px apart so neither is tapped by mistake.
+  // the Die# link, set 48 px apart so neither is tapped by mistake. The two
+  // sit in a <div>, not a <label>: a label hands a tap anywhere inside it to
+  // its first button, so the whole Product Description box opened Die#.
   const socBtn =
     dieNumber && S!.mc && socAvailable(dalRef)
       ? `<button type="button" class="m-die-num m-die-jump m-soc-btn" data-soc-open title="Machine setting (SOC) of die ${escapeHtml(dieNumber)} on ${escapeHtml(S!.mc)}">SOC</button>`
@@ -294,7 +296,7 @@ export function buildMeta(): string {
     <label class="m-job">Job# ${jobField}${addOrderBtn}${coRunBadge}${batchBadge()}${jobWarn}</label>
     <label class="m-orderqty">Order Qty <input type="text" disabled value="${escapeHtml(String(orderQty))}"></label>
     <label class="m-part"><span class="m-part-title">Part# ${swatch}</span><input type="text" disabled value="${escapeHtml(o?.partNumber ?? '')}"></label>
-    <label class="m-desc"><span class="m-desc-title">Product Description${dieNumberLabel}${socBtn}</span><input type="text" disabled value="${escapeHtml(o?.partDescription ?? '')}"></label>
+    <div class="m-desc"><span class="m-desc-title">Product Description${dieNumberLabel}${socBtn}</span><input type="text" disabled aria-label="Product Description" value="${escapeHtml(o?.partDescription ?? '')}"></div>
     <label class="m-op">Operator ${opField}</label>
     <label class="m-sup">Supervisor ${supField}</label>
   </div>`;

@@ -53,6 +53,7 @@ import {
 import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, robotOn, unitOf } from '../core/soc-layout';
 import { screenModel as coreScreenModel } from '../core/soc/screen-model';
 import type { SocReviewItem } from '../core/soc/routing';
+import { boxChoices, choicesFor, reviewMoveChanges, reviewRemoveChanges } from '../core/soc/review-resolve';
 import { socPhotoFilter, socPhotoLinks, stepPhoto, type SocPhotoLink, type SocPhotoScope } from '../core/soc/photo-history';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
@@ -122,7 +123,7 @@ interface State {
   /** History's photo links: by machine, by item (die) or by job. */
   photoScope: SocPhotoScope;
   /** The links last read, for `key` (scope and what it asked by); null while none. */
-  photoLinks: { key: string; at: number; links: SocPhotoLink[] | null; failed: boolean } | null;
+  photoLinks: { key: string; at: number; links: SocPhotoLink[] | null; failed: boolean; reading: boolean } | null;
 }
 
 let S: State | null = null;
@@ -588,7 +589,7 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
       )
       .join('')}</nav></section>${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}${
     layout?.template && !layout.template.verified ? `<p class="soc-mu soc-tpl">Screen template ${escapeHtml(layout.template.version)}: ${escapeHtml(layout.template.status)}.</p>` : ''
-  }${review.length ? `<button type="button" class="soc-revq" data-revq>Review queue: ${review.length} value${review.length === 1 ? '' : 's'} with no box on this press's template</button>` : ''}`;
+  }${review.length ? `<button type="button" class="soc-revq" data-revq>Review ${review.length} value${review.length === 1 ? '' : 's'} with no box on this press's template ›</button>` : ''}`;
 }
 
 function blocksHtml(blocks: SocBlock[], editable: boolean): string {
@@ -818,19 +819,19 @@ async function loadPhotoLinks(): Promise<void> {
   if (!s || s.tab !== 'history' || s.viewRecord || !s.dal.listSocReads) return;
   const key = photoKey(s);
   const held = s.photoLinks;
-  const reading = held?.links === null && !held.failed;
-  if (held && held.key === key && (reading || Date.now() - held.at < PHOTO_LINKS_TTL_MS)) return;
+  if (held && held.key === key && (held.reading || Date.now() - held.at < PHOTO_LINKS_TTL_MS)) return;
   const filter = socPhotoFilter(s.photoScope, { press: s.route.press, die: s.route.die, job: s.route.job });
-  s.photoLinks = { key, at: Date.now(), links: null, failed: false };
+  // The links shown stay usable while they are read again.
+  s.photoLinks = { key, at: Date.now(), links: held?.key === key ? held.links : null, failed: false, reading: true };
   let next: State['photoLinks'];
   try {
     const [reads, folders] = await Promise.all([
       filter ? s.dal.listSocReads(filter) : Promise.resolve([]),
       s.photoScope === 'item' && s.dal.listSocPhotoFolders ? s.dal.listSocPhotoFolders(s.route.die).catch(() => []) : Promise.resolve([]),
     ]);
-    next = { key, at: Date.now(), links: socPhotoLinks(reads, folders), failed: false };
+    next = { key, at: Date.now(), links: socPhotoLinks(reads, folders), failed: false, reading: false };
   } catch {
-    next = { key, at: Date.now(), links: null, failed: true };
+    next = { key, at: Date.now(), links: null, failed: true, reading: false };
   }
   if (S !== s || photoKey(s) !== key) return;
   s.photoLinks = next;
@@ -850,26 +851,34 @@ async function openPhotoViewer(link: SocPhotoLink): Promise<void> {
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-label', 'SOC photos');
   const title = [link.at, link.press, `die ${link.die}`, link.jobNumber, link.shift, link.setter].filter(Boolean).join(' · ');
+  const folderUrl = s.dal.socFolderUrl?.(link.folder) ?? '';
   box.innerHTML = `<div class="soc-vw-bar"><span class="soc-vw-title">${escapeHtml(title)}</span><span class="soc-vw-n" data-vw-n></span>
+    ${folderUrl ? `<a class="soc-vw-open" href="${escapeHtml(folderUrl)}" target="_blank" rel="noopener" title="${escapeHtml(link.folder)}">Folder ↗</a>` : ''}
     <a class="soc-vw-open" data-vw-open target="_blank" rel="noopener" title="Open the photo on its own (zoom)">Open ↗</a>
     <button type="button" class="soc-vw-x" data-vw-close aria-label="Close">✕</button></div>
     <div class="soc-vw-stage" data-vw-stage><p class="soc-vw-msg">Reading the photos…</p></div>
     <div class="soc-vw-strip" data-vw-strip></div>`;
-  document.body.appendChild(box);
+  // Beside #app, inside the SharePoint page's full-screen layer: on the body
+  // it sat under that layer (z-index 2147483000) and opened unseen.
+  const app = document.getElementById('app');
+  (app?.parentElement ?? document.body).appendChild(box);
   viewer = { box, onKey: () => undefined };
   const close = (): void => closePhotoViewer();
   box.querySelector('[data-vw-close]')!.addEventListener('click', close);
 
   let photos: Array<{ name: string; url: string }> = [];
+  let failed = '';
   try {
     photos = await s.dal.listSocPhotos!(link.folder);
-  } catch {
-    photos = [];
+  } catch (e) {
+    failed = (e as Error).message;
   }
   if (!viewer || viewer.box !== box) return;
   const stage = box.querySelector<HTMLElement>('[data-vw-stage]')!;
   if (!photos.length) {
-    stage.innerHTML = '<p class="soc-vw-msg">No photos in this folder.</p>';
+    stage.innerHTML = `<p class="soc-vw-msg">${failed ? `The folder could not be read (${escapeHtml(failed)}).` : 'No photos found in this folder.'}<br>${escapeHtml(link.folder)}${
+      folderUrl ? `<br><a class="soc-vw-open" href="${escapeHtml(folderUrl)}" target="_blank" rel="noopener">Open the folder in SharePoint ↗</a>` : ''
+    }</p>`;
     return;
   }
   const strip = box.querySelector<HTMLElement>('[data-vw-strip]')!;
@@ -880,6 +889,19 @@ async function openPhotoViewer(link: SocPhotoLink): Promise<void> {
     <img class="soc-vw-img" data-vw-img alt="" draggable="false">
     <button type="button" class="soc-vw-nav next" data-vw-step="1" aria-label="Next photo">›</button>`;
   const img = stage.querySelector<HTMLImageElement>('[data-vw-img]')!;
+  const miss = document.createElement('p');
+  miss.className = 'soc-vw-msg soc-vw-miss';
+  miss.hidden = true;
+  stage.appendChild(miss);
+  img.addEventListener('error', () => {
+    img.hidden = true;
+    miss.hidden = false;
+    miss.innerHTML = `${escapeHtml(photos[at]?.name ?? '')} could not be shown here — <a class="soc-vw-open" href="${escapeHtml(photos[at]?.url ?? '')}" target="_blank" rel="noopener">open it ↗</a>`;
+  });
+  img.addEventListener('load', () => {
+    img.hidden = false;
+    miss.hidden = true;
+  });
   let at = 0;
   const show = (i: number): void => {
     at = stepPhoto(i, 0, photos.length);
@@ -1140,20 +1162,74 @@ function openReviewQueue(): void {
   const s = S!;
   const std = s.viewRecord ?? s.draft ?? s.base;
   if (!std || !s.layouts) return;
-  const { review } = screenModel(std, s.viewRecord?.press ?? s.route.press);
+  const press = s.viewRecord?.press ?? s.route.press;
+  const model = screenModel(std, press);
+  const { review } = model;
+  // A record from the search is read-only; the die's own setting can be resolved.
+  const act = !s.viewRecord && !!s.base;
+  const boxes = act ? boxChoices(model.shown, model.pages.map((p) => (p.title ?? p.tab).replace(/\n/g, ' '))) : [];
   const rows = review
-    .map(
-      (r) =>
-        `<tr><td>${escapeHtml(r.key.startsWith('ms:') ? r.key.slice(3) : r.key)}</td><td>${escapeHtml(r.value)}${r.unit ? ' ' + escapeHtml(r.unit) : ''}</td><td>${escapeHtml(REVIEW_WHY[r.reason])}${
-          r.candidates?.length ? ': ' + escapeHtml(r.candidates.join(', ')) : ''
-        }${r.detail ? `<div class="soc-mu">${escapeHtml(r.detail)}</div>` : ''}</td></tr>`,
-    )
+    .map((r, i) => {
+      const what = `<td>${escapeHtml(r.key.startsWith('ms:') ? r.key.slice(3) : r.key)}</td><td><b>${escapeHtml(r.value)}</b>${r.unit ? ' ' + escapeHtml(r.unit) : ''}</td><td>${escapeHtml(REVIEW_WHY[r.reason])}${
+        r.candidates?.length ? ': ' + escapeHtml(r.candidates.join(', ')) : ''
+      }${r.detail ? `<div class="soc-mu">${escapeHtml(r.detail)}</div>` : ''}</td>`;
+      if (!act) return `<tr>${what}</tr>`;
+      const fix =
+        r.reason === 'conflict'
+          ? `<button type="button" class="btn-ghost-big" data-rq-pick="${i}" title="Choose which value the box keeps">Choose value</button>`
+          : r.reason === 'device-unmapped'
+            ? ''
+            : `<select data-rq-to="${i}" aria-label="Box to move it to"><option value="">Move to box…</option>${choicesFor(r, boxes)
+                .map((b) => `<option value="${escapeHtml(b.key)}">${escapeHtml(b.label)}${b.id ? ` (${escapeHtml(b.id)})` : ''}${b.value ? ` — now ${escapeHtml(b.value)}` : ''}</option>`)
+                .join('')}</select><button type="button" class="btn-ghost-big" data-rq-move="${i}">Move</button>`;
+      const drop = r.reason === 'conflict' ? '' : `<button type="button" class="btn-ghost-big" data-rq-drop="${i}" title="Not a setting of this press, or read in error">Remove</button>`;
+      return `<tr class="soc-rq-item">${what}</tr><tr class="soc-rq-row"><td colspan="3"><div class="soc-rq-act">${fix}${drop}</div></td></tr>`;
+    })
     .join('');
-  const mc = openModal(`<div class="soc-modal soc-revq-m"><h3>Review queue — ${escapeHtml(s.route.press)}</h3>
-    <p class="soc-mu">Values of this setting that no box of the press's screen template takes. They are kept as read and are not shown on the press screens; a new template box (from an HMI photo) or a correction resolves them.</p>
-    <table class="soc-chtab"><tr><th>Read as</th><th>Value</th><th>Why</th></tr>${rows}</table>
-    <div class="soc-modal-btns"><button type="button" class="btn-primary-big" data-x>Close</button></div></div>`);
-  mc.querySelector('[data-x]')!.addEventListener('click', closeModal);
+  const mc = openModal(`<div class="soc-modal soc-revq-m"><h3>Review queue — ${escapeHtml(press)}</h3>
+    <p class="soc-mu">Values of this setting that no box of the press's screen template takes: kept as read, not shown on the press screens.${
+      act
+        ? ' For each: <b>Move</b> it into the box it belongs to, <b>Remove</b> it if it is not a setting of this press (or was read in error), or leave it here. Each choice is a change like any other — press <b>Save…</b> afterwards to keep it (a supervisor approves there).'
+        : ' Open the die\'s own setting to resolve them.'
+    }</p>
+    ${review.length ? `<table class="soc-chtab"><tr><th>Read as</th><th>Value</th><th>Why</th></tr>${rows}</table>` : '<p><b>Nothing left to review.</b></p>'}
+    <div class="soc-modal-btns"><button type="button" class="btn-primary-big" data-x>${act && s.draft ? 'Done — Save next' : 'Close'}</button></div></div>`);
+  mc.querySelector('[data-x]')!.addEventListener('click', () => {
+    closeModal();
+    paint();
+  });
+  const apply = (changes: SocChange[], msg: string): void => {
+    if (!s.draft) startEdit();
+    s.draft = applyChanges(s.draft!, changes);
+    toast(`${msg} — press Save… to keep it`);
+    paint();
+    openReviewQueue();
+  };
+  mc.querySelectorAll<HTMLButtonElement>('[data-rq-move]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const i = Number(b.dataset.rqMove);
+      const key = mc.querySelector<HTMLSelectElement>(`[data-rq-to="${i}"]`)?.value ?? '';
+      const target = boxes.find((x) => x.key === key);
+      if (!target) return toast('Choose the box first', 'warn');
+      apply(reviewMoveChanges(s.draft ?? s.base!, review[i], target), `Moved to ${target.label}`);
+    }),
+  );
+  mc.querySelectorAll<HTMLButtonElement>('[data-rq-drop]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const r = review[Number(b.dataset.rqDrop)];
+      apply(reviewRemoveChanges(s.draft ?? s.base!, r), `Removed ${r.key.replace(/^ms:/, '')}`);
+    }),
+  );
+  mc.querySelectorAll<HTMLButtonElement>('[data-rq-pick]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const r = review[Number(b.dataset.rqPick)];
+      const cell = model.shown.flat().flatMap((blk) => blk.rows.flat()).find((c) => c.kind === 'value' && c.key === r.key);
+      closeModal();
+      if (!s.draft) startEdit();
+      paint();
+      editCell(r.key, cell && cell.kind === 'value' ? cell.also ?? [] : []);
+    }),
+  );
 }
 
 /** `also`: screen names holding the same value as the column: kept equal to it. */

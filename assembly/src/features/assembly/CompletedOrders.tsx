@@ -14,13 +14,14 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { AssemblyGanttView } from '@/engine/assembly/board';
-import { shortDay } from '@/engine/assembly/completedJobs';
+import { RANGE_MAX_DAYS, clampRangeFrom, shortDay } from '@/engine/assembly/completedJobs';
 import { signInAt, useSupervisorStore } from '@/store/supervisorStore';
 import { hasNames, unconfirmedCount, useCompletionStore, type CompletionItem, type Person } from '@/store/completionStore';
 import { Button } from '@/ui';
 import { usePlanStore } from '@/store/planStore';
 import { confirmCompletion, groupByLine, isMissed, loadCompletions } from './completions';
 import { loadRecentTemps, saveRecentTemp, tempChoices } from './recentTemps';
+import { toDayKey } from '@/lib/time';
 
 const windowText = (w: { from: string; to: string } | null): string =>
   !w ? '' : w.from === w.to ? shortDay(w.from) : `${shortDay(w.from)} – ${shortDay(w.to)}`;
@@ -48,13 +49,15 @@ export function useCompletions(board: AssemblyGanttView | null, readStamp: numbe
   // …and again when the line layout changes — a line renamed, opened, moved,
   // upholstery switched to or from by process — so every order is grouped and
   // named under the board's lines as they are now (see `boardLayout`).
+  // …and when the supervisor picks other days to look at.
+  const range = useCompletionStore((s) => JSON.stringify(s.range));
   const layout = usePlanStore((st) =>
     JSON.stringify([st.lineNames, st.uplByProcess, st.virtualLines.map((v) => [v.key, v.name]), st.lineOrder]),
   );
 
   useEffect(() => {
     if (orders >= 0 && readStamp !== null && boardRef.current) void loadCompletions(boardRef.current, new Date(), readStamp);
-  }, [orders, readStamp, workerLines, people, leave, layout]);
+  }, [orders, readStamp, workerLines, people, leave, layout, range]);
 
   useEffect(() => {
     if (status !== 'ready' || !unlocked || !window) return;
@@ -431,6 +434,8 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
   const gate = signInAt(useSupervisorStore((st) => st.hosted));
   const [query, setQuery] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  const [openOnly, setOpenOnly] = useState(false);
+  const setRange = useCompletionStore((st) => st.setRange);
   const search = useRef<HTMLInputElement>(null);
   const lineOrder = usePlanStore((st) => st.lineOrder);
   const fillLine = useCompletionStore((st) => st.fillLine);
@@ -454,7 +459,15 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
   if (!open || !board) return null;
 
   const q = norm(query);
-  const shown = q ? s.items.filter((i) => norm(i.completion.jobNum).includes(q)) : s.items;
+  const shown = s.items.filter((i) => (!q || norm(i.completion.jobNum).includes(q)) && (!openOnly || !i.confirmed));
+  const today = toDayKey(new Date());
+  const days = s.range ?? (s.window ? { from: s.missedFrom ?? s.window.from, to: s.window.to } : null);
+  /** Pick other days: kept in order and to at most RANGE_MAX_DAYS. */
+  const pick = (from: string, to: string) => {
+    if (!from || !to) return;
+    const [a, b] = from <= to ? [from, to] : [to, from];
+    setRange({ from: clampRangeFrom(a, b), to: b });
+  };
   const waiting = unconfirmedCount(s.items);
   const missedCount = s.items.filter((i) => isMissed(i, s.window) && !i.confirmed).length;
 
@@ -486,8 +499,8 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
       <div className="completed-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="completed-head">
           <h2 id="completed-title">
-            Completed orders <span className="completed-window">{windowText(s.window)}</span>
-            {missedCount > 0 && (
+            Completed orders <span className="completed-window">{windowText(s.range ?? s.window)}</span>
+            {!s.range && missedCount > 0 && (
               <span className="completed-missed-count" title={`Finished since ${s.missedFrom ? shortDay(s.missedFrom) : 'last week'} with nobody confirmed — listed until they are`}>
                 + {missedCount} missed since {s.missedFrom ? shortDay(s.missedFrom) : 'last week'}
               </span>
@@ -501,6 +514,29 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
           Finished in Epicor (CompletedJobs.csv), PMD and TBP excepted (TBP is not measured), grouped by line. Each order offers its line’s group on
           the board that day, less anyone on leave. Drag a name onto an order, or Fill line; + Temp adds temporary help with their hours on the order. Then confirm a line at a time. The names go to {s.local ? 'this demo only' : 'ASSY_CompletedJobs'}, which KPIs · Assembly reads.
         </p>
+        {days && (
+          <div className="completed-range">
+            <label>
+              From
+              <input type="date" value={days.from} max={today} onChange={(e) => pick(e.target.value, days.to)} />
+            </label>
+            <label>
+              To
+              <input type="date" value={days.to} max={today} onChange={(e) => pick(days.from, e.target.value)} />
+            </label>
+            {s.range ? (
+              <Button onClick={() => setRange(null)} title="Back to the orders asked about this morning">
+                This morning
+              </Button>
+            ) : (
+              <span className="completed-range-note">Pick days to look at every order finished in them (up to {RANGE_MAX_DAYS} days).</span>
+            )}
+            <label className="completed-open-only">
+              <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+              Not confirmed only
+            </label>
+          </div>
+        )}
         {gated && <p className="ot-gate">Sign in as {gate} to confirm.</p>}
         {s.error && <p className="completed-error" role="alert">{s.error}</p>}
         {s.warnings.length > 0 && <p className="ot-note">{s.warnings.join(' · ')}</p>}
@@ -545,7 +581,7 @@ export function CompletedOrdersDialog({ board }: { board: AssemblyGanttView | nu
                 <tr><td colSpan={8} className="completed-empty">Reading CompletedJobs.csv…</td></tr>
               )}
               {s.status !== 'loading' && shown.length === 0 && (
-                <tr><td colSpan={8} className="completed-empty">{q ? 'No finished order with that number.' : 'Epicor shows no Assembly order finished in this window.'}</td></tr>
+                <tr><td colSpan={8} className="completed-empty">{q ? 'No finished order with that number.' : openOnly && s.items.length ? 'Every order here is confirmed.' : 'Epicor shows no Assembly order finished in these days.'}</td></tr>
               )}
               {groups.map((group) => {
                 const ready = group.items.filter((i) => !i.confirmed && hasNames(i));

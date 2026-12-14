@@ -12,7 +12,9 @@ the current rule.
 ## Where it is
 
 - **Operator sheet**: the teal **SOC** button after the Die # in the job
-  header (48 px away from Die #, so it is not tapped by mistake). Shown only
+  header (48 px away from Die #, so it is not tapped by mistake; the header
+  is a `<div>`, not a `<label>`, which handed a tap anywhere on Product
+  Description to Die#). Shown only
   when the job has a die number and a press.
 - **Route**: `#/soc/<press>/<die>?part=<PartNum>&job=<JobNumber>`.
 - **Readings list and import**: `#/soc/review` (supervisor). Readings are
@@ -129,8 +131,15 @@ standard's status and revision are in the die title's tooltip, not on the page.
   auxiliaries (`record_notes` in the layouts file) show with the special
   instructions; header dates and counters are dropped. There is no "Other"
   page and no "More on this screen" list: a value with no box of its own goes
-  to the review queue (button under the HMI), where it stays visible and
-  traceable until a template box or mapping takes it.
+  to the review queue (**Review N values …** under the HMI), where it stays
+  visible and traceable until it is resolved. Each value there can be
+  **moved** into the box it belongs to (a list of the press's boxes by their
+  screen names, the likely ones first — the box takes the value, the old name
+  is cleared) or **removed** (not a setting of this press, or read in
+  error); a *conflict* (two values for one box) opens the box to choose its
+  value. Each is a change of the standard like any Edit: the page goes into
+  Edit and **Save…** keeps it, with the supervisor's approval there
+  (`src/core/soc/review-resolve.ts`).
 - **Special instructions** are grouped Quality / Setup / Material / Process
   (packing counts as Quality), MUST first and the only red. Quality and
   material instructions from other presses show too; other setup notes stay
@@ -213,7 +222,10 @@ die), **By item** (this die, every press; also folders with no
 `PMD_SOCRead` row, e.g. from the lookup page) or **By job** (the job the
 page was opened for). A link opens its photos full screen: swipe, ‹ ›, or
 the arrow keys for the next, the strip below to jump, **Open ↗** for the
-photo on its own (zoom), ✕ / Escape to close. The list is read when shown
+photo on its own (zoom), **Folder ↗** for the batch folder in SharePoint,
+✕ / Escape to close. The viewer is placed inside the app's own full-screen
+layer (the SPFx shell's, z-index 2147483000): put on the page body it opened
+unseen beneath it (12/2026). The list is read when shown
 and kept two minutes (↻ reads it again). `src/core/soc/photo-history.ts`.
 
 ## Photo reading — now local, later automatic

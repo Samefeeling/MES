@@ -503,7 +503,7 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .btn-save:hover{background:#b91c1c}
 
 .op-meta{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;background:var(--theme-panel);padding:12px 14px;border-radius:10px}
-.op-meta label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--theme-on-base);text-transform:uppercase;letter-spacing:.5px}
+.op-meta label,.op-meta .m-desc{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--theme-on-base);text-transform:uppercase;letter-spacing:.5px}
 /* Shared min-height + identical font/line-height/padding metrics: every
    control clamps UP to the same 56px row (tall enough for the 20px bold
    identity values below on iPad), and if the fonts are enlarged further
@@ -1904,8 +1904,8 @@ table.col-resizing{user-select:none;cursor:col-resize}
 .assembly-people-table td.kpi-plan-line{white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 
 /* ===== SOC (machine setting) — src/ui/soc.ts, docs/SOC.md ===== */
-/* SOC link after Die#: looks like Die# (.m-die-num .m-die-jump), 48 px apart
-   (24 px still got Die# tapped by mistake on the iPads). */
+/* SOC link after Die#: looks like Die# (.m-die-num .m-die-jump), 48 px apart.
+   .m-desc is a <div> so only Die# itself opens Die# (see view.ts). */
 .m-soc-btn{margin-left:48px}
 .soc{max-width:1180px;margin:0 auto;padding:10px 12px 110px}
 .soc-loading{padding:40px;text-align:center;color:var(--mu)}
@@ -1974,7 +1974,18 @@ a.soc-queue{text-decoration:underline}
 /* the HMI keeps its own layout on every screen width: never reflowed, scaled to fit (soc.ts fitHmi) */
 .soc-sbody .soc-grid{width:960px;zoom:var(--hmi-zoom,1)}
 .soc-scr .cf{box-shadow:inset 0 0 0 3px #a855f7!important}
-.soc-revq{display:block;margin:8px 2px;padding:6px 10px;border:1px dashed #94a3b8;border-radius:6px;background:#f8fafc;color:#334155;font-size:13px;cursor:pointer}
+.soc-revq{display:block;margin:8px 2px;padding:10px 14px;min-height:44px;border:1px solid #b45309;border-radius:8px;background:#fffbeb;color:#92400e;font-size:14px;font-weight:700;cursor:pointer}
+.soc-revq-m{max-width:900px}
+.soc-revq-m .soc-rq-item td{border-bottom:0;padding-bottom:2px}
+.soc-revq-m .soc-rq-row td{padding:2px 6px 10px;border-bottom:1px solid #e2e8f0}
+.soc-revq-m .soc-rq-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.soc-revq-m .soc-rq-act select{flex:1 1 300px;width:100%;min-width:0;max-width:100%;min-height:44px}
+.soc-revq-m .soc-rq-act .btn-ghost-big{flex:0 0 auto}
+/* fixed layout: a box list's long names must not widen the table past the dialog */
+.soc-revq-m .soc-chtab{table-layout:fixed;width:100%}
+.soc-revq-m .soc-chtab th:nth-child(2){width:18%}
+.soc-revq-m .soc-chtab th:nth-child(3){width:34%}
+.soc-revq-m .soc-chtab td{overflow-wrap:anywhere}
 .soc-tpl{font-size:12px}
 .soc-snav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;background:var(--s-nbg)}
 .soc-snav button{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;min-height:44px;border:1px solid rgba(0,0,0,.35);background:var(--s-nbtn);color:var(--s-nink);border-radius:3px;cursor:pointer;white-space:nowrap}

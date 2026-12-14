@@ -497,6 +497,18 @@ export class SharePointSoc extends SharePointRecords {
     return r;
   }
 
+  socFolderUrl(folder: string): string {
+    if (!this.socFolderPath) return '';
+    const path = `${toServerRelativePath(this.socFolderPath)}/${folder}`.replace(/\/+$/, '');
+    let origin = '';
+    try {
+      origin = new URL(this.siteUrl).origin;
+    } catch {
+      return '';
+    }
+    return origin + path.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+  }
+
   async listSocPhotos(folder: string): Promise<Array<{ name: string; url: string }>> {
     if (!this.socFolderPath) return [];
     const path = `${toServerRelativePath(this.socFolderPath)}/${folder}`;

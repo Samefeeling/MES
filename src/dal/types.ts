@@ -342,6 +342,8 @@ export interface PmdDataLayer {
   addSocPhoto?(read: SocRead, file: { name: string; data: Blob }): Promise<SocRead>;
   /** The photos in a folder of PMDSOC (relative path), for thumbnails. */
   listSocPhotos?(folder: string): Promise<Array<{ name: string; url: string }>>;
+  /** The browser address of a folder of PMDSOC (relative path), to open it in SharePoint; '' when unknown. */
+  socFolderUrl?(folder: string): string;
   /** Photo batches, newest first: of a die, a press, a part or a job, in a status. */
   listSocReads?(f?: SocReadFilter): Promise<SocRead[]>;
   /** Batch folders under PMDSOC/Photos/<die>/ (every press) — the photos
