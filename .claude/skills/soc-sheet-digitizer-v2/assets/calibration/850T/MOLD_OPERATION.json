@@ -1,0 +1,224 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "850T",
+ "pageId": "MOLD_OPERATION",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T85.MOLD.POSN_MM_FAST_1": [
+   248.0,
+   145.0,
+   108.0,
+   36.0
+  ],
+  "T85.MOLD.POSN_MM_FAST_2": [
+   420.0,
+   145.0,
+   104.0,
+   36.0
+  ],
+  "T85.MOLD.POSN_MM_FAST_3": [
+   590.0,
+   145.0,
+   96.0,
+   36.0
+  ],
+  "T85.MOLD.POSN_MM_SLOW": [
+   714.0,
+   145.0,
+   96.0,
+   36.0
+  ],
+  "T85.MOLD.MOLD_CLOSING_SPEED_FAST_1": [
+   178.0,
+   250.0,
+   90.0,
+   34.0
+  ],
+  "T85.MOLD.MOLD_CLOSING_SPEED_FAST_2": [
+   348.0,
+   250.0,
+   90.0,
+   34.0
+  ],
+  "T85.MOLD.SPEED_FAST_3": [
+   518.0,
+   250.0,
+   82.0,
+   34.0
+  ],
+  "T85.MOLD.SPEED_SLOW": [
+   660.0,
+   250.0,
+   90.0,
+   34.0
+  ],
+  "T85.MOLD.PRES_KN_FAST_1": [
+   372.0,
+   308.0,
+   74.0,
+   34.0
+  ],
+  "T85.MOLD.PRES_KN_SLOW": [
+   664.0,
+   308.0,
+   92.0,
+   34.0
+  ],
+  "T85.MOLD.CYCLE_DELAY_TIME": [
+   34.0,
+   142.0,
+   94.0,
+   34.0
+  ],
+  "T85.MOLD.AUTO_SETTING": [
+   900.0,
+   145.0,
+   82.0,
+   36.0
+  ],
+  "T85.MOLD.MOLD_THICKNESS": [
+   1036.0,
+   140.0,
+   90.0,
+   36.0
+  ],
+  "T85.MOLD.MOLD_PROTECTION": [
+   940.0,
+   208.0,
+   76.0,
+   38.0
+  ],
+  "T85.MOLD.MONITOR_TIME": [
+   790.0,
+   265.0,
+   90.0,
+   34.0
+  ],
+  "T85.MOLD.PROTECTION_PRES": [
+   884.0,
+   306.0,
+   90.0,
+   34.0
+  ],
+  "T85.MOLD.THICKNESS_CORRECT_CONTROL": [
+   962.0,
+   362.0,
+   74.0,
+   36.0
+  ],
+  "T85.MOLD.CORRECT_VALUE": [
+   1042.0,
+   362.0,
+   58.0,
+   36.0
+  ],
+  "T85.MOLD.OPENING_END": [
+   36.0,
+   416.0,
+   114.0,
+   34.0
+  ],
+  "T85.MOLD.STROKE_MM_SLOW_2": [
+   236.0,
+   414.0,
+   108.0,
+   36.0
+  ],
+  "T85.MOLD.STROKE_MM_FAST_2": [
+   428.0,
+   414.0,
+   102.0,
+   36.0
+  ],
+  "T85.MOLD.STROKE_MM_FAST_1": [
+   612.0,
+   414.0,
+   90.0,
+   36.0
+  ],
+  "T85.MOLD.STROKE_MM_SLOW_1": [
+   736.0,
+   412.0,
+   94.0,
+   36.0
+  ],
+  "T85.MOLD.SPEED_SLOW_2": [
+   162.0,
+   516.0,
+   84.0,
+   34.0
+  ],
+  "T85.MOLD.MOLD_OPENING_SPEED_FAST_2": [
+   330.0,
+   516.0,
+   96.0,
+   34.0
+  ],
+  "T85.MOLD.MOLD_OPENING_SPEED_FAST_1": [
+   512.0,
+   512.0,
+   86.0,
+   34.0
+  ],
+  "T85.MOLD.SPEED_SLOW_1": [
+   660.0,
+   512.0,
+   88.0,
+   34.0
+  ],
+  "T85.MOLD.SPEED_FORCE": [
+   776.0,
+   528.0,
+   88.0,
+   34.0
+  ],
+  "T85.MOLD.PRES_KN_SLOW_2": [
+   486.0,
+   570.0,
+   90.0,
+   34.0
+  ],
+  "T85.MOLD.COOLING_TIME": [
+   902.0,
+   530.0,
+   100.0,
+   34.0
+  ],
+  "T85.MOLD.MOLD_SPEED": [
+   990.0,
+   620.0,
+   108.0,
+   36.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the lit screen area inside the dark bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:25",
+ "referencePhoto": "85/2026-12-11 SFM508221 Heng Ong/03.jpg\r"
+}

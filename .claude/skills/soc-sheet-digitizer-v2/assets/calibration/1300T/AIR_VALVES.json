@@ -1,0 +1,134 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "AIR_VALVES",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T13.AIR.AIR_VALVE_1_MODE": [
+   158.0,
+   817.0,
+   170.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_1_START_MOLD_POS_M": [
+   328.0,
+   817.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_1_DELAY_S": [
+   396.0,
+   817.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_1_TIME_S": [
+   468.0,
+   817.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_2_MODE": [
+   158.0,
+   848.0,
+   170.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_2_START_MOLD_POS_M": [
+   328.0,
+   848.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_2_DELAY_S": [
+   396.0,
+   848.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_2_TIME_S": [
+   468.0,
+   848.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_3_MODE": [
+   158.0,
+   879.0,
+   170.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_3_START_MOLD_POS_M": [
+   328.0,
+   879.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_3_DELAY_S": [
+   396.0,
+   879.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_3_TIME_S": [
+   468.0,
+   879.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_4_MODE": [
+   158.0,
+   910.0,
+   170.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_4_START_MOLD_POS_M": [
+   328.0,
+   910.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_4_DELAY_S": [
+   396.0,
+   910.0,
+   70.0,
+   32.0
+  ],
+  "T13.AIR.AIR_VALVE_4_TIME_S": [
+   468.0,
+   910.0,
+   70.0,
+   32.0
+  ]
+ },
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:34",
+ "referencePhoto": "308/2026-12-10 SFM508487 John Taylor/11.jpg\r"
+}

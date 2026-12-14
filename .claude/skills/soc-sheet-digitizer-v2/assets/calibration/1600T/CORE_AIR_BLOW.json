@@ -1,0 +1,362 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1600T",
+ "pageId": "CORE_AIR_BLOW",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T16.CORE.CORE_1_IN_SW_MODE": [
+   214.0,
+   234.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_IN_TIME": [
+   462.0,
+   234.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_IN_COL": [
+   546.0,
+   234.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_IN_POS": [
+   414.0,
+   234.0,
+   40.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_OUT_SW_MODE": [
+   214.0,
+   261.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_OUT_TIME": [
+   462.0,
+   261.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_OUT_COL": [
+   546.0,
+   261.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_1_OUT_POS": [
+   414.0,
+   261.0,
+   40.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_IN_SW_MODE": [
+   214.0,
+   291.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_IN_TIME": [
+   462.0,
+   291.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_IN_COL": [
+   546.0,
+   291.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_IN_POS": [
+   414.0,
+   291.0,
+   40.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_OUT_SW_MODE": [
+   214.0,
+   318.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_OUT_TIME": [
+   462.0,
+   318.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_OUT_COL": [
+   546.0,
+   318.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_2_OUT_POS": [
+   414.0,
+   318.0,
+   40.0,
+   26.0
+  ],
+  "T16.CORE.CORE_3_IN_SW_MODE": [
+   214.0,
+   346.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_3_IN_TIME": [
+   462.0,
+   346.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_3_IN_COL": [
+   546.0,
+   346.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_3_OUT_SW_MODE": [
+   214.0,
+   373.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_3_OUT_TIME": [
+   462.0,
+   373.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_3_OUT_COL": [
+   546.0,
+   373.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_4_IN_SW_MODE": [
+   214.0,
+   400.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_4_IN_TIME": [
+   462.0,
+   400.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_4_IN_COL": [
+   546.0,
+   400.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.CORE_4_OUT_SW_MODE": [
+   214.0,
+   427.0,
+   200.0,
+   26.0
+  ],
+  "T16.CORE.CORE_4_OUT_TIME": [
+   462.0,
+   427.0,
+   84.0,
+   26.0
+  ],
+  "T16.CORE.CORE_4_OUT_COL": [
+   546.0,
+   427.0,
+   28.0,
+   26.0
+  ],
+  "T16.CORE.POSTURA_SW_MODE": [
+   172.0,
+   172.0,
+   50.0,
+   26.0
+  ],
+  "T16.CORE.POS_POS": [
+   346.0,
+   172.0,
+   68.0,
+   26.0
+  ],
+  "T16.CORE.TIME_POS": [
+   456.0,
+   172.0,
+   96.0,
+   26.0
+  ],
+  "T16.CORE.POS_TIME_SW_MODE": [
+   172.0,
+   200.0,
+   96.0,
+   26.0
+  ],
+  "T16.CORE.SQUENCE_CORE_SW_MODE": [
+   420.0,
+   489.0,
+   60.0,
+   26.0
+  ],
+  "T16.CORE.CORE_B_IN_POS_SW_MODE": [
+   382.0,
+   514.0,
+   124.0,
+   26.0
+  ],
+  "T16.CORE.OUT_POS_POS": [
+   382.0,
+   539.0,
+   124.0,
+   26.0
+  ],
+  "T16.CORE.AIR_1_SEL": [
+   738.0,
+   232.0,
+   58.0,
+   26.0
+  ],
+  "T16.CORE.AIR_1_POSITION": [
+   866.0,
+   232.0,
+   78.0,
+   26.0
+  ],
+  "T16.CORE.AIR_1_TIMER": [
+   990.0,
+   232.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.AIR_1_DELAY": [
+   990.0,
+   259.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.AIR_2_SEL": [
+   738.0,
+   292.0,
+   58.0,
+   26.0
+  ],
+  "T16.CORE.AIR_2_POSITION": [
+   866.0,
+   292.0,
+   78.0,
+   26.0
+  ],
+  "T16.CORE.AIR_2_TIMER": [
+   990.0,
+   292.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.AIR_2_DELAY": [
+   990.0,
+   319.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.O_F_IN_DEL": [
+   908.0,
+   357.0,
+   62.0,
+   26.0
+  ],
+  "T16.CORE.O_F_OUT_ACT": [
+   884.0,
+   383.0,
+   86.0,
+   26.0
+  ],
+  "T16.CORE.SCREW_TIME": [
+   936.0,
+   429.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.UNSCREW_DELAY_TIME": [
+   936.0,
+   454.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.UNSCREW_TIME": [
+   936.0,
+   479.0,
+   94.0,
+   26.0
+  ],
+  "T16.CORE.MOLD_STOP": [
+   798.0,
+   504.0,
+   62.0,
+   26.0
+  ],
+  "T16.CORE.ROTATION_POS": [
+   944.0,
+   529.0,
+   90.0,
+   26.0
+  ],
+  "T16.CORE.CR1I_CORE_A": [
+   118.0,
+   593.0,
+   860.0,
+   25.0
+  ],
+  "T16.CORE.CR1O_CORE_A": [
+   118.0,
+   617.0,
+   860.0,
+   25.0
+  ],
+  "T16.CORE.CR2I_CORE_A": [
+   118.0,
+   641.0,
+   860.0,
+   25.0
+  ],
+  "T16.CORE.CR2O_CORE_A": [
+   118.0,
+   665.0,
+   860.0,
+   25.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "1 Go box top-left corner; 2 header frame top-right corner (where the title line turns down, right of T2/R2/R1 or 'Closed Loop'); 3 ALARM MONITOR tab bottom-right corner; 4 MOLD EJECTOR tab bottom-left corner",
+  "canvas": [
+   [
+    40.0,
+    50.0
+   ],
+   [
+    1136.2,
+    40.0
+   ],
+   [
+    956.0,
+    797.0
+   ],
+   [
+    160.0,
+    795.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:23",
+ "referencePhoto": "186/2026-12-10 SFM508124 Gabriel Mehana-Lee/02.jpg\r"
+}

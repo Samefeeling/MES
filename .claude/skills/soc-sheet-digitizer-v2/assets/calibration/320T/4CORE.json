@@ -1,0 +1,206 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "320T",
+ "pageId": "4CORE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T32.CORE.1CORA_CORE_SCRW": [
+   386.0,
+   212.0,
+   40.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_CONTROL": [
+   386.0,
+   272.0,
+   40.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_2NDCNT_COUNT": [
+   708.0,
+   532.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_OPEN_END_COUNT": [
+   890.0,
+   660.0,
+   170.0,
+   60.0
+  ],
+  "T32.CORE.1CORA_COREIN_PRES": [
+   300.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_COREIN_SPD": [
+   436.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_COREIN_TIME": [
+   572.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_COREIN_COUNT": [
+   708.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_COREIN_ACT_POS": [
+   872.0,
+   416.0,
+   182.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_OUT_PRES": [
+   300.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_OUT_SPD": [
+   436.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_OUT_TIME": [
+   572.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_OUT_COUNT": [
+   708.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.1CORA_OUT_ACT_POS": [
+   872.0,
+   474.0,
+   182.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_CORE_SCRW": [
+   386.0,
+   212.0,
+   40.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_CONTROL": [
+   386.0,
+   272.0,
+   40.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_2NDCNT_COUNT": [
+   708.0,
+   532.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_OPEN_END_COUNT": [
+   890.0,
+   660.0,
+   170.0,
+   60.0
+  ],
+  "T32.CORE.2CORB_COREIN_PRES": [
+   300.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_COREIN_SPD": [
+   436.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_COREIN_TIME": [
+   572.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_COREIN_COUNT": [
+   708.0,
+   416.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_COREIN_ACT_POS": [
+   872.0,
+   416.0,
+   182.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_OUT_PRES": [
+   300.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_OUT_SPD": [
+   436.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_OUT_TIME": [
+   572.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_OUT_COUNT": [
+   708.0,
+   474.0,
+   122.0,
+   58.0
+  ],
+  "T32.CORE.2CORB_OUT_ACT_POS": [
+   872.0,
+   474.0,
+   182.0,
+   58.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the dark LCD area inside the grey bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:29",
+ "referencePhoto": "310/2026-12-10 SFM508453 Tony Lee/08.jpg\r"
+}

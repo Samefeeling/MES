@@ -1,0 +1,34 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "INJ_SETTINGS",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {},
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "draft"
+}

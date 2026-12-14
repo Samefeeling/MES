@@ -1,0 +1,152 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "F1_TEMP",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.BARREL.SETP_C_1": [
+   343.0,
+   126.0,
+   72.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_2": [
+   415.0,
+   126.0,
+   73.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_3": [
+   488.0,
+   126.0,
+   74.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_4": [
+   562.0,
+   126.0,
+   73.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_5": [
+   635.0,
+   126.0,
+   70.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_6": [
+   705.0,
+   126.0,
+   70.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_7": [
+   775.0,
+   126.0,
+   68.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_8": [
+   843.0,
+   126.0,
+   67.0,
+   30.0
+  ],
+  "B2.BARREL.HEATERS_ON": [
+   22.0,
+   58.0,
+   24.0,
+   24.0
+  ],
+  "B2.BARREL.HEATERS_TOLERANCE_NOZ": [
+   252.0,
+   96.0,
+   74.0,
+   30.0
+  ],
+  "B2.BARREL.SETP_C_NOZ": [
+   252.0,
+   126.0,
+   74.0,
+   30.0
+  ],
+  "B2.BARREL.HEATERS_TOLERANCE_NOZ_2": [
+   252.0,
+   220.0,
+   74.0,
+   30.0
+  ],
+  "B2.BARREL.HEATERS_TOLERANCE_1": [
+   343.0,
+   96.0,
+   72.0,
+   30.0
+  ],
+  "B2.BARREL.HEATERS_TOLERANCE_1_2": [
+   343.0,
+   220.0,
+   72.0,
+   30.0
+  ],
+  "B2.BARREL.LOWERING_ON_NOZ": [
+   12.0,
+   463.0,
+   30.0,
+   30.0
+  ],
+  "B2.BARREL.C_2": [
+   295.0,
+   463.0,
+   70.0,
+   30.0
+  ],
+  "B2.BARREL.OIL_TEMPERAT_TOL": [
+   655.0,
+   603.0,
+   65.0,
+   34.0
+  ],
+  "B2.BARREL.SETP": [
+   815.0,
+   603.0,
+   65.0,
+   34.0
+  ],
+  "B2.BARREL.OIL_TEMPERAT_TOL_2": [
+   940.0,
+   603.0,
+   65.0,
+   34.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:36",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/08.jpg\r"
+}

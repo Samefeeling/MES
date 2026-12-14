@@ -39,8 +39,12 @@ PHOTO_SIZE = (2200, 1650)
 CORNERS = [(310, 260), (1890, 170), (1960, 1420), (250, 1510)]  # TL TR BR BL on the photo
 
 
+# isolated mode (-I) unless Pillow is only in the user site-packages (then -I would hide it)
+ISO = ["-I"] if subprocess.run([sys.executable, "-I", "-c", "import PIL"], capture_output=True).returncode == 0 else []
+
+
 def run(*args, ok=True, env=None):
-    p = subprocess.run([sys.executable, "-I", str(TOOL), *map(str, args)], capture_output=True, text=True, env=env)
+    p = subprocess.run([sys.executable, *ISO, str(TOOL), *map(str, args)], capture_output=True, text=True, env=env)
     if ok and p.returncode != 0:
         raise AssertionError(f"{args}: exit {p.returncode}\n{p.stdout}\n{p.stderr}")
     return p
@@ -51,13 +55,11 @@ class SyntheticPhoto(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix="soc-v2-test-"))
-        cls.env = {**os.environ, "SOC_V2_WORK": str(cls.tmp / "work"), "SOC_PMDSOC_ROOT": str(cls.tmp / "PMDSOC")}
-        cls.cal_dir = SKILL / "assets" / "calibration" / PRESS
+        # calibrations in a temporary folder: the committed ones are never touched
+        cls.env = {**os.environ, "SOC_V2_WORK": str(cls.tmp / "work"), "SOC_PMDSOC_ROOT": str(cls.tmp / "PMDSOC"),
+                   "SOC_V2_CAL_DIR": str(cls.tmp / "calibration")}
+        cls.cal_dir = cls.tmp / "calibration" / PRESS
         cls.cal_file = cls.cal_dir / f"{PAGE}.json"
-        cls.cal_backup = cls.cal_file.read_bytes() if cls.cal_file.exists() else None
-        if cls.cal_file.exists():
-            cls.cal_file.unlink()
-        cls.others = [f for f in cls.cal_dir.glob("*.json")] if cls.cal_dir.exists() else []
         cls.batch = cls.tmp / "PMDSOC" / "Photos" / "999" / PRESS / "2026-12-14 TEST"
         cls.batch.mkdir(parents=True)
         t = json.loads((SKILL / "assets" / "hmi_templates.json").read_text(encoding="utf-8"))
@@ -82,12 +84,6 @@ class SyntheticPhoto(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        if cls.cal_file.exists():
-            cls.cal_file.unlink()
-        if cls.cal_backup is not None:
-            cls.cal_file.write_bytes(cls.cal_backup)
-        if cls.cal_dir.exists() and not any(cls.cal_dir.iterdir()):
-            cls.cal_dir.rmdir()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def test_pipeline(self):

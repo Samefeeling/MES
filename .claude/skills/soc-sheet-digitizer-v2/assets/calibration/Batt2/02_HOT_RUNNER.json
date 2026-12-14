@@ -1,0 +1,98 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "02_HOT_RUNNER",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.HR.HEATERS_ON": [
+   18.0,
+   58.0,
+   28.0,
+   26.0
+  ],
+  "B2.HR.SOFT_START": [
+   18.0,
+   88.0,
+   28.0,
+   26.0
+  ],
+  "B2.HR.ADAPTION_ZONE_1_8": [
+   18.0,
+   118.0,
+   28.0,
+   26.0
+  ],
+  "B2.HR.LOWERING_ON": [
+   370.0,
+   63.0,
+   30.0,
+   28.0
+  ],
+  "B2.HR.ADAPTION_ZONE_9_16": [
+   370.0,
+   121.0,
+   30.0,
+   28.0
+  ],
+  "B2.HR.TEMPERATURE_C": [
+   650.0,
+   93.0,
+   62.0,
+   30.0
+  ],
+  "B2.HR.TIME_MIN": [
+   908.0,
+   93.0,
+   45.0,
+   30.0
+  ],
+  "B2.HR.FAC": [
+   1092.0,
+   93.0,
+   55.0,
+   30.0
+  ],
+  "B2.HR.ZONES_ALL_TOL_C": [
+   345.0,
+   218.0,
+   70.0,
+   32.0
+  ],
+  "B2.HR.ZONES_ALL_TOL_C_2": [
+   645.0,
+   218.0,
+   70.0,
+   32.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:37",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/09.jpg\r"
+}

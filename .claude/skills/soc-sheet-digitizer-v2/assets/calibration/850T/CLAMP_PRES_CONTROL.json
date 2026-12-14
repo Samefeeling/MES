@@ -1,0 +1,164 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "850T",
+ "pageId": "CLAMP_PRES_CONTROL",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T85.CLAMP.CLAMP_PRES_KN_1": [
+   290.0,
+   152.0,
+   98.0,
+   36.0
+  ],
+  "T85.CLAMP.MODE_1": [
+   290.0,
+   202.0,
+   98.0,
+   38.0
+  ],
+  "T85.CLAMP.CLAMP_TIME_S_1": [
+   290.0,
+   256.0,
+   98.0,
+   34.0
+  ],
+  "T85.CLAMP.CLAMP_PRES_KN_2": [
+   444.0,
+   152.0,
+   98.0,
+   36.0
+  ],
+  "T85.CLAMP.MODE_2": [
+   444.0,
+   202.0,
+   98.0,
+   38.0
+  ],
+  "T85.CLAMP.CLAMP_TIME_S_2": [
+   444.0,
+   256.0,
+   98.0,
+   34.0
+  ],
+  "T85.CLAMP.CLAMP_PRES_KN_3": [
+   596.0,
+   152.0,
+   98.0,
+   36.0
+  ],
+  "T85.CLAMP.MODE_3": [
+   596.0,
+   202.0,
+   98.0,
+   38.0
+  ],
+  "T85.CLAMP.CLAMP_TIME_S_3": [
+   596.0,
+   256.0,
+   98.0,
+   34.0
+  ],
+  "T85.CLAMP.CLAMP_PRES_KN_4": [
+   744.0,
+   152.0,
+   98.0,
+   36.0
+  ],
+  "T85.CLAMP.MODE_4": [
+   744.0,
+   202.0,
+   98.0,
+   38.0
+  ],
+  "T85.CLAMP.CLAMP_TIME_S_4": [
+   744.0,
+   256.0,
+   98.0,
+   34.0
+  ],
+  "T85.CLAMP.CLAMP_PRES_KN_5": [
+   890.0,
+   152.0,
+   98.0,
+   36.0
+  ],
+  "T85.CLAMP.MODE_5": [
+   890.0,
+   202.0,
+   98.0,
+   38.0
+  ],
+  "T85.CLAMP.CLAMP_TIME_S_5": [
+   890.0,
+   256.0,
+   98.0,
+   34.0
+  ],
+  "T85.CLAMP.CLAMP_PRES_KN_6": [
+   1020.0,
+   152.0,
+   98.0,
+   36.0
+  ],
+  "T85.CLAMP.MODE_6": [
+   1020.0,
+   202.0,
+   98.0,
+   38.0
+  ],
+  "T85.CLAMP.CLAMP_TIME_S_6": [
+   1020.0,
+   256.0,
+   98.0,
+   34.0
+  ],
+  "T85.CLAMP.VALVE_1": [
+   126.0,
+   198.0,
+   104.0,
+   36.0
+  ],
+  "T85.CLAMP.CLAMPING_CHANGE_3": [
+   388.0,
+   454.0,
+   40.0,
+   30.0
+  ],
+  "T85.CLAMP.TRIGGER_5": [
+   574.0,
+   452.0,
+   148.0,
+   34.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the lit screen area inside the dark bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:26",
+ "referencePhoto": "85/2026-12-11 SFM508221 Heng Ong/09.jpg\r"
+}

@@ -1,0 +1,218 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "320T",
+ "pageId": "2EJTE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T32.EJT.EJT1FWD_PRES": [
+   358.0,
+   285.0,
+   118.0,
+   57.0
+  ],
+  "T32.EJT.EJT1FWD_SPD": [
+   496.0,
+   285.0,
+   116.0,
+   57.0
+  ],
+  "T32.EJT.EJT1FWD_DLY": [
+   630.0,
+   285.0,
+   120.0,
+   57.0
+  ],
+  "T32.EJT.EJT1FWD_TIME": [
+   766.0,
+   285.0,
+   116.0,
+   57.0
+  ],
+  "T32.EJT.EJT1FWD_END_POSN": [
+   918.0,
+   285.0,
+   154.0,
+   57.0
+  ],
+  "T32.EJT.EJT2FWD_PRES": [
+   358.0,
+   342.0,
+   118.0,
+   58.0
+  ],
+  "T32.EJT.EJT2FWD_SPD": [
+   496.0,
+   342.0,
+   116.0,
+   58.0
+  ],
+  "T32.EJT.EJT2FWD_DLY": [
+   630.0,
+   342.0,
+   120.0,
+   58.0
+  ],
+  "T32.EJT.EJT2FWD_TIME": [
+   766.0,
+   342.0,
+   116.0,
+   58.0
+  ],
+  "T32.EJT.EJT2FWD_END_POSN": [
+   918.0,
+   342.0,
+   154.0,
+   58.0
+  ],
+  "T32.EJT.EJT_BWD_PRES": [
+   358.0,
+   400.0,
+   118.0,
+   57.0
+  ],
+  "T32.EJT.EJT_BWD_SPD": [
+   496.0,
+   400.0,
+   116.0,
+   57.0
+  ],
+  "T32.EJT.EJT_BWD_DLY": [
+   630.0,
+   400.0,
+   120.0,
+   57.0
+  ],
+  "T32.EJT.EJT_BWD_TIME": [
+   766.0,
+   400.0,
+   116.0,
+   57.0
+  ],
+  "T32.EJT.EJT_BWD_END_POSN": [
+   918.0,
+   400.0,
+   154.0,
+   57.0
+  ],
+  "T32.EJT.NOZ_FWD_PRES": [
+   358.0,
+   457.0,
+   118.0,
+   55.0
+  ],
+  "T32.EJT.NOZ_FWD_SPD": [
+   496.0,
+   457.0,
+   116.0,
+   55.0
+  ],
+  "T32.EJT.NOZ_FWD_END_POSN": [
+   918.0,
+   457.0,
+   154.0,
+   55.0
+  ],
+  "T32.EJT.NOZ_BWD_PRES": [
+   358.0,
+   512.0,
+   118.0,
+   58.0
+  ],
+  "T32.EJT.NOZ_BWD_SPD": [
+   496.0,
+   512.0,
+   116.0,
+   58.0
+  ],
+  "T32.EJT.NOZ_BWD_TIME": [
+   766.0,
+   512.0,
+   116.0,
+   58.0
+  ],
+  "T32.EJT.NOZ_BWD_END_POSN": [
+   918.0,
+   512.0,
+   154.0,
+   58.0
+  ],
+  "T32.EJT.ADJUST_PRES": [
+   358.0,
+   570.0,
+   118.0,
+   56.0
+  ],
+  "T32.EJT.ADJUST_SPD": [
+   496.0,
+   570.0,
+   116.0,
+   56.0
+  ],
+  "T32.EJT.EJECT_MD": [
+   352.0,
+   96.0,
+   64.0,
+   62.0
+  ],
+  "T32.EJT.EJT_CNT": [
+   352.0,
+   158.0,
+   64.0,
+   58.0
+  ],
+  "T32.EJT.MPAIRBLST_DLY": [
+   376.0,
+   300.0,
+   112.0,
+   64.0
+  ],
+  "T32.EJT.MPAIRBLST_TIME": [
+   564.0,
+   300.0,
+   116.0,
+   64.0
+  ],
+  "T32.EJT.SPAIRBLST_DLY": [
+   376.0,
+   366.0,
+   112.0,
+   64.0
+  ],
+  "T32.EJT.SPAIRBLST_TIME": [
+   564.0,
+   366.0,
+   116.0,
+   64.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the dark LCD area inside the grey bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:28",
+ "referencePhoto": "310/2026-12-10 SFM508453 Tony Lee/02.jpg\r"
+}

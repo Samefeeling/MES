@@ -1,0 +1,290 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1600T",
+ "pageId": "FUNCTION_SELECTION",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T16.FUNC.1_EJECT_B_CIRCUIT": [
+   324.0,
+   147.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.2_EJE_B_POS": [
+   274.0,
+   172.0,
+   120.0,
+   26.0
+  ],
+  "T16.FUNC.3_EJECT_HOLD": [
+   324.0,
+   199.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.4_VIBRATION_EJECT": [
+   324.0,
+   225.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.5_INJ_HIGH_SPD": [
+   324.0,
+   250.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.6_MV_CHARGE": [
+   258.0,
+   275.0,
+   136.0,
+   26.0
+  ],
+  "T16.FUNC.7_SAFETY_F_GATE_SEL": [
+   318.0,
+   300.0,
+   76.0,
+   26.0
+  ],
+  "T16.FUNC.8_PRODUCT_DETECT": [
+   324.0,
+   325.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.9_SHUT_OFF_NOZZLE": [
+   324.0,
+   351.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.CLOSE_DLY": [
+   328.0,
+   375.0,
+   66.0,
+   26.0
+  ],
+  "T16.FUNC.10_NZ_RET": [
+   224.0,
+   400.0,
+   170.0,
+   26.0
+  ],
+  "T16.FUNC.NZ_RET_TIME": [
+   328.0,
+   425.0,
+   66.0,
+   26.0
+  ],
+  "T16.FUNC.11_MANUAL_LUB_RUN": [
+   324.0,
+   450.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.IJ": [
+   148.0,
+   475.0,
+   246.0,
+   26.0
+  ],
+  "T16.FUNC.MD": [
+   148.0,
+   500.0,
+   246.0,
+   26.0
+  ],
+  "T16.FUNC.12_OPEN_LOOP": [
+   324.0,
+   525.0,
+   70.0,
+   26.0
+  ],
+  "T16.FUNC.1_IJ_PRS_A": [
+   578.0,
+   159.0,
+   110.0,
+   26.0
+  ],
+  "T16.FUNC.DLY_TIME": [
+   588.0,
+   185.0,
+   100.0,
+   26.0
+  ],
+  "T16.FUNC.2_SHOT_VAL": [
+   574.0,
+   206.0,
+   76.0,
+   26.0
+  ],
+  "T16.FUNC.GOOD_COUNT": [
+   596.0,
+   235.0,
+   58.0,
+   26.0
+  ],
+  "T16.FUNC.3_GAS_POS": [
+   610.0,
+   311.0,
+   68.0,
+   26.0
+  ],
+  "T16.FUNC.4_STEAM_INJ": [
+   596.0,
+   333.0,
+   56.0,
+   26.0
+  ],
+  "T16.FUNC.STAEM_MODE": [
+   560.0,
+   360.0,
+   98.0,
+   26.0
+  ],
+  "T16.FUNC.PLATFORM_SEL": [
+   630.0,
+   397.0,
+   48.0,
+   26.0
+  ],
+  "T16.FUNC.PLATFORM_UP": [
+   620.0,
+   422.0,
+   56.0,
+   26.0
+  ],
+  "T16.FUNC.PLATFORM_DOWN": [
+   620.0,
+   447.0,
+   56.0,
+   26.0
+  ],
+  "T16.FUNC.AUTO_PURGE": [
+   574.0,
+   492.0,
+   52.0,
+   26.0
+  ],
+  "T16.FUNC.1_TIME": [
+   570.0,
+   527.0,
+   110.0,
+   26.0
+  ],
+  "T16.FUNC.2_COUNTER": [
+   576.0,
+   550.0,
+   38.0,
+   26.0
+  ],
+  "T16.FUNC.1_SCREEN_PRINTING": [
+   972.0,
+   171.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.2_AUTO_SHUT_DOWN": [
+   972.0,
+   196.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.3_SHUT_DOWN_DLY": [
+   920.0,
+   219.0,
+   124.0,
+   26.0
+  ],
+  "T16.FUNC.4_S_G_OPEN_POS": [
+   960.0,
+   245.0,
+   84.0,
+   26.0
+  ],
+  "T16.FUNC.5_TRY_AGAIN_CLOSE": [
+   982.0,
+   271.0,
+   58.0,
+   26.0
+  ],
+  "T16.FUNC.6_ALLOWED_INJ_ALARM": [
+   954.0,
+   296.0,
+   84.0,
+   26.0
+  ],
+  "T16.FUNC.7_DLY_CYCLE": [
+   966.0,
+   319.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.8_AUTO_START_SWITCH": [
+   966.0,
+   343.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.9_BUZZER": [
+   966.0,
+   368.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.10_CYCLE_TIME_MONITOR": [
+   966.0,
+   392.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.14_ARM_OF_TAKE_OUT_SEL": [
+   958.0,
+   487.0,
+   64.0,
+   26.0
+  ],
+  "T16.FUNC.LS100_POS": [
+   940.0,
+   513.0,
+   104.0,
+   26.0
+  ],
+  "T16.FUNC.15_MV_CHARGE": [
+   886.0,
+   534.0,
+   138.0,
+   26.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "1 Go box top-left corner; 2 header frame top-right corner (where the title line turns down, right of T2/R2/R1 or 'Closed Loop'); 3 ALARM MONITOR tab bottom-right corner; 4 MOLD EJECTOR tab bottom-left corner",
+  "canvas": [
+   [
+    40.0,
+    50.0
+   ],
+   [
+    1071.6,
+    88.2
+   ],
+   [
+    956.0,
+    797.0
+   ],
+   [
+    160.0,
+    795.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:24",
+ "referencePhoto": "186/2026-12-10 SFM508124 Gabriel Mehana-Lee/05.jpg\r"
+}

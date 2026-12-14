@@ -1,0 +1,146 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "10_PROCESS_SETUP",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.PROC.PART_WEIGHT_G": [
+   465.0,
+   146.0,
+   125.0,
+   30.0
+  ],
+  "B2.PROC.WALL_THICKNESS_MM": [
+   465.0,
+   178.0,
+   125.0,
+   30.0
+  ],
+  "B2.PROC.BARRELTEMPERATURE_C": [
+   465.0,
+   210.0,
+   125.0,
+   30.0
+  ],
+  "B2.PROC.MOULDTEMPERATURE_C": [
+   465.0,
+   241.0,
+   125.0,
+   30.0
+  ],
+  "B2.PROC.MATERIALCODE": [
+   1030.0,
+   118.0,
+   70.0,
+   30.0
+  ],
+  "B2.PROC.DRYTEMPERATURE_C": [
+   1020.0,
+   182.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.DRYTIME_H": [
+   1020.0,
+   217.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.HIGHEST_BARRELTEMP_C": [
+   1020.0,
+   256.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.LOWEST_BARRELTEMP_C": [
+   1020.0,
+   295.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.HIGHEST_MOULDTEMP_C": [
+   1020.0,
+   333.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.LOWEST_MOULDTEMP_C": [
+   1020.0,
+   370.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.FREEZE_TEMPERATURE_C": [
+   1020.0,
+   407.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.PERIPHER_SPEED_M_MIN": [
+   1020.0,
+   444.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.BACK_PRESSURE_BAR": [
+   1020.0,
+   481.0,
+   80.0,
+   32.0
+  ],
+  "B2.PROC.MAX_SPEED_UPM": [
+   470.0,
+   386.0,
+   100.0,
+   28.0
+  ],
+  "B2.PROC.METERING_STROKE_MM": [
+   470.0,
+   414.0,
+   100.0,
+   28.0
+  ],
+  "B2.PROC.COOLING_TIME_S": [
+   470.0,
+   442.0,
+   100.0,
+   28.0
+  ],
+  "B2.PROC.HOLDING_PRESS_TIME_S": [
+   470.0,
+   470.0,
+   100.0,
+   28.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:36",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/07.jpg\r"
+}

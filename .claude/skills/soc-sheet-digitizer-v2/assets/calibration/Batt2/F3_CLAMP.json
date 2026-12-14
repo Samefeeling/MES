@@ -1,0 +1,254 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "F3_CLAMP",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.CLAMP.CLOSING_STROKE_MM_1": [
+   220.0,
+   110.0,
+   122.0,
+   34.0
+  ],
+  "B2.CLAMP.CLOSING_SPEED_1": [
+   220.0,
+   144.0,
+   122.0,
+   34.0
+  ],
+  "B2.CLAMP.OPENING_STROKE_MM_4": [
+   220.0,
+   287.0,
+   122.0,
+   33.0
+  ],
+  "B2.CLAMP.OPENING_SPEED_4": [
+   220.0,
+   320.0,
+   122.0,
+   33.0
+  ],
+  "B2.CLAMP.CLOSING_STROKE_MM_2": [
+   342.0,
+   110.0,
+   120.0,
+   34.0
+  ],
+  "B2.CLAMP.CLOSING_SPEED_2": [
+   342.0,
+   144.0,
+   120.0,
+   34.0
+  ],
+  "B2.CLAMP.OPENING_STROKE_MM_3": [
+   342.0,
+   287.0,
+   120.0,
+   33.0
+  ],
+  "B2.CLAMP.OPENING_SPEED_3": [
+   342.0,
+   320.0,
+   120.0,
+   33.0
+  ],
+  "B2.CLAMP.CLOSING_STROKE_MM_3": [
+   462.0,
+   110.0,
+   118.0,
+   34.0
+  ],
+  "B2.CLAMP.CLOSING_SPEED_3": [
+   462.0,
+   144.0,
+   118.0,
+   34.0
+  ],
+  "B2.CLAMP.OPENING_STROKE_MM_2": [
+   462.0,
+   287.0,
+   118.0,
+   33.0
+  ],
+  "B2.CLAMP.OPENING_SPEED_2": [
+   462.0,
+   320.0,
+   118.0,
+   33.0
+  ],
+  "B2.CLAMP.CLOSING_STROKE_MM_4": [
+   580.0,
+   110.0,
+   110.0,
+   34.0
+  ],
+  "B2.CLAMP.CLOSING_SPEED_4": [
+   580.0,
+   144.0,
+   110.0,
+   34.0
+  ],
+  "B2.CLAMP.OPENING_STROKE_MM_1": [
+   580.0,
+   287.0,
+   110.0,
+   33.0
+  ],
+  "B2.CLAMP.OPENING_SPEED_1": [
+   580.0,
+   320.0,
+   110.0,
+   33.0
+  ],
+  "B2.CLAMP.CLOSING_PRESS_BAR_1": [
+   220.0,
+   178.0,
+   242.0,
+   40.0
+  ],
+  "B2.CLAMP.PRESS_BAR_3": [
+   462.0,
+   178.0,
+   228.0,
+   40.0
+  ],
+  "B2.CLAMP.PRESS_BAR_4": [
+   220.0,
+   353.0,
+   360.0,
+   37.0
+  ],
+  "B2.CLAMP.OPENING_PRESS_BAR_1": [
+   580.0,
+   353.0,
+   110.0,
+   37.0
+  ],
+  "B2.CLAMP.EJECTOR_FWD_STROKE_1": [
+   835.0,
+   120.0,
+   105.0,
+   32.0
+  ],
+  "B2.CLAMP.EJECTOR_FWD_STROKE_2": [
+   940.0,
+   120.0,
+   107.0,
+   32.0
+  ],
+  "B2.CLAMP.EJECTOR_FWD_SPEED_1": [
+   835.0,
+   152.0,
+   105.0,
+   33.0
+  ],
+  "B2.CLAMP.EJECTOR_FWD_SPEED_2": [
+   940.0,
+   152.0,
+   107.0,
+   33.0
+  ],
+  "B2.CLAMP.EJECTOR_FWD_PRESS_1": [
+   835.0,
+   185.0,
+   105.0,
+   35.0
+  ],
+  "B2.CLAMP.EJECTOR_FWD_PRESS_2": [
+   940.0,
+   185.0,
+   107.0,
+   35.0
+  ],
+  "B2.CLAMP.EJECTOR_RETR_STROKE_2": [
+   835.0,
+   287.0,
+   105.0,
+   33.0
+  ],
+  "B2.CLAMP.EJECTOR_RETR_STROKE_1": [
+   940.0,
+   287.0,
+   107.0,
+   33.0
+  ],
+  "B2.CLAMP.EJECTOR_RETR_SPEED_2": [
+   835.0,
+   320.0,
+   105.0,
+   33.0
+  ],
+  "B2.CLAMP.EJECTOR_RETR_SPEED_1": [
+   940.0,
+   320.0,
+   107.0,
+   33.0
+  ],
+  "B2.CLAMP.EJECTOR_RETR_PRESS_2": [
+   835.0,
+   353.0,
+   105.0,
+   35.0
+  ],
+  "B2.CLAMP.EJECTOR_RETR_PRESS_1": [
+   940.0,
+   353.0,
+   107.0,
+   35.0
+  ],
+  "B2.CLAMP.CLAMP_FORCE_KN": [
+   495.0,
+   443.0,
+   90.0,
+   30.0
+  ],
+  "B2.CLAMP.CLAMP_OPEN_TIME_S": [
+   495.0,
+   474.0,
+   90.0,
+   30.0
+  ],
+  "B2.CLAMP.SAFETY_GATE_OPEN_S": [
+   495.0,
+   558.0,
+   90.0,
+   32.0
+  ],
+  "B2.CLAMP.EJ_DWELL_S": [
+   980.0,
+   438.0,
+   70.0,
+   30.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:37",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/10.jpg\r"
+}

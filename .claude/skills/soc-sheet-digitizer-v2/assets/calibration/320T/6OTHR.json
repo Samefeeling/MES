@@ -1,0 +1,86 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "320T",
+ "pageId": "6OTHR",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T32.OTHER.CLR_COUNT": [
+   376.0,
+   79.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.PRESET": [
+   376.0,
+   143.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.PACK_COUNT": [
+   376.0,
+   204.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.UNIT_COUNT": [
+   376.0,
+   263.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.ROBOT_MODE": [
+   376.0,
+   321.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.ACCUMULATR": [
+   376.0,
+   378.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.SPRUE_BACK": [
+   376.0,
+   437.0,
+   178.0,
+   58.0
+  ],
+  "T32.OTHER.BACKPRESVLV": [
+   376.0,
+   543.0,
+   178.0,
+   58.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the dark LCD area inside the grey bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:30",
+ "referencePhoto": "310/2026-12-10 SFM508453 Tony Lee/11.jpg\r"
+}

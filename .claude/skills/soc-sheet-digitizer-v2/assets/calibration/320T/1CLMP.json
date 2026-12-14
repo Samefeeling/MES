@@ -1,0 +1,194 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "320T",
+ "pageId": "1CLMP",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T32.CLAMP.CLSHISPD1_PRES": [
+   428.0,
+   156.0,
+   126.0,
+   57.0
+  ],
+  "T32.CLAMP.CLSHISPD1_SPD": [
+   596.0,
+   156.0,
+   122.0,
+   57.0
+  ],
+  "T32.CLAMP.CLSHISPD1_END_POSN": [
+   790.0,
+   156.0,
+   184.0,
+   57.0
+  ],
+  "T32.CLAMP.CLSHISPD2_PRES": [
+   428.0,
+   213.0,
+   126.0,
+   57.0
+  ],
+  "T32.CLAMP.CLSHISPD2_SPD": [
+   596.0,
+   213.0,
+   122.0,
+   57.0
+  ],
+  "T32.CLAMP.CLSHISPD2_END_POSN": [
+   790.0,
+   213.0,
+   184.0,
+   57.0
+  ],
+  "T32.CLAMP.MOLD_PROT_PRES": [
+   428.0,
+   270.0,
+   126.0,
+   57.0
+  ],
+  "T32.CLAMP.MOLD_PROT_SPD": [
+   596.0,
+   270.0,
+   122.0,
+   57.0
+  ],
+  "T32.CLAMP.MOLD_PROT_END_POSN": [
+   790.0,
+   270.0,
+   184.0,
+   57.0
+  ],
+  "T32.CLAMP.CLS_HIPRS_PRES": [
+   428.0,
+   327.0,
+   126.0,
+   59.0
+  ],
+  "T32.CLAMP.CLS_HIPRS_SPD": [
+   596.0,
+   327.0,
+   122.0,
+   59.0
+  ],
+  "T32.CLAMP.STRT_SLOW_PRES": [
+   428.0,
+   386.0,
+   126.0,
+   58.0
+  ],
+  "T32.CLAMP.STRT_SLOW_SPD": [
+   596.0,
+   386.0,
+   122.0,
+   58.0
+  ],
+  "T32.CLAMP.STRT_SLOW_END_POSN": [
+   790.0,
+   386.0,
+   184.0,
+   58.0
+  ],
+  "T32.CLAMP.2NDHISPED_PRES": [
+   428.0,
+   444.0,
+   126.0,
+   56.0
+  ],
+  "T32.CLAMP.2NDHISPED_SPD": [
+   596.0,
+   444.0,
+   122.0,
+   56.0
+  ],
+  "T32.CLAMP.2NDHISPED_END_POSN": [
+   790.0,
+   444.0,
+   184.0,
+   56.0
+  ],
+  "T32.CLAMP.3RDHISPED_PRES": [
+   428.0,
+   500.0,
+   126.0,
+   56.0
+  ],
+  "T32.CLAMP.3RDHISPED_SPD": [
+   596.0,
+   500.0,
+   122.0,
+   56.0
+  ],
+  "T32.CLAMP.3RDHISPED_END_POSN": [
+   790.0,
+   500.0,
+   184.0,
+   56.0
+  ],
+  "T32.CLAMP.END_SLOW_PRES": [
+   428.0,
+   556.0,
+   126.0,
+   56.0
+  ],
+  "T32.CLAMP.END_SLOW_SPD": [
+   596.0,
+   556.0,
+   122.0,
+   56.0
+  ],
+  "T32.CLAMP.END_SLOW_END_POSN": [
+   790.0,
+   556.0,
+   184.0,
+   56.0
+  ],
+  "T32.CLAMP.FAST_CLS_PRES": [
+   428.0,
+   612.0,
+   132.0,
+   53.0
+  ],
+  "T32.CLAMP.INTERVAL_PRES": [
+   428.0,
+   665.0,
+   132.0,
+   53.0
+  ],
+  "T32.CLAMP.MAX_PRES": [
+   80.0,
+   738.0,
+   196.0,
+   52.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the dark LCD area inside the grey bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:28",
+ "referencePhoto": "310/2026-12-10 SFM508453 Tony Lee/01.jpg\r"
+}

@@ -1,0 +1,650 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "CORE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T13.CORE.CORE_1_USE": [
+   82.0,
+   170.0,
+   28.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_CORE_MODE": [
+   112.0,
+   170.0,
+   110.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_MODE_FORWARD": [
+   228.0,
+   170.0,
+   110.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_1_COINCIDE": [
+   342.0,
+   170.0,
+   32.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_1_ACT_POS_MM": [
+   376.0,
+   170.0,
+   66.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_1_MON_POS_MM": [
+   444.0,
+   170.0,
+   66.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_MODE_BACKWARD": [
+   516.0,
+   170.0,
+   110.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_1_COINCIDE_2": [
+   628.0,
+   170.0,
+   34.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_1_ACT_POS_MM_2": [
+   664.0,
+   170.0,
+   64.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_1_MON_POS_MM_2": [
+   728.0,
+   170.0,
+   68.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_USE": [
+   82.0,
+   203.0,
+   28.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_CORE_MODE": [
+   112.0,
+   203.0,
+   110.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_MODE_FORWARD": [
+   228.0,
+   203.0,
+   110.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_2_COINCIDE": [
+   342.0,
+   203.0,
+   32.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_2_ACT_POS_MM": [
+   376.0,
+   203.0,
+   66.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_2_MON_POS_MM": [
+   444.0,
+   203.0,
+   66.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_MODE_BACKWARD": [
+   516.0,
+   203.0,
+   110.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_2_COINCIDE_2": [
+   628.0,
+   203.0,
+   34.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_2_ACT_POS_MM_2": [
+   664.0,
+   203.0,
+   64.0,
+   30.0
+  ],
+  "T13.CORE.CORE_CONTROL_CORE_2_MON_POS_MM_2": [
+   728.0,
+   203.0,
+   68.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_MODE": [
+   132.0,
+   346.0,
+   100.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_PRES_BAR": [
+   236.0,
+   346.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_VELO": [
+   298.0,
+   346.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_DELAY_TIME_S": [
+   478.0,
+   346.0,
+   64.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_ACT_TIME_S": [
+   608.0,
+   346.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_SCREW_COUNT": [
+   740.0,
+   346.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_MODE": [
+   132.0,
+   380.0,
+   100.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_PRES_BAR": [
+   236.0,
+   380.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_VELO": [
+   298.0,
+   380.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_DELAY_TIME_S": [
+   478.0,
+   380.0,
+   64.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_ACT_TIME_S": [
+   608.0,
+   380.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_SCREW_COUNT": [
+   740.0,
+   380.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_MODE_2": [
+   132.0,
+   413.0,
+   100.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_PRES_BAR_2": [
+   236.0,
+   413.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_VELO_2": [
+   298.0,
+   413.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_DELAY_TIME_S_2": [
+   478.0,
+   413.0,
+   64.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_ACT_TIME_S_2": [
+   608.0,
+   413.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_IN_SCREW_COUNT_2": [
+   740.0,
+   413.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_MODE_2": [
+   132.0,
+   447.0,
+   100.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_PRES_BAR_2": [
+   236.0,
+   447.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_VELO_2": [
+   298.0,
+   447.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_DELAY_TIME_S_2": [
+   478.0,
+   447.0,
+   64.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_ACT_TIME_S_2": [
+   608.0,
+   447.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_SETTING_OUT_SCREW_COUNT_2": [
+   740.0,
+   447.0,
+   62.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_SHAKE_COUNT": [
+   736.0,
+   491.0,
+   64.0,
+   32.0
+  ],
+  "T13.CORE.CORE_2_SHAKE_COUNT": [
+   736.0,
+   524.0,
+   64.0,
+   32.0
+  ],
+  "T13.CORE.CORE_1_IN_STAGES": [
+   272.0,
+   616.0,
+   30.0,
+   26.0
+  ],
+  "T13.CORE.CORE_1_OUT_STAGES": [
+   564.0,
+   616.0,
+   30.0,
+   26.0
+  ],
+  "T13.CORE.CORE_1_IN_PRES_BAR_1": [
+   68.0,
+   710.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_PRES_BAR_1": [
+   356.0,
+   710.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_PRES_BAR_2": [
+   124.0,
+   710.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_PRES_BAR_2": [
+   414.0,
+   710.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_PRES_BAR_3": [
+   180.0,
+   710.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_PRES_BAR_3": [
+   472.0,
+   710.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_VEL_1": [
+   68.0,
+   742.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_VEL_1": [
+   356.0,
+   742.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_VEL_2": [
+   124.0,
+   742.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_VEL_2": [
+   414.0,
+   742.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_VEL_3": [
+   180.0,
+   742.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_VEL_3": [
+   472.0,
+   742.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_TO_COUNT_1": [
+   68.0,
+   774.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_TO_COUNT_1": [
+   356.0,
+   774.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_TO_COUNT_2": [
+   124.0,
+   774.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_TO_COUNT_2": [
+   414.0,
+   774.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_TO_COUNT_3": [
+   180.0,
+   774.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_TO_COUNT_3": [
+   472.0,
+   774.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_TO_S_1": [
+   68.0,
+   804.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_TO_S_1": [
+   356.0,
+   804.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_TO_S_2": [
+   124.0,
+   804.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_TO_S_2": [
+   414.0,
+   804.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_IN_TO_S_3": [
+   180.0,
+   804.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_OUT_TO_S_3": [
+   472.0,
+   804.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_STAGES": [
+   272.0,
+   854.0,
+   30.0,
+   26.0
+  ],
+  "T13.CORE.CORE_2_OUT_STAGES": [
+   564.0,
+   854.0,
+   30.0,
+   26.0
+  ],
+  "T13.CORE.CORE_2_IN_PRES_BAR_1": [
+   68.0,
+   948.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_PRES_BAR_1": [
+   356.0,
+   948.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_PRES_BAR_2": [
+   124.0,
+   948.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_PRES_BAR_2": [
+   414.0,
+   948.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_PRES_BAR_3": [
+   180.0,
+   948.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_PRES_BAR_3": [
+   472.0,
+   948.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_VEL_1": [
+   68.0,
+   980.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_VEL_1": [
+   356.0,
+   980.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_VEL_2": [
+   124.0,
+   980.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_VEL_2": [
+   414.0,
+   980.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_VEL_3": [
+   180.0,
+   980.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_VEL_3": [
+   472.0,
+   980.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_TO_COUNT_1": [
+   68.0,
+   1010.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_TO_COUNT_1": [
+   356.0,
+   1010.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_TO_COUNT_2": [
+   124.0,
+   1010.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_TO_COUNT_2": [
+   414.0,
+   1010.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_TO_COUNT_3": [
+   180.0,
+   1010.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_TO_COUNT_3": [
+   472.0,
+   1010.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_TO_S_1": [
+   68.0,
+   1040.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_TO_S_1": [
+   356.0,
+   1040.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_TO_S_2": [
+   124.0,
+   1040.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_TO_S_2": [
+   414.0,
+   1040.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_IN_TO_S_3": [
+   180.0,
+   1040.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_OUT_TO_S_3": [
+   472.0,
+   1040.0,
+   58.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_SETTI_USE_IN_PROFILE": [
+   762.0,
+   652.0,
+   30.0,
+   30.0
+  ],
+  "T13.CORE.CORE_1_SETTI_USE_OUT_PROFILE": [
+   762.0,
+   686.0,
+   30.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_SETTI_USE_IN_PROFILE": [
+   762.0,
+   892.0,
+   30.0,
+   30.0
+  ],
+  "T13.CORE.CORE_2_SETTI_USE_OUT_PROFILE": [
+   762.0,
+   924.0,
+   30.0,
+   30.0
+  ]
+ },
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:31",
+ "referencePhoto": "153/2026-12-09 SFM508285 Danny Nguyen/03.jpg\r"
+}

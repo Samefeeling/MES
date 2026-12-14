@@ -1,0 +1,98 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "320T",
+ "pageId": "5TEMP",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T32.TEMP.NOZ_ON_TEMP_SET": [
+   378.0,
+   156.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.ZONE_2_TEMP_SET": [
+   378.0,
+   214.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.ZONE_3_TEMP_SET": [
+   378.0,
+   272.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.ZONE_4_TEMP_SET": [
+   378.0,
+   330.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.ZONE_5_TEMP_SET": [
+   378.0,
+   388.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.ZONE_6_TEMP_SET": [
+   378.0,
+   446.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.ZONE_TEMP_SET": [
+   378.0,
+   504.0,
+   96.0,
+   58.0
+  ],
+  "T32.TEMP.24HR_WARM_TEMP_SET": [
+   394.0,
+   562.0,
+   44.0,
+   58.0
+  ],
+  "T32.TEMP.WARM_TIM_TEMP_SET": [
+   394.0,
+   620.0,
+   144.0,
+   58.0
+  ],
+  "T32.TEMP.WARMHALF_TEMP_SET": [
+   394.0,
+   678.0,
+   44.0,
+   58.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the dark LCD area inside the grey bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:30",
+ "referencePhoto": "310/2026-12-10 SFM508453 Tony Lee/10.jpg\r"
+}

@@ -27,6 +27,9 @@ Commands (photo processing order of the SOC HMI redesign, section 8.1)
   align <read> <photo> --corners TLx,TLy,TRx,TRy,BRx,BRy,BLx,BLy
                                     3. straighten the screen onto the press's
                                     canvas (rotation, tilt, keystone removed)
+  align <read> <photo> --landmarks x1,y1,...,x4,y4
+                                    the same from 4 features drawn on the screen
+                                    (a page whose calibration has landmarks)
   overlay <read> <photo>            4. the page's calibrated boxes drawn on the
                                     straightened screen: check every box sits
                                     on its field before reading
@@ -48,17 +51,39 @@ Commands (photo processing order of the SOC HMI redesign, section 8.1)
   revise <read> --reason TEXT       a correction: the closed snapshot is kept as
                                     read.v2.rev<N>.json, the file opens again
   coverage <read>                   boxes of each read page with no reading
+  nonsetting <read> <photo>... --reason TEXT
+                                    photos that show no setting screen (defect,
+                                    part, label): counted, never read
+  done <read> <photo>               the photo is read completely (every box of its
+                                    page read or skipped with a reason)
+  skip <read> <photo> [ID...] [--rest] --reason TEXT
+                                    boxes not read, with the reason (empty on
+                                    screen, not on this screen, stage not shown)
+  unmapped <read> <photo> TEXT      a value on the screen with no box in the
+                                    template (kept for template maintenance)
+  photos <read> [--refresh]         photo identity (size, time, SHA-256) and
+                                    status; --refresh takes in new / changed photos
+  resolve <read> <ID> --value V [--unit U] --by NAME --reason TEXT
+                                    a person decides a conflict (two photos, two
+                                    values for one box); never automatic
   compare <old read.json> <read.v2> old reading (v1) vs the v2 rescan, by ID
   export-v1 <read.v2> [--out F]     the same reading as read.json v1 (labels
                                     "Dictionary label @ID") for an MES that
                                     does not take v2 yet
 
 Exit code 1 on any error found by validate / add / page.
+
+Every photo of the batch is counted (photoFiles: name, size, time, SHA-256,
+processingStatus): HMI page + device + confirmed non-setting + unknown must
+add up to all photos. One box read with different values on two photos is a
+conflict: all observations are kept, nothing is picked by input order, and
+export / delivery refuse it until a person resolves it.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 import re
@@ -66,8 +91,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ASSET = HERE.parent / "assets" / "hmi_templates.json"
-CAL_DIR = HERE.parent / "assets" / "calibration"
+# SOC_V2_TEMPLATES / SOC_V2_CAL_DIR: tests point these at copies, never at the real assets
+ASSET = Path(os.environ.get("SOC_V2_TEMPLATES") or HERE.parent / "assets" / "hmi_templates.json")
+CAL_DIR = Path(os.environ.get("SOC_V2_CAL_DIR") or HERE.parent / "assets" / "calibration")
 sys.path.insert(0, str(HERE))
 import soc_v2_image as img  # noqa: E402  (Pillow is imported lazily inside)
 IMAGE = re.compile(r"\.(jpe?g|png|heic|webp)$", re.I)
@@ -140,6 +166,97 @@ def write_json(path, data) -> None:
 
 def now() -> str:
     return _dt.datetime.now().replace(microsecond=0).isoformat()
+
+
+# ---------------------------------------------------------------- photo identity
+
+# processingStatus of a photo: pending -> classified (page known) -> read (done);
+# unknown / nonsetting are final classifications too.
+PHOTO_FINAL = ("read", "unknown", "nonsetting")
+
+
+def sha256_file(p) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def folder_photos(d: Path) -> list:
+    return sorted((p for p in d.iterdir() if p.is_file() and IMAGE.search(p.name)), key=lambda p: p.name)
+
+
+def photo_identity(p: Path, digest: bool = True) -> dict:
+    st = p.stat()
+    out = {"fileName": p.name, "fileSize": st.st_size,
+           "modifiedTime": _dt.datetime.fromtimestamp(int(st.st_mtime)).isoformat()}
+    if digest:
+        out["sha256"] = sha256_file(p)
+    return out
+
+
+def photo_names(r: dict) -> list:
+    """The photos a reading accounts for (photoFiles; older files: what they name)."""
+    if r.get("photoFiles") is not None:
+        return [x["fileName"] for x in r["photoFiles"]]
+    names = {x["photo"] for x in r.get("pages", [])} | {x["photo"] for x in r.get("unknownPages", [])}
+    names |= {x["photo"] for x in r.get("nonSettingPhotos", [])}
+    return sorted(names)
+
+
+def _set_photo(r: dict, photo: str, status: str) -> None:
+    for x in r.get("photoFiles") or []:
+        if x["fileName"] == photo:
+            x["processingStatus"] = status
+
+
+def photo_status(r: dict, photo: str):
+    for x in r.get("photoFiles") or []:
+        if x["fileName"] == photo:
+            return x.get("processingStatus")
+    return None
+
+
+def _need_photo(r: dict, photo: str) -> None:
+    if r.get("photoFiles") is not None and photo not in photo_names(r):
+        raise SystemExit(f"{photo}: not a photo of this batch ({', '.join(photo_names(r))}); new photos: photos --refresh")
+
+
+def active_obs(r: dict) -> list:
+    return list(r.get("observations", []))
+
+
+def _vkey(o: dict):
+    v = str(o.get("value", "")).strip()
+    n = _num(v)
+    return (n if n is not None else v, (o.get("unit") or "").strip())
+
+
+def cell_groups(r: dict) -> dict:
+    """box ID -> its observations, in photo order (deterministic, never input order)."""
+    def seq(o):
+        m = re.search(r"#(\d+)$", o.get("observationId", ""))
+        return (o.get("photo") or "", int(m.group(1)) if m else 0)
+    out: dict = {}
+    for o in sorted(active_obs(r), key=seq):
+        out.setdefault(o.get("cellId", ""), []).append(o)
+    return out
+
+
+def conflicts(r: dict, include_resolved: bool = False) -> dict:
+    """box ID -> observations, for boxes read with different values or units in one batch."""
+    res = r.get("resolutions") or {}
+    out = {}
+    for cid, obs in cell_groups(r).items():
+        keys = {_vkey(o) for o in obs if o.get("status") in ("read", "uncertain")}
+        if len(keys) > 1 and (include_resolved or cid not in res):
+            out[cid] = obs
+    return out
+
+
+def _cand(obs: list) -> str:
+    return " / ".join(f"{o.get('value')}{(' ' + o['unit']) if o.get('unit') else ''} ({o.get('photo')}{', ' + o['status'] if o.get('status') != 'read' else ''})" for o in obs if o.get("status") != "unreadable")
 
 
 # ---------------------------------------------------------------- commands
@@ -243,7 +360,8 @@ def cmd_new(a, t) -> int:
             n += 1
         os.replace(out, out.with_name(f"{out.stem}.old{n}.json"))
         print(f"kept the earlier reading as {out.stem}.old{n}.json")
-    photos = sorted(p.name for p in d.iterdir() if IMAGE.search(p.name))
+    files = folder_photos(d)
+    photos = [p.name for p in files]
     r = {
         "schemaVersion": 2,
         "machineId": press,
@@ -256,10 +374,16 @@ def cmd_new(a, t) -> int:
         "readAt": now(),
         "reader": READER,
         "photos": len(photos),
+        "photoFiles": [{**photo_identity(p), "processingStatus": "pending"} for p in files],
         "pages": [],
         "observations": [],
         "unknownPages": [],
+        "nonSettingPhotos": [],
+        "notRead": [],
+        "unmapped": [],
     }
+    if a.intake_run:
+        r["intake"] = {"runId": a.intake_run, "createdAt": now()}
     write_json(out, r)
     print(f"{out}: {press} template {r['templateVersion'] or 'NONE'}, {len(photos)} photos: {', '.join(photos)}")
     if not m or m["mode"] != "hmi":
@@ -279,6 +403,13 @@ def cmd_nosettings(a, t) -> int:
     r = read_json(a.read)
     if r["observations"]:
         raise SystemExit("this batch has readings: a batch with no setting screen has none")
+    if r.get("pages") or r.get("unknownPages"):
+        raise SystemExit("photos are placed on pages or unknown: a machine page that cannot be read is never 'no settings'")
+    names = photo_names(r)
+    nonset = {x["photo"] for x in r.get("nonSettingPhotos", [])}
+    missing = [p for p in names if p not in nonset] if r.get("photoFiles") is not None else []
+    if missing or not names:
+        raise SystemExit(f"mark every photo first with: nonsetting <read> <photo>... --reason … (not yet: {', '.join(missing) or 'no photos'})")
     r["noSettings"] = True
     write_json(a.read, r)
     print(f"{a.read}: no setting screen in this batch")
@@ -291,23 +422,188 @@ def cmd_page(a, t) -> int:
     m = machine(t, r["machineId"])
     dev = device_page(t, a.page)
     pid = dev[0] if dev else find_page(m, a.page)["pageId"]
+    _need_photo(r, a.photo)
     if any(o.get("photo") == a.photo for o in r["observations"]) and _page_of_photo(r, a.photo) not in (None, pid):
         raise SystemExit(f"{a.photo} already has readings of page {_page_of_photo(r, a.photo)}: remove them (add --replace) before changing its page")
     old = next((x for x in r.get("pages", []) if x["photo"] == a.photo and x["pageId"] == pid), None)
     r["pages"] = [x for x in r.get("pages", []) if x["photo"] != a.photo] + [old or {"photo": a.photo, "pageId": pid}]
     r["unknownPages"] = [x for x in r.get("unknownPages", []) if x["photo"] != a.photo]
+    r["nonSettingPhotos"] = [x for x in r.get("nonSettingPhotos", []) if x["photo"] != a.photo]
+    if photo_status(r, a.photo) != "read" or not old:
+        _set_photo(r, a.photo, "classified")
     write_json(a.read, r)
     print(f"{a.photo} → {pid}")
     return 0
 
 
+def _no_obs(r: dict, photo: str) -> None:
+    if any(o.get("photo") == photo for o in r["observations"]):
+        raise SystemExit(f"{photo} has readings: a photo with readings shows a page (remove them with add --replace … first)")
+
+
 def cmd_unknown(a, t) -> int:
     _guard(a.read)
     r = read_json(a.read)
+    _need_photo(r, a.photo)
+    _no_obs(r, a.photo)
     r["pages"] = [x for x in r.get("pages", []) if x["photo"] != a.photo]
+    r["nonSettingPhotos"] = [x for x in r.get("nonSettingPhotos", []) if x["photo"] != a.photo]
     r["unknownPages"] = [x for x in r.get("unknownPages", []) if x["photo"] != a.photo] + [{"photo": a.photo, **({"note": a.note} if a.note else {})}]
+    _set_photo(r, a.photo, "unknown")
     write_json(a.read, r)
     print(f"{a.photo} → page not identified (review)")
+    return 0
+
+
+def cmd_nonsetting(a, t) -> int:
+    _guard(a.read)
+    r = read_json(a.read)
+    for ph in a.photos:
+        _need_photo(r, ph)
+        _no_obs(r, ph)
+    for ph in a.photos:
+        r["pages"] = [x for x in r.get("pages", []) if x["photo"] != ph]
+        r["unknownPages"] = [x for x in r.get("unknownPages", []) if x["photo"] != ph]
+        r["nonSettingPhotos"] = [x for x in r.get("nonSettingPhotos", []) if x["photo"] != ph] + [{"photo": ph, "reason": a.reason}]
+        _set_photo(r, ph, "nonsetting")
+    write_json(a.read, r)
+    print(f"{', '.join(a.photos)} → no setting screen ({a.reason})")
+    return 0
+
+
+def page_boxes(m: dict, page_id: str) -> list:
+    return [x["id"] for b in find_page(m, page_id)["blocks"] for x in b["boxes"]]
+
+
+def unaccounted_boxes(r: dict, m: dict, page_id: str) -> list:
+    """Boxes of a page with neither a reading (any photo of the batch) nor a reason."""
+    got = {o["cellId"] for o in active_obs(r)} | {x["cellId"] for x in r.get("notRead", [])}
+    return [i for i in page_boxes(m, page_id) if i not in got]
+
+
+def cmd_done(a, t) -> int:
+    _guard(a.read)
+    r = read_json(a.read)
+    m = machine(t, r["machineId"])
+    page = _page_of_photo(r, a.photo)
+    if not page:
+        raise SystemExit(f"{a.photo}: no page recorded (page / unknown / nonsetting first)")
+    if not page.startswith("DEVICE:"):
+        miss = unaccounted_boxes(r, m, page)
+        if miss:
+            raise SystemExit(f"{a.photo}: {len(miss)} boxes of {page} have no reading and no reason: {', '.join(miss)}\n"
+                             f"  read them (add) or give the reason (skip <read> {a.photo} ID… --reason … / --rest)")
+    _set_photo(r, a.photo, "read")
+    write_json(a.read, r)
+    print(f"{a.photo}: done ({page})")
+    return 0
+
+
+def cmd_skip(a, t) -> int:
+    _guard(a.read)
+    r = read_json(a.read)
+    m = machine(t, r["machineId"])
+    page = _page_of_photo(r, a.photo)
+    if not page or page.startswith("DEVICE:"):
+        raise SystemExit(f"{a.photo}: skip is for boxes of an HMI page")
+    ids = list(a.ids)
+    if a.rest:
+        ids += [i for i in unaccounted_boxes(r, m, page) if i not in ids]
+    allowed = set(page_boxes(m, page))
+    bad = [i for i in ids if i not in allowed]
+    if bad:
+        raise SystemExit(f"not boxes of {page}: {', '.join(bad)}")
+    if not ids:
+        print("nothing to skip")
+        return 0
+    have = {(x["photo"], x["cellId"]) for x in r.get("notRead", [])}
+    r.setdefault("notRead", []).extend({"photo": a.photo, "cellId": i, "reason": a.reason} for i in ids if (a.photo, i) not in have)
+    write_json(a.read, r)
+    print(f"{len(ids)} boxes of {page} not read: {a.reason}")
+    return 0
+
+
+def cmd_unmapped(a, t) -> int:
+    _guard(a.read)
+    r = read_json(a.read)
+    _need_photo(r, a.photo)
+    text = re.sub(r"[\x00-\x1f]+", " ", a.text).strip()[:200]
+    r.setdefault("unmapped", []).append({"photo": a.photo, "page": _page_of_photo(r, a.photo) or "", "text": text})
+    write_json(a.read, r)
+    print(f"{a.photo}: kept for template maintenance: {text}")
+    return 0
+
+
+def refresh_photos(r: dict, d: Path, apply: bool = True) -> dict:
+    """Folder vs photoFiles: new photos, changed photos (SHA-256), missing photos."""
+    files = {p.name: p for p in folder_photos(d)}
+    known = {x["fileName"]: x for x in r.get("photoFiles") or []}
+    new, changed, missing = [], [], []
+    for name, p in files.items():
+        k = known.get(name)
+        if not k:
+            new.append(name)
+            continue
+        ident = photo_identity(p, digest=False)
+        if ident["fileSize"] == k.get("fileSize") and ident["modifiedTime"] == k.get("modifiedTime") and k.get("sha256"):
+            continue
+        h = sha256_file(p)
+        if h != k.get("sha256"):
+            changed.append(name)
+        elif apply:
+            k.update(ident)
+    missing = [n for n in known if n not in files]
+    if apply and (new or changed):
+        for name in new:
+            r["photoFiles"].append({**photo_identity(files[name]), "processingStatus": "pending"})
+        for name in changed:
+            k = known[name]
+            k.update(photo_identity(files[name]))
+            k["processingStatus"] = "pending"
+            moved = [o for o in r["observations"] if o.get("photo") == name]
+            for o in moved:
+                o["supersededAt"] = now()
+                o["supersededReason"] = "photo changed after reading"
+            r.setdefault("supersededObservations", []).extend(moved)
+            r["observations"] = [o for o in r["observations"] if o.get("photo") != name]
+            for key in ("pages", "unknownPages", "nonSettingPhotos", "notRead"):
+                r[key] = [x for x in r.get(key, []) if x.get("photo") != name]
+        r["photos"] = len(r["photoFiles"])
+    return {"new": new, "changed": changed, "missing": missing}
+
+
+def cmd_photos(a, t) -> int:
+    r = read_json(a.read)
+    if r.get("photoFiles") is None:
+        raise SystemExit("this reading has no photo identity (read before photoFiles existed)")
+    if a.refresh:
+        _guard(a.read)
+        ch = refresh_photos(r, Path(a.read).parent)
+        if ch["new"] or ch["changed"]:
+            write_json(a.read, r)
+        print(json.dumps(ch))
+        if ch["missing"]:
+            print(f"ERROR photos gone from the folder: {', '.join(ch['missing'])} (review)", file=sys.stderr)
+            return 1
+        return 0
+    for x in r["photoFiles"]:
+        print(f"{x['fileName']:<14} {x.get('processingStatus', '?'):<11} {x['fileSize']:>9}  {x['modifiedTime']}  {x.get('sha256', '')[:12]}  {_page_of_photo(r, x['fileName']) or ''}")
+    return 0
+
+
+def cmd_resolve(a, t) -> int:
+    _guard(a.read)
+    r = read_json(a.read)
+    conf = conflicts(r, include_resolved=True)
+    if a.id not in conf:
+        raise SystemExit(f"{a.id}: no conflict in this batch")
+    if not a.by or not a.reason:
+        raise SystemExit("--by NAME and --reason TEXT: a conflict is resolved by a person, with the reason")
+    unit = a.unit if a.unit is not None else (conf[a.id][0].get("unit") or "")
+    r.setdefault("resolutions", {})[a.id] = {"value": a.value, "unit": unit, "by": a.by, "at": now(), "reason": a.reason,
+                                            "candidates": [{"value": o.get("value"), "unit": o.get("unit", ""), "photo": o.get("photo"), "status": o.get("status")} for o in conf[a.id]]}
+    write_json(a.read, r)
+    print(f"{a.id}: {a.value} {unit} (resolved by {a.by})")
     return 0
 
 
@@ -322,14 +618,24 @@ def cmd_add(a, t) -> int:
     page = _page_of_photo(r, a.photo)
     if not page:
         raise SystemExit(f"{a.photo}: say which page it shows first (page {a.read} {a.photo} <page>)")
+    if photo_status(r, a.photo) == "read" and not a.replace:
+        raise SystemExit(f"{a.photo} is marked done; read it again with --replace")
     region = [float(v) for v in a.region.split(",")] if a.region else None
     if region is not None and len(region) != 4:
         raise SystemExit("--region needs x,y,w,h")
     # where each box sits on the photo: calibration rect mapped through the photo's alignment
     entry = next((x for x in r.get("pages", []) if x["photo"] == a.photo), {})
     auto = {}
+    cal = None if page.startswith("DEVICE:") else img.load_cal(CAL_DIR, r["machineId"], page)
+    if page.startswith("DEVICE:"):
+        located = "device"
+    elif not entry.get("corners"):
+        located = "unaligned"
+    elif not cal:
+        located = "uncalibrated"
+    else:
+        located = "checked" if cal.get("status") == "checked" else "draft"
     if not page.startswith("DEVICE:") and entry.get("corners"):
-        cal = img.load_cal(CAL_DIR, r["machineId"], page)
         if cal:
             size = (entry["screen"]["width"], entry["screen"]["height"])
             pts = [tuple(c) for c in entry["corners"]]
@@ -380,6 +686,7 @@ def cmd_add(a, t) -> int:
             "status": status,
             "photo": a.photo,
             "source": "photo",
+            "location": located,
         }
         if a.quality:
             o["quality"] = a.quality
@@ -429,6 +736,36 @@ def validate(r: dict, t: dict) -> tuple[list, list]:
         elif p["pageId"] not in {x["pageId"] for x in m["pages"]}:
             err.append(f"{p['photo']}: page {p['pageId']} not in the template")
         pages[p["photo"]] = p["pageId"]
+    # every photo counted exactly once: HMI page + device + non-setting + unknown = all photos
+    names = photo_names(r)
+    unk = [u["photo"] for u in r.get("unknownPages", [])]
+    nons = [x["photo"] for x in r.get("nonSettingPhotos", [])]
+    placed = [p["photo"] for p in r.get("pages", [])] + unk + nons
+    twice = sorted({x for x in placed if placed.count(x) > 1})
+    if twice:
+        err.append(f"photo(s) classified twice: {', '.join(twice)}")
+    if r.get("photoFiles") is not None:
+        stray = sorted(set(placed) - set(names))
+        if stray:
+            err.append(f"photo(s) not in this batch: {', '.join(stray)}")
+        open_ = [n for n in names if n not in placed]
+        if open_:
+            err.append(f"{len(open_)} of {len(names)} photos not classified (page / DEVICE / nonsetting / unknown): {', '.join(open_)}")
+        if r.get("photos") is not None and r["photos"] != len(names):
+            err.append(f"photos {r['photos']} but {len(names)} in photoFiles")
+    elif isinstance(r.get("photos"), int) and len(set(placed)) < r["photos"]:
+        err.append(f"{r['photos']} photos, only {len(set(placed))} classified")
+    if r.get("noSettings"):
+        if r["observations"] or r.get("pages") or unk:
+            err.append("noSettings, but photos are placed on pages / unknown or have readings")
+        if r.get("photoFiles") is not None and set(nons) != set(names):
+            err.append("noSettings needs every photo confirmed as non-setting")
+    for x in r.get("notRead", []):
+        bp = boxes.get(x.get("cellId"))
+        if not bp or pages.get(x.get("photo")) != bp[0]["pageId"]:
+            err.append(f"notRead {x.get('cellId')} on {x.get('photo')}: not a box of that photo's page")
+        if not str(x.get("reason", "")).strip():
+            err.append(f"notRead {x.get('cellId')}: no reason")
     seen_ids = set()
     by_cell: dict = {}
     for o in r["observations"]:
@@ -470,9 +807,12 @@ def validate(r: dict, t: dict) -> tuple[list, list]:
         if o.get("status") == "read":
             v = str(o["value"]).strip()
             by_cell.setdefault(cid, set()).add(_num(v) if _num(v) is not None else v)
-    for cid, vals in by_cell.items():
-        if len(vals) > 1:
-            warn.append(f"{cid}: CONFLICT in this batch {sorted(map(str, vals))} — both kept, the MES shows the conflict")
+    res = r.get("resolutions") or {}
+    for cid, obs in conflicts(r, include_resolved=True).items():
+        if cid in res:
+            warn.append(f"{cid}: conflict {_cand(obs)} resolved by {res[cid].get('by')} → {res[cid].get('value')}")
+        else:
+            warn.append(f"{cid}: CONFLICT {_cand(obs)} — all observations kept; not delivered until a person resolves it (resolve)")
     for u in r.get("unknownPages", []):
         warn.append(f"{u['photo']}: page not identified (review)")
     for p in r.get("pages", []):
@@ -499,14 +839,28 @@ def cmd_validate(a, t) -> int:
     st = {}
     for o in r.get("observations", []):
         st[o.get("status")] = st.get(o.get("status"), 0) + 1
-    print(f"{a.read}: {n} readings {st}, {len(r.get('pages', []))} photos placed, {len(r.get('unknownPages', []))} unknown; {len(err)} errors, {len(warn)} for review")
+    c = photo_counts(r)
+    print(f"{a.read}: {n} readings {st}; photos {c['total']} = HMI {c['hmi']} + device {c['device']} + non-setting {c['nonsetting']} + unknown {c['unknown']}"
+          f"{' + NOT CLASSIFIED ' + str(c['open']) if c['open'] else ''}; {len(conflicts(r))} conflicts; {len(err)} errors, {len(warn)} for review")
     return 1 if err else 0
+
+
+def photo_counts(r: dict) -> dict:
+    names = photo_names(r)
+    pages = r.get("pages", [])
+    dev = sum(1 for p in pages if p["pageId"].startswith("DEVICE:"))
+    c = {"hmi": len(pages) - dev, "device": dev, "nonsetting": len(r.get("nonSettingPhotos", [])), "unknown": len(r.get("unknownPages", []))}
+    total = len(names) if r.get("photoFiles") is not None else max(r.get("photos") or 0, sum(c.values()))
+    c["total"] = total
+    c["open"] = max(0, total - sum(c.values()))
+    return c
 
 
 def cmd_coverage(a, t) -> int:
     r = read_json(a.read)
     m = machine(t, r["machineId"])
     got = {o["cellId"] for o in r["observations"]}
+    why = {x["cellId"]: x["reason"] for x in r.get("notRead", [])}
     for pid in sorted({p["pageId"] for p in r.get("pages", []) if not p["pageId"].startswith("DEVICE:")}):
         p = find_page(m, pid)
         ids = [x["id"] for b in p["blocks"] for x in b["boxes"]]
@@ -514,7 +868,7 @@ def cmd_coverage(a, t) -> int:
         miss = [i for i in ids if i not in got]
         print(f"{pid}: {len(ids) - len(miss)}/{len(ids)} boxes read")
         for i in miss:
-            print(f"   not read: {i}{'  (stage box: fine if the screen shows fewer stages)' if i in stage else ''}")
+            print(f"   not read: {i}" + (f"  — {why[i]}" if i in why else "  — NO REASON YET" + ("  (stage box: fine if the screen shows fewer stages)" if i in stage else "")))
     return 0
 
 
@@ -565,14 +919,21 @@ def cmd_compare(a, t) -> int:
     new = read_json(a.new)
     m = machine(t, new["machineId"])
     o, loose = v1_ids(old, m)
-    n = {x["cellId"]: x for x in new["observations"] if x["status"] == "read"}
+    n = {}
+    for cid, g in cell_groups(new).items():  # photo order, never input order
+        reads = [x for x in g if x["status"] == "read"]
+        if reads:
+            n[cid] = reads[0]
     unsure = {x["cellId"] for x in new["observations"] if x["status"] != "read"}
+    conf = conflicts(new, include_resolved=True)
     same = [i for i in n if i in o and (o[i] == n[i]["value"] or (_num(o[i]) is not None and _num(o[i]) == _num(n[i]["value"])))]
     diff = [i for i in n if i in o and i not in same]
     only_new = [i for i in n if i not in o]
     only_old = [i for i in o if i not in n]
     print(f"compare {a.old} (v1) → {a.new} (v2), {new['machineId']}")
     print(f"  same {len(same)}, different {len(diff)}, only in rescan {len(only_new)}, only in old {len(only_old)}, old without a box {len(loose)}, rescan uncertain {len(unsure)}")
+    for i, g in conf.items():
+        print(f"  CONFLICT {i}: {_cand(g)}")
     for i in diff:
         print(f"  DIFF  {i}: old {o[i]!r} → rescan {n[i]['value']!r} ({n[i].get('photo')})")
     for i in only_new:
@@ -584,30 +945,187 @@ def cmd_compare(a, t) -> int:
     return 0
 
 
-def to_v1(r: dict, t: dict) -> dict:
+class DeliveryError(Exception):
+    pass
+
+
+def to_v1(r: dict, t: dict, strict: bool = True) -> dict:
+    """The reading as read.json v1 ("Dictionary label @ID"). Several photos of one
+    box with the same value are one entry with every photo as source; different
+    values are a conflict: never picked by input order. Unresolved conflicts
+    refuse (strict) or, for a review copy, stay out of machine_specific and are
+    listed in record.conflicts and uncertain."""
     m = machine(t, r["machineId"])
     boxes = boxes_of(m)
-    ms, unc = {}, []
-    for o in r["observations"]:
-        label = (boxes[o["cellId"]][1]["label"] if o["cellId"] in boxes else o["cellId"]) + " @" + o["cellId"]
-        val = "" if o["status"] == "unreadable" else o["value"]
-        cell = [val, o.get("unit", "")]
-        if o["status"] != "read":
-            cell.append(o["status"])
-            unc.append({"field": "ms:" + label, "note": o.get("quality") or o["status"]})
-        ms[label] = cell if (o.get("unit") or o["status"] != "read") else [val]
+    res = r.get("resolutions") or {}
+    conf = conflicts(r, include_resolved=True)
+    open_conf = [c for c in conf if c not in res]
+    if open_conf and strict:
+        raise DeliveryError("unresolved conflicts: " + "; ".join(f"{c} {_cand(conf[c])}" for c in open_conf))
+    ms, unc, sources, conf_out = {}, [], {}, []
+    for cid, group in cell_groups(r).items():
+        label = (boxes[cid][1]["label"] if cid in boxes else cid) + " @" + cid
+        photos = sorted({o.get("photo", "") for o in group})
+        if cid in conf:
+            entry = {"id": cid, "candidates": [{"value": o.get("value"), "unit": o.get("unit", ""), "photo": o.get("photo"), "status": o.get("status")} for o in group]}
+            if cid not in res:
+                conf_out.append(entry)
+                unc.append({"field": "ms:" + label, "note": "conflict: " + _cand(group)})
+                continue
+            entry["resolved"] = {k: res[cid][k] for k in ("value", "unit", "by", "at", "reason") if k in res[cid]}
+            conf_out.append(entry)
+            val, unit, status, quality = res[cid]["value"], res[cid].get("unit", ""), "read", ""
+        else:
+            valued = [o for o in group if o.get("status") in ("read", "uncertain")]
+            reads = [o for o in valued if o["status"] == "read"]
+            if valued:
+                base = (reads or valued)[0]
+                val, unit = base["value"], base.get("unit", "")
+                status = "read" if reads else "uncertain"
+            else:
+                val, unit, status = "", group[0].get("unit", ""), "unreadable"
+            quality = "; ".join(sorted({o.get("quality", "") for o in group if o.get("status") != "read" and o.get("quality")}))
+            if status == "read":
+                quality = ""
+        cell = [val, unit] + ([status] if status != "read" else [])
+        ms[label] = cell if (unit or status != "read") else [val]
+        if status != "read":
+            unc.append({"field": "ms:" + label, "note": quality or status})
+        sources[label] = photos
     for u in r.get("unknownPages", []):
         unc.append({"field": "photo:" + u["photo"], "note": "page not identified" + (": " + u["note"] if u.get("note") else "")})
+    rec = {"machine_specific": ms, "uncertain": unc, "sources": sources}
+    if conf_out:
+        rec["conflicts"] = conf_out
+    if r.get("unmapped"):
+        rec["unmapped"] = r["unmapped"]
     out = {
         "batchId": r["batchId"], "recordId": r.get("recordId", ""), "die": r.get("die", ""), "press": r["machineId"],
         "readAt": r.get("readAt", ""), "reader": r.get("reader", READER),
-        "record": {"machine_specific": ms, "uncertain": unc},
+        "record": rec,
     }
     if r.get("photos") is not None:
         out["photos"] = r["photos"]
     if r.get("noSettings"):
         out["noSettings"] = True
+    if r.get("nonSettingPhotos"):
+        out["nonSettingPhotos"] = r["nonSettingPhotos"]
     return out
+
+
+def verify_v1(r: dict, doc: dict, t: dict) -> list:
+    """Independent check that the v1 document lost nothing: every box once, the
+    value and unit of its observations, every unsure box and every conflict."""
+    probs = []
+    boxes = boxes_of(machine(t, r["machineId"]))
+    res = r.get("resolutions") or {}
+    conf = conflicts(r, include_resolved=True)
+    ms = doc.get("record", {}).get("machine_specific", {})
+    unc = {u.get("field") for u in doc.get("record", {}).get("uncertain", [])}
+    listed = {c["id"] for c in doc.get("record", {}).get("conflicts", [])}
+    by_id = {}
+    for k in ms:
+        mm = re.search(r" @([A-Z0-9][A-Z0-9._-]*)$", k)
+        if not mm:
+            probs.append(f"label without @ID: {k}")
+            continue
+        by_id.setdefault(mm.group(1), []).append(k)
+    expect = set()
+    for cid, group in cell_groups(r).items():
+        label = (boxes[cid][1]["label"] if cid in boxes else cid) + " @" + cid
+        if cid in conf:
+            if cid not in listed:
+                probs.append(f"{cid}: conflict not listed")
+            if cid not in res:
+                if cid in by_id:
+                    probs.append(f"{cid}: unresolved conflict written as a value")
+                if "ms:" + label not in unc:
+                    probs.append(f"{cid}: unresolved conflict not marked unsure")
+                continue
+        expect.add(cid)
+        if len(by_id.get(cid, [])) != 1:
+            probs.append(f"{cid}: {len(by_id.get(cid, []))} entries (expected 1)")
+            continue
+        cell = ms[by_id[cid][0]]
+        if cid in res:
+            want = (str(res[cid]["value"]), res[cid].get("unit", ""))
+        else:
+            valued = [o for o in group if o.get("status") in ("read", "uncertain")]
+            want = None if not valued else ({_vkey(o) for o in valued}, None)
+        got_v = str(cell[0]) if cell else ""
+        got_u = cell[1] if len(cell) > 1 else ""
+        if cid in res:
+            if (got_v, got_u) != want:
+                probs.append(f"{cid}: {got_v!r} {got_u!r}, resolved {want}")
+        elif want is not None:
+            n = _num(got_v)
+            if ((n if n is not None else got_v), got_u) not in want[0]:
+                probs.append(f"{cid}: value {got_v!r} {got_u!r} is none of the observations")
+        unsure = cid not in res and all(o.get("status") != "read" for o in group)
+        if unsure and "ms:" + label not in unc:
+            probs.append(f"{cid}: unsure reading lost its mark")
+    extra = set(by_id) - expect
+    if extra:
+        probs.append(f"entries with no observation: {', '.join(sorted(extra))}")
+    if len(ms) != len(expect):
+        probs.append(f"{len(ms)} entries, expected {len(expect)}")
+    for u in r.get("unknownPages", []):
+        if "photo:" + u["photo"] not in unc:
+            probs.append(f"unknown photo {u['photo']} not listed")
+    if doc.get("photos") != r.get("photos"):
+        probs.append(f"photos {doc.get('photos')} != {r.get('photos')}")
+    if bool(doc.get("noSettings")) != bool(r.get("noSettings")):
+        probs.append("noSettings lost")
+    return probs
+
+
+def to_v2_delivery(r: dict) -> dict:
+    """read.v2.json as delivered: a resolved conflict keeps the chosen value as
+    the box's observation; the other observations move to rejectedObservations
+    (kept in the file, not shown as values)."""
+    out = json.loads(json.dumps(r))
+    res = r.get("resolutions") or {}
+    conf = conflicts(r, include_resolved=True)
+    keep, rejected = [], []
+    for o in out["observations"]:
+        cid = o.get("cellId")
+        if cid in conf and cid in res:
+            ok = _vkey(o) == _vkey({"value": res[cid]["value"], "unit": res[cid].get("unit", "")})
+            (keep if ok else rejected).append(o)
+        else:
+            keep.append(o)
+    for cid in res:
+        if cid in conf and not any(o.get("cellId") == cid for o in keep):
+            keep.append({"observationId": f"resolution#{cid}", "cellId": cid, "rawText": res[cid]["value"], "value": res[cid]["value"],
+                         "unit": res[cid].get("unit", ""), "status": "read", "source": "manual", "quality": f"resolved by {res[cid].get('by')}"})
+    out["observations"] = keep
+    if rejected:
+        out["rejectedObservations"] = rejected
+    return out
+
+
+def create_new_file(target: Path, data: bytes, tag: str = "") -> None:
+    """Write a file that must not exist yet: temp file, read back, then an
+    atomic rename that fails if the target appeared meanwhile; read back again."""
+    tmp = target.with_name(f".{target.name}.{tag or os.getpid()}.tmp")
+    with open(tmp, "xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        if tmp.read_bytes() != data:
+            raise OSError(f"{tmp}: read back differs")
+        if os.name == "nt":
+            os.rename(tmp, target)  # Windows: FileExistsError when the target exists
+        else:
+            os.link(tmp, target)    # POSIX rename would replace: link refuses
+            os.unlink(tmp)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+    if target.read_bytes() != data:
+        raise OSError(f"{target}: read back differs after writing")
 
 
 def cmd_export_v1(a, t) -> int:
@@ -618,9 +1136,137 @@ def cmd_export_v1(a, t) -> int:
             print("ERROR", e, file=sys.stderr)
         return 1
     out = Path(a.out) if a.out else Path(a.read).with_name("read.v1.json")
-    write_json(out, to_v1(r, t))
-    print(f"{out}: {len(r['observations'])} readings as v1")
+    try:
+        doc = to_v1(r, t, strict=True)
+    except DeliveryError as e:
+        print("ERROR", e, file=sys.stderr)
+        return 1
+    probs = verify_v1(r, doc, t)
+    data = (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+    back = json.loads(data.decode("utf-8"))
+    probs += [] if back == doc else ["document changes when written and read back"]
+    if probs:
+        for e in probs:
+            print("ERROR v1 check:", e, file=sys.stderr)
+        return 1
+    if out.exists():
+        if not a.force or out.name.lower() == "read.json":
+            print(f"ERROR {out} exists: never replaced{'' if out.name.lower() == 'read.json' else ' (--force for a review copy)'}", file=sys.stderr)
+            return 1
+        out.unlink()
+    try:
+        create_new_file(out, data)
+    except FileExistsError:
+        print(f"ERROR {out} appeared while writing: not replaced", file=sys.stderr)
+        return 1
+    if verify_v1(r, read_json(out), t):
+        print(f"ERROR {out}: check after writing failed", file=sys.stderr)
+        return 1
+    print(f"{out}: {len(doc['record']['machine_specific'])} boxes from {len(r['observations'])} readings as v1 (checked)")
     return 0
+
+
+def delivery_check(r: dict, t: dict, batch_dir: Path, fmt: str = "v1") -> dict:
+    """Everything that must hold before a reading goes to the MES without a
+    person. Returns blockers (any: no automatic delivery), stats and the
+    document that would be delivered."""
+    b, stats = [], {}
+    job = None
+    try:
+        job = read_json(batch_dir / "job.json")
+    except (OSError, ValueError) as e:
+        b.append(f"job.json unreadable: {e}")
+    if not r.get("final"):
+        b.append("reading not finalized")
+    bid = str(r.get("batchId", ""))
+    if not re.match(r"^[A-Za-z0-9._-]{3,80}$", bid):
+        b.append(f"batchId {bid!r} not valid")
+    if job is not None:
+        if str(job.get("batchId", "")) != bid:
+            b.append(f"batchId {bid!r}, job.json {job.get('batchId')!r}")
+        if str(job.get("press", "")) != r.get("machineId"):
+            b.append(f"machineId {r.get('machineId')!r}, job.json press {job.get('press')!r}")
+        if str(job.get("die", "")) != str(r.get("die", "")):
+            b.append(f"die {r.get('die')!r}, job.json {job.get('die')!r}")
+    m = t["machines"].get(r.get("machineId", ""))
+    if not m or m.get("mode") != "hmi":
+        b.append(f"press {r.get('machineId')!r} has no HMI template")
+        return {"ok": False, "blockers": b, "stats": stats, "document": None}
+    if r.get("templateVersion") != m["templateVersion"]:
+        b.append(f"template version {r.get('templateVersion')!r}, now {m['templateVersion']!r}")
+    if r.get("dictionary") != t["fingerprint"]:
+        b.append(f"dictionary {r.get('dictionary')!r}, now {t['fingerprint']!r}")
+    err, _warn = validate(r, t)
+    b += [f"validate: {e}" for e in err]
+    # photos: identity, completeness, unchanged since reading
+    if r.get("photoFiles") is None:
+        b.append("no photo identity (read before photoFiles): a person delivers it")
+    else:
+        names = photo_names(r)
+        folder = [p.name for p in folder_photos(batch_dir)]
+        if sorted(folder) != sorted(names):
+            b.append(f"photos in the folder {len(folder)} ≠ photos read {len(names)}: {', '.join(sorted(set(folder) ^ set(names)))}")
+        if job is not None and isinstance(job.get("photos"), int) and job["photos"] != len(names):
+            b.append(f"job.json says {job['photos']} photos, {len(names)} read")
+        for x in r["photoFiles"]:
+            pth = batch_dir / x["fileName"]
+            if pth.exists() and sha256_file(pth) != x.get("sha256"):
+                b.append(f"{x['fileName']} changed after it was read")
+            if x.get("processingStatus") not in PHOTO_FINAL:
+                b.append(f"{x['fileName']} not finished ({x.get('processingStatus')})")
+    c = photo_counts(r)
+    stats["photos"] = c
+    for u in r.get("unknownPages", []):
+        if not str(u.get("note", "")).lower().startswith("device:"):
+            b.append(f"{u['photo']}: page not identified ({u.get('note') or 'no note'})")
+    obs = active_obs(r)
+    st = {"read": 0, "uncertain": 0, "unreadable": 0}
+    for o in obs:
+        st[o.get("status")] = st.get(o.get("status"), 0) + 1
+    stats.update(st)
+    if not obs and not r.get("noSettings"):
+        b.append("no readings and no confirmed 'no settings'")
+    conf = conflicts(r)
+    stats["conflicts"] = len(conflicts(r, include_resolved=True))
+    for cid, g in conf.items():
+        b.append(f"conflict {cid}: {_cand(g)}")
+    boxes = boxes_of(m)
+    for o in obs:
+        cid = o.get("cellId", "")
+        if cid in boxes and boxes[cid][1]["unit"] and o.get("unit") and o["unit"] != boxes[cid][1]["unit"]:
+            b.append(f"{cid}: unit {o['unit']!r} on the screen, template {boxes[cid][1]['unit']!r}")
+    pages = {p["photo"]: p for p in r.get("pages", [])}
+    cand = {}
+    for o in obs:
+        if o.get("cellId", "").startswith("AUX."):
+            continue
+        loc = o.get("location")
+        if loc is None:
+            e = pages.get(o.get("photo"), {})
+            cal = img.load_cal(CAL_DIR, r["machineId"], e.get("pageId", "")) if e else None
+            loc = "unaligned" if not e.get("corners") else ("uncalibrated" if not cal else ("checked" if cal.get("status") == "checked" else "draft"))
+        if loc != "checked":
+            cand.setdefault(loc, set()).add(o.get("photo"))
+    for loc, phs in cand.items():
+        b.append(f"readings not located by a checked calibration ({loc}: {', '.join(sorted(phs))}): candidates for review")
+    for pid in sorted({p["pageId"] for p in r.get("pages", []) if not p["pageId"].startswith("DEVICE:")}):
+        miss = unaccounted_boxes(r, m, pid)
+        if miss:
+            b.append(f"{pid}: {len(miss)} boxes with no reading and no reason ({', '.join(miss[:5])}{' …' if len(miss) > 5 else ''})")
+    stats["unmapped"] = len(r.get("unmapped", []))
+    doc = None
+    try:
+        if fmt == "v1":
+            doc = to_v1(r, t, strict=True)
+            b += [f"v1 check: {e}" for e in verify_v1(r, doc, t)]
+        elif fmt == "v2":
+            doc = to_v2_delivery(r)
+        else:
+            b.append(f"MES_READ_FORMAT {fmt!r}: must be v1 or v2")
+    except DeliveryError as e:
+        if not conf:
+            b.append(str(e))
+    return {"ok": not b, "blockers": b, "stats": stats, "document": doc}
 
 
 # ---------------------------------------------------------------- PMDSOC, work folder
@@ -707,18 +1353,26 @@ def cmd_doctor(a, t) -> int:
     offline = [p for p in pics if online_only(p)]
     line(True if not offline else None, "photos on this PC", f"{len(pics)} photos, {len(offline)} online-only (opening them downloads them; keep OneDrive running, or 'Always keep on this device')")
     if pics:
-        p0 = pics[0]
-        try:
-            if img.Image is not None:
-                im = img.open_photo(p0)
-                line(True, "open a photo", f"{p0.name} {im.width}x{im.height}")
-            else:
-                with open(p0, "rb") as f:
-                    f.read(1024)
-                line(True, "read a photo", p0.name)
-        except Exception as e:  # noqa: BLE001
-            line(False, "open a photo", f"{p0}: {e}")
-        if not a.no_write:
+        # one damaged photo must not stop the intake of every other batch: try a few
+        p0, bad = None, []
+        for cand in pics[:20]:
+            try:
+                if img.Image is not None:
+                    im = img.open_photo(cand)
+                    detail = f"{cand.name} {im.width}x{im.height}"
+                else:
+                    with open(cand, "rb") as f:
+                        f.read(1024)
+                    detail = cand.name
+                p0 = cand
+                break
+            except Exception as e:  # noqa: BLE001
+                bad.append(f"{cand.parent.name}/{cand.name}: {type(e).__name__}")
+        if p0 is None:
+            line(False, "open a photo", "; ".join(bad[:3]))
+        else:
+            line(True if not bad else None, "open a photo", detail + (f" ({len(bad)} other photo(s) could not be opened: {'; '.join(bad[:3])})" if bad else ""))
+        if p0 is not None and not a.no_write:
             test = p0.parent / f".soc-v2-write-test-{os.getpid()}.tmp"
             try:
                 test.write_text("soc-v2 write test", encoding="utf-8")
@@ -810,8 +1464,29 @@ def cmd_align(a, t) -> int:
     e = _page_entry(r, a.photo)
     if e["pageId"].startswith("DEVICE:"):
         raise SystemExit("device photos are read whole (no device calibration yet)")
-    pts = img.parse_corners(a.corners)
     size = img.press_screen(CAL_DIR, r["machineId"])
+    marks = None
+    if a.landmarks:
+        # four screen features of this page (calibration "landmarks": rule + canvas positions)
+        cal = img.load_cal(CAL_DIR, r["machineId"], e["pageId"]) or {}
+        lm = cal.get("landmarks")
+        if not lm or not size:
+            raise SystemExit(f"{r['machineId']} {e['pageId']}: no landmarks in its calibration: use --corners")
+        v = [float(x) for x in a.landmarks.replace(";", ",").split(",") if x.strip()]
+        if len(v) != 8:
+            raise SystemExit("--landmarks needs 8 numbers (photo pixels of the 4 landmarks, in the order of the rule)")
+        marks = [(v[0], v[1]), (v[2], v[3]), (v[4], v[5]), (v[6], v[7])]
+        to_photo = img.homography([tuple(c) for c in lm["canvas"]], marks)
+        pts = [img.apply_h(to_photo, x, y) for x, y in ((0, 0), (size[0], 0), size, (0, size[1]))]
+    elif a.corners:
+        pts = img.parse_corners(a.corners)
+        if a.registered:  # computed canvas corners may lie outside the photo; the screen centre may not
+            cx, cy = sum(x for x, _ in pts) / 4, sum(y for _, y in pts) / 4
+            pw, ph = img.open_photo(_photo_path(a.read, a.photo)).size
+            if not (0 <= cx <= pw and 0 <= cy <= ph):
+                raise SystemExit("registered corners: the screen centre is outside the photo")
+    else:
+        raise SystemExit("give --corners (screen corners) or --landmarks (the page's landmarks, see calib show)")
     if a.size:
         w, h = (int(v) for v in a.size.lower().split("x"))
         if size and size != (w, h):
@@ -819,13 +1494,17 @@ def cmd_align(a, t) -> int:
         size = (w, h)
     size = size or img.canvas_for(pts)
     im = img.open_photo(_photo_path(a.read, a.photo))
-    for x, y in pts:
+    for x, y in (marks or ([] if a.registered else pts)):
         if not (-5 <= x <= im.width + 5 and -5 <= y <= im.height + 5):
-            raise SystemExit(f"corner {x},{y} is outside the photo ({im.width}x{im.height})")
+            raise SystemExit(f"{'landmark' if marks else 'corner'} {x:.0f},{y:.0f} is outside the photo ({im.width}x{im.height})")
     scr = img.rectify(im, pts, size)
     wd = work_dir(r, a.work)
     scr.save(_out(wd, a.photo, "screen"))
     e["corners"] = [[round(x, 1), round(y, 1)] for x, y in pts]
+    if marks:
+        e["landmarks"] = [[round(x, 1), round(y, 1)] for x, y in marks]
+    else:
+        e.pop("landmarks", None)
     e["screen"] = {"width": size[0], "height": size[1]}
     e["photoSize"] = [im.width, im.height]
     write_json(a.read, r)
@@ -912,6 +1591,28 @@ def cmd_calib(a, t) -> int:
             print(f"  block {b['block']}: rect {b['rect']}" + (f" rows {b['rowEdges']}" if b.get("rowEdges") else "") + (f" cols {b['colEdges']}" if b.get("colEdges") else ""))
         for k, v in (cal.get("cells") or {}).items():
             print(f"  cell {k}: {v}")
+        if cal.get("landmarks"):
+            print(f"  landmarks (align --landmarks, in this order): {cal['landmarks']['rule']}")
+            print(f"    canvas {cal['landmarks']['canvas']}")
+        return 0
+    if a.action == "landmarks":
+        if not a.rule or not a.canvas:
+            raise SystemExit("--rule TEXT (the 4 screen features, in order) and --canvas x1,y1,...,x4,y4")
+        v = [float(x) for x in a.canvas.split(",")]
+        if len(v) != 8:
+            raise SystemExit("--canvas needs 8 numbers")
+        size = img.press_screen(CAL_DIR, a.press) or ((int(a.screen.lower().split("x")[0]), int(a.screen.lower().split("x")[1])) if a.screen else None)
+        if not size:
+            raise SystemExit("first calibration of this press: give --screen WxH")
+        cal = cal or {"schema": img.CAL_SCHEMA, "press": a.press, "pageId": pid, "templateVersion": m["templateVersion"], "blocks": [], "cells": {}}
+        cal["screen"] = {"width": size[0], "height": size[1]}
+        cal["landmarks"] = {"rule": a.rule, "canvas": [[v[i], v[i + 1]] for i in range(0, 8, 2)]}
+        cal["status"] = "draft"
+        cal.pop("checkedBy", None)
+        cal.pop("checkedAt", None)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_json(path, cal)
+        print(f"{path}: landmarks set (draft)")
         return 0
     if a.action == "check":
         if not cal:
@@ -1020,11 +1721,14 @@ def main(argv=None) -> int:
     s = sp.add_parser("plan"); s.add_argument("--root"); s.add_argument("--press", nargs="*"); s.add_argument("--work")
     s = sp.add_parser("grid"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("--screen", action="store_true", help="grid on the straightened screen")
     s.add_argument("--step", type=int, default=50); s.add_argument("--work")
-    s = sp.add_parser("align"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("--corners", required=True)
+    s = sp.add_parser("align"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("--corners")
+    s.add_argument("--landmarks", help="photo pixels of the page's 4 landmarks (calib show), instead of --corners")
+    s.add_argument("--registered", action="store_true", help="--corners computed by registration to the page's reference screen (canvas corners may lie outside the photo)")
     s.add_argument("--size", help="canvas WxH (first photo of a press only)"); s.add_argument("--work")
     s = sp.add_parser("overlay"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("--work")
     s = sp.add_parser("cells"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("--work")
-    s = sp.add_parser("calib"); s.add_argument("action", choices=["show", "set", "check"]); s.add_argument("press"); s.add_argument("page")
+    s = sp.add_parser("calib"); s.add_argument("action", choices=["show", "set", "check", "landmarks"]); s.add_argument("press"); s.add_argument("page")
+    s.add_argument("--rule"); s.add_argument("--canvas")
     s.add_argument("--screen"); s.add_argument("--block", type=int); s.add_argument("--rect"); s.add_argument("--rows"); s.add_argument("--cols")
     s.add_argument("--cell", action="append"); s.add_argument("--by"); s.add_argument("--photo-ref")
     s = sp.add_parser("finalize"); s.add_argument("read"); s.add_argument("--by")
@@ -1032,7 +1736,7 @@ def main(argv=None) -> int:
     s = sp.add_parser("batches"); s.add_argument("root")
     s = sp.add_parser("pages"); s.add_argument("press")
     s = sp.add_parser("sheet"); s.add_argument("press"); s.add_argument("page")
-    s = sp.add_parser("new"); s.add_argument("batch"); s.add_argument("--out"); s.add_argument("--force", action="store_true")
+    s = sp.add_parser("new"); s.add_argument("batch"); s.add_argument("--out"); s.add_argument("--force", action="store_true"); s.add_argument("--intake-run")
     s.add_argument("--press"); s.add_argument("--die"); s.add_argument("--taken", help="when the photos were taken (ISO)")
     s = sp.add_parser("page"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("page")
     s = sp.add_parser("nosettings"); s.add_argument("read")
@@ -1043,7 +1747,13 @@ def main(argv=None) -> int:
     s = sp.add_parser("validate"); s.add_argument("read")
     s = sp.add_parser("coverage"); s.add_argument("read")
     s = sp.add_parser("compare"); s.add_argument("old"); s.add_argument("new")
-    s = sp.add_parser("export-v1"); s.add_argument("read"); s.add_argument("--out")
+    s = sp.add_parser("export-v1"); s.add_argument("read"); s.add_argument("--out"); s.add_argument("--force", action="store_true", help="replace an earlier review copy (never read.json)")
+    s = sp.add_parser("nonsetting"); s.add_argument("read"); s.add_argument("photos", nargs="+"); s.add_argument("--reason", required=True)
+    s = sp.add_parser("done"); s.add_argument("read"); s.add_argument("photo")
+    s = sp.add_parser("skip"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("ids", nargs="*"); s.add_argument("--rest", action="store_true"); s.add_argument("--reason", required=True)
+    s = sp.add_parser("unmapped"); s.add_argument("read"); s.add_argument("photo"); s.add_argument("text")
+    s = sp.add_parser("photos"); s.add_argument("read"); s.add_argument("--refresh", action="store_true")
+    s = sp.add_parser("resolve"); s.add_argument("read"); s.add_argument("id"); s.add_argument("--value", required=True); s.add_argument("--unit"); s.add_argument("--by"); s.add_argument("--reason")
     a = ap.parse_args(argv)
     t = load_templates(Path(a.templates))
     return {
@@ -1051,7 +1761,8 @@ def main(argv=None) -> int:
         "unknown": cmd_unknown, "nosettings": cmd_nosettings, "add": cmd_add, "validate": cmd_validate, "coverage": cmd_coverage,
         "compare": cmd_compare, "export-v1": cmd_export_v1, "doctor": cmd_doctor, "plan": cmd_plan,
         "grid": cmd_grid, "align": cmd_align, "overlay": cmd_overlay, "cells": cmd_cells, "calib": cmd_calib,
-        "finalize": cmd_finalize, "revise": cmd_revise,
+        "finalize": cmd_finalize, "revise": cmd_revise, "nonsetting": cmd_nonsetting, "done": cmd_done, "skip": cmd_skip,
+        "unmapped": cmd_unmapped, "photos": cmd_photos, "resolve": cmd_resolve,
     }[a.cmd](a, t)
 
 

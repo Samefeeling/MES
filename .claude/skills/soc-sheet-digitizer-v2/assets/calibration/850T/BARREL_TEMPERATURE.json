@@ -1,0 +1,188 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "850T",
+ "pageId": "BARREL_TEMPERATURE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T85.BARREL.SETTING_H1": [
+   114.0,
+   296.0,
+   96.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H2": [
+   240.0,
+   298.0,
+   96.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H3": [
+   370.0,
+   304.0,
+   92.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H4": [
+   490.0,
+   310.0,
+   92.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H5": [
+   610.0,
+   312.0,
+   92.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H6": [
+   730.0,
+   316.0,
+   92.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H7": [
+   850.0,
+   320.0,
+   92.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_H8": [
+   966.0,
+   322.0,
+   92.0,
+   32.0
+  ],
+  "T85.BARREL.SETTING_THROAT": [
+   1094.0,
+   326.0,
+   76.0,
+   32.0
+  ],
+  "T85.BARREL.MONITOR_C_H1": [
+   106.0,
+   418.0,
+   112.0,
+   52.0
+  ],
+  "T85.BARREL.MONITOR_C_H2": [
+   232.0,
+   420.0,
+   110.0,
+   52.0
+  ],
+  "T85.BARREL.MONITOR_C_H3": [
+   358.0,
+   420.0,
+   116.0,
+   54.0
+  ],
+  "T85.BARREL.MONITOR_C_H4": [
+   482.0,
+   424.0,
+   104.0,
+   54.0
+  ],
+  "T85.BARREL.MONITOR_C_H5": [
+   602.0,
+   426.0,
+   104.0,
+   54.0
+  ],
+  "T85.BARREL.MONITOR_C_H6": [
+   722.0,
+   430.0,
+   104.0,
+   54.0
+  ],
+  "T85.BARREL.MONITOR_C_H7": [
+   838.0,
+   432.0,
+   104.0,
+   54.0
+  ],
+  "T85.BARREL.MONITOR_C_H8": [
+   954.0,
+   434.0,
+   104.0,
+   54.0
+  ],
+  "T85.BARREL.MONITOR_C_THROAT": [
+   1074.0,
+   438.0,
+   100.0,
+   54.0
+  ],
+  "T85.BARREL.VOLTAGE_CONTROL": [
+   48.0,
+   154.0,
+   98.0,
+   32.0
+  ],
+  "T85.BARREL.MMH_CONTROL": [
+   204.0,
+   162.0,
+   98.0,
+   32.0
+  ],
+  "T85.BARREL.SCREW_PROTECT_TIME": [
+   670.0,
+   124.0,
+   46.0,
+   32.0
+  ],
+  "T85.BARREL.SCREW_PROTEC_BARREL_WARMTH": [
+   994.0,
+   134.0,
+   62.0,
+   34.0
+  ],
+  "T85.BARREL.SCREW_PROTEC_BARREL_WARMTH_2": [
+   1066.0,
+   140.0,
+   74.0,
+   34.0
+  ],
+  "T85.BARREL.EXTRA_BOX_1": [
+   534.0,
+   188.0,
+   40.0,
+   30.0
+  ],
+  "T85.BARREL.EXTRA_BOX_2": [
+   656.0,
+   192.0,
+   40.0,
+   30.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the lit screen area inside the dark bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:27",
+ "referencePhoto": "85/2026-12-11 SFM508221 Heng Ong/10.jpg\r"
+}

@@ -1,0 +1,194 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "850T",
+ "pageId": "INJECTION_CONTROL_1",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T85.INJ.HOLD_PRES": [
+   234.0,
+   103.0,
+   58.0,
+   32.0
+  ],
+  "T85.INJ.V_P_CHANGE": [
+   462.0,
+   100.0,
+   136.0,
+   36.0
+  ],
+  "T85.INJ.SCREW_POSN": [
+   600.0,
+   102.0,
+   96.0,
+   34.0
+  ],
+  "T85.INJ.FILL_SPEED": [
+   896.0,
+   102.0,
+   44.0,
+   32.0
+  ],
+  "T85.INJ.INJECTION_START": [
+   1066.0,
+   224.0,
+   96.0,
+   30.0
+  ],
+  "T85.INJ.PRES_CHANGE": [
+   1052.0,
+   422.0,
+   118.0,
+   32.0
+  ],
+  "T85.INJ.SIZE": [
+   1042.0,
+   472.0,
+   94.0,
+   34.0
+  ],
+  "T85.INJ.INJECT_DELAY": [
+   1102.0,
+   518.0,
+   56.0,
+   34.0
+  ],
+  "T85.INJ.REVISION_CONTROL": [
+   774.0,
+   570.0,
+   72.0,
+   34.0
+  ],
+  "T85.INJ.SSI_CONTROL": [
+   770.0,
+   616.0,
+   72.0,
+   34.0
+  ],
+  "T85.INJ.HOLD.STAGE01.SPEED": [
+   738.0,
+   178.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE02.SPEED": [
+   838.0,
+   178.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE01.SPEED": [
+   936.0,
+   178.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.HOLD.STAGE01.SPEED_MODE": [
+   738.0,
+   222.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE02.SPEED_MODE": [
+   838.0,
+   222.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE01.SPEED_MODE": [
+   936.0,
+   222.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.HOLD.STAGE01.TIME": [
+   732.0,
+   280.0,
+   96.0,
+   32.0
+  ],
+  "T85.INJ.FILL_TIME": [
+   834.0,
+   280.0,
+   192.0,
+   32.0
+  ],
+  "T85.INJ.HOLD.STAGE01.PRESSURE": [
+   738.0,
+   376.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE02.PRESSURE": [
+   838.0,
+   376.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE01.PRESSURE": [
+   936.0,
+   376.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.HOLD.STAGE01.PRESSURE_MODE": [
+   738.0,
+   420.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE02.PRESSURE_MODE": [
+   838.0,
+   420.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE01.PRESSURE_MODE": [
+   936.0,
+   420.0,
+   86.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE02.POSITION": [
+   786.0,
+   474.0,
+   94.0,
+   34.0
+  ],
+  "T85.INJ.FILL.STAGE01.POSITION": [
+   884.0,
+   474.0,
+   94.0,
+   34.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the lit screen area inside the dark bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:25",
+ "referencePhoto": "85/2026-12-11 SFM508221 Heng Ong/05.jpg\r"
+}

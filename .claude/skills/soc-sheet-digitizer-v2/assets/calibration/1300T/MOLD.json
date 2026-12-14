@@ -1,0 +1,290 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "MOLD",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T13.MOLD.MOLD_CLOSE_BAR_1": [
+   32.0,
+   146.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_CLOSE_BAR_2": [
+   100.0,
+   146.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.BAR_PROTECT": [
+   166.0,
+   146.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.BAR_HIGH_P": [
+   234.0,
+   146.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_CLOSE_MM_S_1": [
+   32.0,
+   186.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_CLOSE_MM_S_2": [
+   100.0,
+   186.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.MM_S_PROTECT": [
+   166.0,
+   186.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MM_S_HIGH_P": [
+   234.0,
+   186.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_CLOSE_MM_1": [
+   76.0,
+   227.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_CLOSE_MM_2": [
+   144.0,
+   227.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.MM_PROTECT": [
+   212.0,
+   227.0,
+   62.0,
+   32.0
+  ],
+  "T13.MOLD.CLAMP_FORCE": [
+   676.0,
+   226.0,
+   72.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_PROTECT_TIME": [
+   676.0,
+   260.0,
+   72.0,
+   32.0
+  ],
+  "T13.MOLD.CLOSE_STAGES": [
+   730.0,
+   67.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.BAR_END": [
+   58.0,
+   423.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_OPEN_BAR_2": [
+   126.0,
+   423.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_OPEN_BAR_1": [
+   192.0,
+   423.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.BAR_RELEASE": [
+   258.0,
+   423.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MM_S_END": [
+   58.0,
+   462.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_OPEN_MM_S_2": [
+   126.0,
+   462.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_OPEN_MM_S_1": [
+   192.0,
+   462.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.MM_S_RELEASE": [
+   258.0,
+   462.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MM_END": [
+   34.0,
+   502.0,
+   68.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_OPEN_MM_2": [
+   104.0,
+   502.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MOLD_OPEN_MM_1": [
+   168.0,
+   502.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.MM_RELEASE": [
+   258.0,
+   502.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.MAX_CYCLE_TIME": [
+   672.0,
+   500.0,
+   76.0,
+   32.0
+  ],
+  "T13.MOLD.CYCLE_DELAY": [
+   672.0,
+   533.0,
+   76.0,
+   32.0
+  ],
+  "T13.MOLD.OPEN_STAGES": [
+   724.0,
+   346.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.EJECTOR_FORW_STAGES": [
+   718.0,
+   623.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.EJECTOR_FORW_END_BAR": [
+   40.0,
+   706.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.EJECTOR_FORW_END_MM_S": [
+   64.0,
+   745.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.EJECTOR_FORW_END_MM": [
+   64.0,
+   784.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.EJECTOR_MODE": [
+   594.0,
+   783.0,
+   148.0,
+   30.0
+  ],
+  "T13.MOLD.SHAKE_COUNTER": [
+   674.0,
+   818.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.FORWARD_DELAY": [
+   674.0,
+   851.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.EJECTOR_BACK_STAGES": [
+   716.0,
+   897.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.EJECTOR_BACK_END_BAR": [
+   60.0,
+   977.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.EJECTOR_BACK_END_MM_S": [
+   60.0,
+   1015.0,
+   64.0,
+   32.0
+  ],
+  "T13.MOLD.EJECTOR_BACK_END_MM": [
+   36.0,
+   1052.0,
+   66.0,
+   32.0
+  ],
+  "T13.MOLD.STEPFWDDELAY": [
+   674.0,
+   1035.0,
+   72.0,
+   30.0
+  ],
+  "T13.MOLD.BACKWARD_DELAY": [
+   674.0,
+   1070.0,
+   72.0,
+   30.0
+  ]
+ },
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:31",
+ "referencePhoto": "153/2026-12-09 SFM508285 Danny Nguyen/01.jpg\r"
+}

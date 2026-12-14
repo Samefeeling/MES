@@ -1,0 +1,200 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "850T",
+ "pageId": "PLASTICIZING",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T85.PLAST.SCREW_ROTATI_SEG": [
+   178.0,
+   188.0,
+   62.0,
+   34.0
+  ],
+  "T85.PLAST.SOFT_START_TIME": [
+   360.0,
+   193.0,
+   72.0,
+   32.0
+  ],
+  "T85.PLAST.SCREW_ROTATI_VALVE": [
+   130.0,
+   238.0,
+   118.0,
+   32.0
+  ],
+  "T85.PLAST.TORQUE": [
+   262.0,
+   240.0,
+   128.0,
+   32.0
+  ],
+  "T85.PLAST.BACK_PRESSUR_SEG": [
+   178.0,
+   334.0,
+   62.0,
+   34.0
+  ],
+  "T85.PLAST.BACK_PRESSUR_VALVE": [
+   130.0,
+   384.0,
+   118.0,
+   32.0
+  ],
+  "T85.PLAST.CONTROL": [
+   262.0,
+   384.0,
+   128.0,
+   32.0
+  ],
+  "T85.PLAST.CYLINDER": [
+   362.0,
+   328.0,
+   108.0,
+   42.0
+  ],
+  "T85.PLAST.SCREW_ROTATION_MIN_1_1": [
+   1046.0,
+   192.0,
+   82.0,
+   34.0
+  ],
+  "T85.PLAST.SCREW_ROTATION_MIN_1_2": [
+   932.0,
+   192.0,
+   96.0,
+   34.0
+  ],
+  "T85.PLAST.SCREW_ROTATION_MIN_1_3": [
+   824.0,
+   192.0,
+   96.0,
+   34.0
+  ],
+  "T85.PLAST.BACK_PRESSURE_MPA_1": [
+   1046.0,
+   330.0,
+   82.0,
+   34.0
+  ],
+  "T85.PLAST.BACK_PRESSURE_MPA_2": [
+   932.0,
+   330.0,
+   96.0,
+   34.0
+  ],
+  "T85.PLAST.BACK_PRESSURE_MPA_3": [
+   824.0,
+   330.0,
+   96.0,
+   34.0
+  ],
+  "T85.PLAST.SHOT_SIZE_MM_1": [
+   1032.0,
+   394.0,
+   98.0,
+   30.0
+  ],
+  "T85.PLAST.CHARGING_DELAY_3": [
+   18.0,
+   278.0,
+   90.0,
+   34.0
+  ],
+  "T85.PLAST.SPRUE_DECOMP_SPEED": [
+   400.0,
+   440.0,
+   58.0,
+   30.0
+  ],
+  "T85.PLAST.DECOMPRESSIO_STROKE": [
+   352.0,
+   482.0,
+   104.0,
+   30.0
+  ],
+  "T85.PLAST.MELT_DECOMP_SPEED": [
+   770.0,
+   440.0,
+   56.0,
+   30.0
+  ],
+  "T85.PLAST.DECOMPRESSIO_STROKE_2": [
+   724.0,
+   482.0,
+   98.0,
+   30.0
+  ],
+  "T85.PLAST.PLASTI_STOP_CONTROL": [
+   1072.0,
+   450.0,
+   98.0,
+   30.0
+  ],
+  "T85.PLAST.PLASTI_STOP_HUNT_START_SELECTION": [
+   934.0,
+   528.0,
+   114.0,
+   32.0
+  ],
+  "T85.PLAST.PLASTI_STOP_HUNT_START_SELECTION_2": [
+   1062.0,
+   527.0,
+   74.0,
+   30.0
+  ],
+  "T85.PLAST.HUNT_TIME": [
+   1062.0,
+   566.0,
+   74.0,
+   30.0
+  ],
+  "T85.PLAST.AUTO_FEED_SETTING": [
+   780.0,
+   562.0,
+   70.0,
+   34.0
+  ],
+  "T85.PLAST.PLASTI_STOP_NON_INJECT_ALARM": [
+   990.0,
+   616.0,
+   80.0,
+   32.0
+  ],
+  "T85.PLAST.PLASTI_STOP_NON_INJECT_ALARM_2": [
+   1082.0,
+   616.0,
+   52.0,
+   32.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the lit screen area inside the dark bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:26",
+ "referencePhoto": "85/2026-12-11 SFM508221 Heng Ong/07.jpg\r"
+}

@@ -1,0 +1,37 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "08_AIR_VALVE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {},
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:23:44",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/05.jpg"
+}

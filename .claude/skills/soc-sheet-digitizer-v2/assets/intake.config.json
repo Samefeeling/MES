@@ -1,0 +1,21 @@
+{
+ "_comment": "Unattended intake (scripts/soc_intake.py). MES_READ_FORMAT is what the MES running at the plant takes: v1 (read.json labels 'Dictionary label @ID', export-v1) until the plant MES build with read.json v2 support is deployed; change it only when that is confirmed on site, not because the repository has v2.",
+ "MES_READ_FORMAT": "v1",
+ "runBudgetMinutes": 24,
+ "minMinutesForBatch": 6,
+ "staleLockMinutes": 20,
+ "aliveSilentMinutes": 60,
+ "settleMinutes": 10,
+ "uploadGiveUpHours": 12,
+ "operatorGraceMinutes": 30,
+ "operatorFallbackHours": 12,
+ "maxBatchFailures": 3,
+ "retryBaseMinutes": 25,
+ "maxPhotoAttempts": 3,
+ "hydrateSeconds": 120,
+ "doctorEveryHours": 24,
+ "pendingShown": 10,
+ "noticesShown": 10,
+ "foreignLocks": ["~/SOC/_vision/.intake.lock"],
+ "shifts": {"Day": [7, 8], "Afternoon": [15, 8], "Night": [23, 8]}
+}

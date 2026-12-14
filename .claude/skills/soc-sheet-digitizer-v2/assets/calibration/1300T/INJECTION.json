@@ -1,0 +1,326 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "INJECTION",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T13.INJ.STAGE01.PRESSURE": [
+   316.0,
+   137.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE01.SPEED": [
+   316.0,
+   176.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE01.POSITION": [
+   294.0,
+   216.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE01.PRESSURE": [
+   318.0,
+   387.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE01.SPEED": [
+   318.0,
+   427.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE01.TIME": [
+   318.0,
+   466.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE02.PRESSURE": [
+   250.0,
+   137.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE02.SPEED": [
+   250.0,
+   176.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE02.POSITION": [
+   226.0,
+   216.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE02.PRESSURE": [
+   252.0,
+   387.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE02.SPEED": [
+   252.0,
+   427.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE02.TIME": [
+   252.0,
+   466.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE03.PRESSURE": [
+   184.0,
+   137.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE03.SPEED": [
+   184.0,
+   176.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE03.POSITION": [
+   158.0,
+   216.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE03.PRESSURE": [
+   186.0,
+   387.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE03.SPEED": [
+   186.0,
+   427.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE03.TIME": [
+   186.0,
+   466.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE04.PRESSURE": [
+   118.0,
+   137.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE04.SPEED": [
+   118.0,
+   176.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.STAGE04.POSITION": [
+   90.0,
+   216.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE04.PRESSURE": [
+   120.0,
+   387.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE04.SPEED": [
+   120.0,
+   427.0,
+   66.0,
+   32.0
+  ],
+  "T13.HOLD.STAGE04.TIME": [
+   120.0,
+   466.0,
+   66.0,
+   32.0
+  ],
+  "T13.INJ.INJECT_STAGES": [
+   622.0,
+   53.0,
+   72.0,
+   30.0
+  ],
+  "T13.INJ.DELAY_INJECT": [
+   698.0,
+   89.0,
+   72.0,
+   30.0
+  ],
+  "T13.INJ.INJECT_TIME": [
+   696.0,
+   197.0,
+   74.0,
+   32.0
+  ],
+  "T13.INJ.V_P_POSITION": [
+   694.0,
+   449.0,
+   74.0,
+   32.0
+  ],
+  "T13.INJ.SCREW_DIAMETER": [
+   570.0,
+   344.0,
+   74.0,
+   30.0
+  ],
+  "T13.INJ.VALVE_GATE_0_OPEN": [
+   612.0,
+   380.0,
+   28.0,
+   26.0
+  ],
+  "T13.INJ.VALVE_GATE_0_TIME": [
+   520.0,
+   410.0,
+   68.0,
+   28.0
+  ],
+  "T13.INJ.HOLD_STAGES": [
+   620.0,
+   307.0,
+   72.0,
+   30.0
+  ],
+  "T13.INJ.PLAST_STAGES": [
+   730.0,
+   603.0,
+   72.0,
+   30.0
+  ],
+  "T13.INJ.MM_S_DECOMP1": [
+   24.0,
+   681.0,
+   68.0,
+   32.0
+  ],
+  "T13.INJ.MM_S_DECOMP2": [
+   158.0,
+   681.0,
+   68.0,
+   32.0
+  ],
+  "T13.INJ.RPM_END": [
+   92.0,
+   717.0,
+   68.0,
+   32.0
+  ],
+  "T13.INJ.BAR_END": [
+   92.0,
+   751.0,
+   68.0,
+   32.0
+  ],
+  "T13.INJ.MM_DECOMP1": [
+   58.0,
+   786.0,
+   68.0,
+   32.0
+  ],
+  "T13.INJ.MM_END": [
+   126.0,
+   786.0,
+   70.0,
+   32.0
+  ],
+  "T13.INJ.MM_DECOMP2": [
+   194.0,
+   786.0,
+   70.0,
+   32.0
+  ],
+  "T13.INJ.COOLING_TIME": [
+   712.0,
+   643.0,
+   70.0,
+   32.0
+  ],
+  "T13.INJ.PLAST_DELAY": [
+   712.0,
+   677.0,
+   70.0,
+   32.0
+  ],
+  "T13.INJ.ZERO_BACKPRESS": [
+   614.0,
+   890.0,
+   144.0,
+   32.0
+  ],
+  "T13.INJ.USE_CHARGE_VELOCITY_RAMP": [
+   418.0,
+   924.0,
+   32.0,
+   30.0
+  ],
+  "T13.INJ.USE_BACKPRESSURE_RAMP": [
+   418.0,
+   956.0,
+   32.0,
+   30.0
+  ],
+  "T13.INJ.CUT_OFF_PRESSURE": [
+   22.0,
+   890.0,
+   32.0,
+   30.0
+  ],
+  "T13.INJ.SET": [
+   288.0,
+   889.0,
+   74.0,
+   32.0
+  ],
+  "T13.INJ.CUT_OFF_POSITION": [
+   288.0,
+   923.0,
+   74.0,
+   32.0
+  ]
+ },
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:31",
+ "referencePhoto": "153/2026-12-09 SFM508285 Danny Nguyen/04.jpg\r"
+}

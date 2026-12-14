@@ -1,0 +1,224 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1600T",
+ "pageId": "TEMP_MONITOR",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T16.TEMP.NHZ_SETVALUE": [
+   366.0,
+   207.0,
+   78.0,
+   26.0
+  ],
+  "T16.TEMP.NHZ_PRE_HEAT": [
+   504.0,
+   207.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.NHZ_LOW_ALM": [
+   608.0,
+   207.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.NHZ_HI_ALM": [
+   708.0,
+   207.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H1Z_SETVALUE": [
+   366.0,
+   235.0,
+   78.0,
+   26.0
+  ],
+  "T16.TEMP.H1Z_PRE_HEAT": [
+   504.0,
+   235.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H1Z_LOW_ALM": [
+   608.0,
+   235.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H1Z_HI_ALM": [
+   708.0,
+   235.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H2Z_SETVALUE": [
+   366.0,
+   261.0,
+   78.0,
+   26.0
+  ],
+  "T16.TEMP.H2Z_PRE_HEAT": [
+   504.0,
+   261.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H2Z_LOW_ALM": [
+   608.0,
+   261.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H2Z_HI_ALM": [
+   708.0,
+   261.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H3Z_SETVALUE": [
+   366.0,
+   287.0,
+   78.0,
+   26.0
+  ],
+  "T16.TEMP.H3Z_PRE_HEAT": [
+   504.0,
+   287.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H3Z_LOW_ALM": [
+   608.0,
+   287.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H3Z_HI_ALM": [
+   708.0,
+   287.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H4Z_SETVALUE": [
+   366.0,
+   313.0,
+   78.0,
+   26.0
+  ],
+  "T16.TEMP.H4Z_PRE_HEAT": [
+   504.0,
+   313.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H4Z_LOW_ALM": [
+   608.0,
+   313.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.H4Z_HI_ALM": [
+   708.0,
+   313.0,
+   70.0,
+   26.0
+  ],
+  "T16.TEMP.HEAT_SEL": [
+   264.0,
+   118.0,
+   52.0,
+   27.0
+  ],
+  "T16.TEMP.PRE_HEATSEL": [
+   542.0,
+   126.0,
+   56.0,
+   27.0
+  ],
+  "T16.TEMP.HYD_OIL_WARMING_UP": [
+   122.0,
+   542.0,
+   66.0,
+   27.0
+  ],
+  "T16.TEMP.TEMP_ALM": [
+   272.0,
+   542.0,
+   66.0,
+   27.0
+  ],
+  "T16.TEMP.V_V_OUT": [
+   360.0,
+   520.0,
+   104.0,
+   52.0
+  ],
+  "T16.TEMP.HEATING_SCHEDULE": [
+   582.0,
+   524.0,
+   474.0,
+   52.0
+  ],
+  "T16.TEMP.OPERATION_DLY": [
+   896.0,
+   674.0,
+   128.0,
+   25.0
+  ],
+  "T16.TEMP.SCREW_COLD_PREV": [
+   918.0,
+   649.0,
+   54.0,
+   25.0
+  ],
+  "T16.TEMP.FAN_1_2": [
+   216.0,
+   623.0,
+   196.0,
+   25.0
+  ],
+  "T16.TEMP.FAN_3_4": [
+   216.0,
+   647.0,
+   196.0,
+   25.0
+  ],
+  "T16.TEMP.FAN_5_6": [
+   216.0,
+   671.0,
+   196.0,
+   25.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "1 Go box top-left corner; 2 header frame top-right corner (where the title line turns down, right of T2/R2/R1 or 'Closed Loop'); 3 ALARM MONITOR tab bottom-right corner; 4 MOLD EJECTOR tab bottom-left corner",
+  "canvas": [
+   [
+    40.0,
+    50.0
+   ],
+   [
+    1147.5,
+    68.7
+   ],
+   [
+    956.0,
+    797.0
+   ],
+   [
+    160.0,
+    795.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:24",
+ "referencePhoto": "186/2026-12-10 SFM508124 Gabriel Mehana-Lee/04.jpg\r"
+}

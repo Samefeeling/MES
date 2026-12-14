@@ -1,0 +1,92 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "NOZZLE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T13.NOZ.FORWARD_FORCE": [
+   286.0,
+   745.0,
+   66.0,
+   32.0
+  ],
+  "T13.NOZ.FORWARD_VELOCITY": [
+   352.0,
+   745.0,
+   66.0,
+   32.0
+  ],
+  "T13.NOZ.FORCE_BUILD_UP_FORCE": [
+   286.0,
+   806.0,
+   66.0,
+   32.0
+  ],
+  "T13.NOZ.FORCE_BUILD_UP_VELOCITY": [
+   352.0,
+   806.0,
+   66.0,
+   32.0
+  ],
+  "T13.NOZ.FORCE_BUILD_UP_PRESSURE": [
+   416.0,
+   806.0,
+   70.0,
+   32.0
+  ],
+  "T13.NOZ.BACKWARD_FORCE": [
+   286.0,
+   1039.0,
+   66.0,
+   32.0
+  ],
+  "T13.NOZ.BACKWARD_VELOCITY": [
+   350.0,
+   1039.0,
+   66.0,
+   32.0
+  ],
+  "T13.NOZ.BACKWARD_TIME_S": [
+   478.0,
+   1039.0,
+   68.0,
+   32.0
+  ],
+  "T13.NOZ.NOZZLE_BACK_MODE_VELOCITY": [
+   284.0,
+   955.0,
+   132.0,
+   32.0
+  ]
+ },
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:32",
+ "referencePhoto": "153/2026-12-09 SFM508285 Danny Nguyen/06.jpg\r"
+}

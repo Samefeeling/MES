@@ -1,0 +1,86 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "1300T",
+ "pageId": "OPTION",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T13.OPT.DISABLE_BUZZER": [
+   36.0,
+   660.0,
+   30.0,
+   30.0
+  ],
+  "T13.OPT.BUZZER_ON_TIME": [
+   284.0,
+   696.0,
+   70.0,
+   32.0
+  ],
+  "T13.OPT.CHECK_PLAST_END_AT_AUTO_STAR": [
+   36.0,
+   736.0,
+   30.0,
+   30.0
+  ],
+  "T13.OPT.USE_DRY_CYCLE": [
+   36.0,
+   774.0,
+   30.0,
+   30.0
+  ],
+  "T13.OPT.USE_CONTINUE_EJECT_FWD_BWD_M": [
+   36.0,
+   812.0,
+   30.0,
+   30.0
+  ],
+  "T13.OPT.USE_CLOSE_HOLD_FOR_SPRING_MO": [
+   36.0,
+   850.0,
+   30.0,
+   30.0
+  ],
+  "T13.OPT.COMBINED_MOLD_OPEN_SETUP_MOD": [
+   36.0,
+   926.0,
+   30.0,
+   30.0
+  ],
+  "T13.OPT.EUROMAP70_INTERFACE": [
+   638.0,
+   660.0,
+   146.0,
+   32.0
+  ]
+ },
+ "screen": {
+  "width": 900,
+  "height": 1200
+ },
+ "landmarks": {
+  "rule": "1 title bar top-left corner; 2 title bar top-right corner; 3 bottom navigation bar (LS Mold Core ...) top edge at the right screen edge; 4 same top edge at the left screen edge (left of LS). Screen corners are under tape.",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    900.0,
+    0.0
+   ],
+   [
+    900.0,
+    1110.0
+   ],
+   [
+    0.0,
+    1110.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:33",
+ "referencePhoto": "153/2026-12-09 SFM508285 Danny Nguyen/07.jpg\r"
+}

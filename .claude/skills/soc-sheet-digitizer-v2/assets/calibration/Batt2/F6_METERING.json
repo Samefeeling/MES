@@ -1,0 +1,128 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "F6_METERING",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.METER.STROKE_MM_MODE": [
+   433.0,
+   160.0,
+   104.0,
+   36.0
+  ],
+  "B2.METER.SCR_SPEED_RPM_MODE": [
+   433.0,
+   196.0,
+   104.0,
+   36.0
+  ],
+  "B2.METER.BACKPRESS_BAR_MODE": [
+   433.0,
+   232.0,
+   104.0,
+   36.0
+  ],
+  "B2.METER.STROKE_MM_1": [
+   537.0,
+   160.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.SCR_SPEED_RPM_1": [
+   537.0,
+   196.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.BACKPRESS_BAR_1": [
+   537.0,
+   232.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.STROKE_MM_2": [
+   637.0,
+   160.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.SCR_SPEED_RPM_2": [
+   637.0,
+   196.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.BACKPRESS_BAR_2": [
+   637.0,
+   232.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.STROKE_MM_3": [
+   737.0,
+   160.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.SCR_SPEED_RPM_3": [
+   737.0,
+   196.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.BACKPRESS_BAR_3": [
+   737.0,
+   232.0,
+   100.0,
+   36.0
+  ],
+  "B2.METER.MAX_PRESS_BAR_1": [
+   537.0,
+   269.0,
+   98.0,
+   37.0
+  ],
+  "B2.METER.SPEED": [
+   1045.0,
+   124.0,
+   102.0,
+   36.0
+  ],
+  "B2.METER.STROKE_MM": [
+   1045.0,
+   160.0,
+   102.0,
+   34.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:35",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/03.jpg\r"
+}

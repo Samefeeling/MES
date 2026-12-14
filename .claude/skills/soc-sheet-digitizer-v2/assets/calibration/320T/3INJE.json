@@ -1,0 +1,278 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "320T",
+ "pageId": "3INJE",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "T32.INJEC.INJECT_1_PRES": [
+   356.0,
+   158.0,
+   122.0,
+   60.0
+  ],
+  "T32.INJEC.INJECT_1_SPD": [
+   520.0,
+   158.0,
+   122.0,
+   60.0
+  ],
+  "T32.INJEC.INJECT_1_END_POSN": [
+   870.0,
+   158.0,
+   184.0,
+   60.0
+  ],
+  "T32.INJEC.INJECT_2_PRES": [
+   356.0,
+   218.0,
+   122.0,
+   57.0
+  ],
+  "T32.INJEC.INJECT_2_SPD": [
+   520.0,
+   218.0,
+   122.0,
+   57.0
+  ],
+  "T32.INJEC.INJECT_2_END_POSN": [
+   870.0,
+   218.0,
+   184.0,
+   57.0
+  ],
+  "T32.INJEC.INJECT_3_PRES": [
+   356.0,
+   275.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.INJECT_3_SPD": [
+   520.0,
+   275.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.INJECT_3_END_POSN": [
+   870.0,
+   275.0,
+   184.0,
+   58.0
+  ],
+  "T32.INJEC.INJECT_4_PRES": [
+   356.0,
+   333.0,
+   122.0,
+   59.0
+  ],
+  "T32.INJEC.INJECT_4_SPD": [
+   520.0,
+   333.0,
+   122.0,
+   59.0
+  ],
+  "T32.INJEC.INJECT_4_TIME": [
+   676.0,
+   333.0,
+   172.0,
+   59.0
+  ],
+  "T32.INJEC.INJECT_4_END_POSN": [
+   870.0,
+   333.0,
+   184.0,
+   59.0
+  ],
+  "T32.INJEC.HOLD_1_PRES": [
+   356.0,
+   392.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_1_SPD": [
+   520.0,
+   392.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_1_TIME": [
+   676.0,
+   392.0,
+   172.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_2_PRES": [
+   356.0,
+   450.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_2_SPD": [
+   520.0,
+   450.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_2_TIME": [
+   676.0,
+   450.0,
+   172.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_3_PRES": [
+   356.0,
+   508.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_3_SPD": [
+   520.0,
+   508.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.HOLD_3_TIME": [
+   676.0,
+   508.0,
+   172.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_1_BACK": [
+   432.0,
+   388.0,
+   120.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_1_PRES": [
+   570.0,
+   388.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_1_SPD": [
+   706.0,
+   388.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_1_END_POSN": [
+   870.0,
+   388.0,
+   184.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_2_BACK": [
+   432.0,
+   446.0,
+   120.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_2_PRES": [
+   570.0,
+   446.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_2_SPD": [
+   706.0,
+   446.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.CHARGE_2_END_POSN": [
+   870.0,
+   446.0,
+   184.0,
+   58.0
+  ],
+  "T32.INJEC.SUCKBACK_PRES": [
+   570.0,
+   504.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.SUCKBACK_SPD": [
+   706.0,
+   504.0,
+   122.0,
+   58.0
+  ],
+  "T32.INJEC.SUCKBACK_END_POSN": [
+   870.0,
+   504.0,
+   184.0,
+   58.0
+  ],
+  "T32.INJEC.HLD_PRS_TRAN_PRES": [
+   432.0,
+   570.0,
+   44.0,
+   56.0
+  ],
+  "T32.INJEC.INJ_HI_SPD_PRES": [
+   432.0,
+   676.0,
+   32.0,
+   52.0
+  ],
+  "T32.INJEC.COOLING": [
+   442.0,
+   128.0,
+   148.0,
+   58.0
+  ],
+  "T32.INJEC.COOL_BEF_CHG": [
+   442.0,
+   186.0,
+   148.0,
+   58.0
+  ],
+  "T32.INJEC.SUCKBACK": [
+   442.0,
+   246.0,
+   148.0,
+   58.0
+  ],
+  "T32.INJEC.AUTO_PUR_CNT_BACK": [
+   430.0,
+   570.0,
+   116.0,
+   58.0
+  ],
+  "T32.INJEC.AUTO_PUR_TIM_BACK": [
+   430.0,
+   630.0,
+   116.0,
+   56.0
+  ]
+ },
+ "screen": {
+  "width": 1200,
+  "height": 900
+ },
+ "landmarks": {
+  "rule": "visible display corners: TL, TR, BR, BL of the dark LCD area inside the grey bezel",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1200.0,
+    0.0
+   ],
+   [
+    1200.0,
+    900.0
+   ],
+   [
+    0.0,
+    900.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:29",
+ "referencePhoto": "310/2026-12-10 SFM508453 Tony Lee/04.jpg\r"
+}

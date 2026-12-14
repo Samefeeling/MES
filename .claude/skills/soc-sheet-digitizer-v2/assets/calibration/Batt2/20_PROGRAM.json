@@ -1,0 +1,74 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "20_PROGRAM",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.PROG.MODE": [
+   50.0,
+   136.0,
+   85.0,
+   84.0
+  ],
+  "B2.PROG.ENTRY": [
+   1000.0,
+   178.0,
+   32.0,
+   28.0
+  ],
+  "B2.PROG.HEATERS_ON_OFF": [
+   30.0,
+   538.0,
+   26.0,
+   26.0
+  ],
+  "B2.PROG.TIMER_FUNKTI_HEATERS_RAISE_LOWER": [
+   30.0,
+   573.0,
+   26.0,
+   26.0
+  ],
+  "B2.PROG.TIMER_FUNKTI_HEATERS_RAISE_LOWER_2": [
+   572.0,
+   561.0,
+   95.0,
+   30.0
+  ],
+  "B2.PROG.OILHEATING_ON_OFF": [
+   30.0,
+   606.0,
+   26.0,
+   26.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:38",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/11.jpg\r"
+}

@@ -1,0 +1,212 @@
+{
+ "schema": "soc-calibration/1",
+ "press": "Batt2",
+ "pageId": "09_EASY_SETUP",
+ "templateVersion": "v1",
+ "blocks": [],
+ "cells": {
+  "B2.EASY.MOULD_PROT_S_MM": [
+   425.0,
+   82.0,
+   115.0,
+   30.0
+  ],
+  "B2.EASY.MOULD_PROT_P_BAR": [
+   665.0,
+   82.0,
+   58.0,
+   30.0
+  ],
+  "B2.EASY.MOULD_PROT_V": [
+   805.0,
+   82.0,
+   55.0,
+   30.0
+  ],
+  "B2.EASY.OPENING_S_MM": [
+   425.0,
+   113.0,
+   115.0,
+   30.0
+  ],
+  "B2.EASY.OPENING_P_BAR": [
+   665.0,
+   113.0,
+   58.0,
+   30.0
+  ],
+  "B2.EASY.OPENING_V": [
+   805.0,
+   113.0,
+   55.0,
+   30.0
+  ],
+  "B2.EASY.CLAMP_FORCE_F_KN_S_MM": [
+   425.0,
+   145.0,
+   115.0,
+   30.0
+  ],
+  "B2.EASY.EJECTOR_FORWARD_S_MM": [
+   425.0,
+   226.0,
+   115.0,
+   30.0
+  ],
+  "B2.EASY.EJECTOR_FORWARD_P_BAR": [
+   665.0,
+   226.0,
+   58.0,
+   30.0
+  ],
+  "B2.EASY.EJECTOR_FORWARD_V": [
+   805.0,
+   226.0,
+   55.0,
+   30.0
+  ],
+  "B2.EASY.EJECTOR_RETRACT_S_MM": [
+   425.0,
+   254.0,
+   115.0,
+   30.0
+  ],
+  "B2.EASY.EJECTOR_RETRACT_P_BAR": [
+   665.0,
+   254.0,
+   58.0,
+   30.0
+  ],
+  "B2.EASY.EJECTOR_RETRACT_V": [
+   805.0,
+   254.0,
+   55.0,
+   30.0
+  ],
+  "B2.EASY.START_S_MM": [
+   425.0,
+   285.0,
+   115.0,
+   30.0
+  ],
+  "B2.EASY.NOZZLE_FORWARD_S_MM": [
+   425.0,
+   360.0,
+   115.0,
+   32.0
+  ],
+  "B2.EASY.NOZZLE_FORWARD_P_BAR": [
+   665.0,
+   360.0,
+   58.0,
+   32.0
+  ],
+  "B2.EASY.NOZZLE_FORWARD_V": [
+   805.0,
+   360.0,
+   55.0,
+   32.0
+  ],
+  "B2.EASY.NOZZLE_RETRACT_S_MM": [
+   425.0,
+   393.0,
+   115.0,
+   32.0
+  ],
+  "B2.EASY.NOZZLE_RETRACT_P_BAR": [
+   665.0,
+   393.0,
+   58.0,
+   32.0
+  ],
+  "B2.EASY.NOZZLE_RETRACT_V": [
+   805.0,
+   393.0,
+   55.0,
+   32.0
+  ],
+  "B2.EASY.INJECTION_P_BAR": [
+   665.0,
+   471.0,
+   58.0,
+   30.0
+  ],
+  "B2.EASY.INJECTION_V_N_T": [
+   845.0,
+   471.0,
+   70.0,
+   30.0
+  ],
+  "B2.EASY.HOLD_PRESS_S_MM": [
+   425.0,
+   503.0,
+   115.0,
+   31.0
+  ],
+  "B2.EASY.HOLD_PRESS_P_BAR": [
+   665.0,
+   503.0,
+   58.0,
+   31.0
+  ],
+  "B2.EASY.HOLD_PRESS_V_N_T": [
+   845.0,
+   503.0,
+   70.0,
+   31.0
+  ],
+  "B2.EASY.METERING_S_MM": [
+   425.0,
+   535.0,
+   115.0,
+   31.0
+  ],
+  "B2.EASY.METERING_P_BAR": [
+   665.0,
+   535.0,
+   58.0,
+   31.0
+  ],
+  "B2.EASY.METERING_V_N_T": [
+   845.0,
+   535.0,
+   70.0,
+   31.0
+  ],
+  "B2.EASY.COOL_TIME_V_N_T": [
+   830.0,
+   566.0,
+   85.0,
+   31.0
+  ]
+ },
+ "screen": {
+  "width": 1280,
+  "height": 800
+ },
+ "landmarks": {
+  "rule": "visible display corners (blue screen area incl. the right icon column and the bottom F-key icon row, inside the black monitor frame); where the photo cuts the screen, register to this page's reference screen instead",
+  "canvas": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1280.0,
+    0.0
+   ],
+   [
+    1280.0,
+    800.0
+   ],
+   [
+    0.0,
+    800.0
+   ]
+  ]
+ },
+ "status": "checked",
+ "checkedBy": "Yueliang",
+ "checkedAt": "2026-12-14T15:02:35",
+ "referencePhoto": "280/2026-12-10 SFM508288 Miley West/06.jpg\r"
+}
