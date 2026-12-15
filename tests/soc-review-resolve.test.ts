@@ -61,3 +61,24 @@ describe('SOC review queue — resolving', () => {
     expect(reviewRemoveChanges(std(), item)).toEqual([{ key: 'Odd_Col', from: 5, to: null, reason: 'Review queue: removed' }]);
   });
 });
+
+describe('deviceMoveChanges (a device page read as the wrong device)', () => {
+  it('moves hot-runner zones to the same-numbered nozzle heaters and clears them on the hot runner', async () => {
+    const { deviceMoveChanges } = await import('../src/core/soc/review-resolve');
+    const { auxPages } = await import('../src/core/soc-layout');
+    const { applyChanges } = await import('../src/core/soc');
+    const L = (await import('../src/dal/soc-layouts.json')).default as never;
+    const std = { values: {}, ms: { 'DME > Zone 1 @AUX.DME.ZONE01': ['245', '°C'], 'DME > Zone 2 @AUX.DME.ZONE02': ['250', '°C'] } } as never;
+    const dme = auxPages(L, '850T', std, { today: '2026-12-15' }).find((a) => a.aux === 'dme')!;
+    const ch = deviceMoveChanges(std, dme.blocks, 'heat');
+    const after = applyChanges({ ...(std as object), title: 'T', die: '1', press: '850T', partNum: '', status: 'Provisional', revision: 1, product: '', equip: {}, basisRecord: '', sheetDate: '' } as never, ch);
+    const pages = auxPages(L, '850T', after as never, { today: '2026-12-15' });
+    const vals = (aux: string) =>
+      pages.find((a) => a.aux === aux)!.blocks.flatMap((b) => b.rows.flat()).filter((c) => c.kind === 'value' && c.value !== '').map((c) => (c.kind === 'value' ? [c.id, c.value] : []));
+    expect(vals('heat')).toEqual([
+      ['AUX.HEAT.NOZZLE01', '245'],
+      ['AUX.HEAT.NOZZLE02', '250'],
+    ]);
+    expect(vals('dme')).toEqual([]);
+  });
+});

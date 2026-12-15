@@ -150,7 +150,9 @@ python $S finalize $R --by "<name>"              # 7. close the snapshot
 - `validate` warns when a photo is not aligned, the page has no calibration,
   or the calibration is still `draft`. Those readings are not located by
   region (`location` unaligned / uncalibrated / draft on each reading): they
-  are candidates for review and never delivered without a person.
+  are candidates for review and never delivered without a person — unless
+  `reviewUnsureInMes` is on: then they go out marked unsure and the person
+  reviews them in the MES (see references/unattended.md).
 - Photos with no setting screen: `nonsetting $R 03.jpg 04.jpg --reason
   "defect photos"`. A batch of only such photos: then `nosettings $R`.
 - `photos $R` lists each photo's identity and status; `photos $R --refresh`
@@ -189,6 +191,14 @@ python $S finalize $R --by "<name>"              # 7. close the snapshot
 - **External controllers** (Eurotherm etc.): `page … DEVICE:HEAT`, the set
   value (lower line on a 2208L) as `AUX.HEAT.NOZZLEnn` by the number written
   beside the controller.
+- **Nozzle heater vs hot runner**: a single-loop controller box (Eurotherm,
+  one or a few separate boxes on the nozzle / beside the press) is a nozzle
+  heater, `DEVICE:HEAT` / `AUX.HEAT.NOZZLEnn` — on every press, 850T
+  included, even when its label says "hot runner". `DEVICE:DME` /
+  `AUX.DME.ZONEnn` only for a DME rack (DSS / DSA / SSA modules in one
+  frame, zone numbers on the rack). Not sure which: `unknown … --note
+  "device: heat or DME?"`, never a guess (the MES can move them, but a wrong
+  guess is delivered as fact).
 
 ## Calibrate a page (once per press page, from a clear photo)
 

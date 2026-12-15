@@ -56,7 +56,8 @@ another press's layout). `align 01.jpg --corners TLx,TLy,TRx,TRy,BRx,BRy,BLx,BLy
   fit: read on the whole photo without alignment. The readings stay candidates.
 - page not calibrated / draft: read on the straightened screen (or the whole
   photo). Never `calib set` / `calib check`: only a person calibrates. The
-  readings are kept as UNCALIBRATED candidates for review, not delivered.
+  readings are kept as UNCALIBRATED candidates for review: not delivered, or,
+  with `reviewUnsureInMes` on, delivered marked unsure for review in the MES.
 
 Write: `add 01.jpg ID=value ...` (`ID?=value --quality glare`, `ID! --quality
 cut off`; another unit than the template: `--unit`). Only IDs of that page; set
@@ -91,6 +92,15 @@ $I finish --run R --batch ID
 - exit 2 `blockers`: kept for review (conflicts, units, uncalibrated readings,
   unknown photos, template / dictionary changed, read.json already there …).
   Do not try to work around a blocker.
+- `reviewUnsureInMes: true` (assets/intake.config.json): uncalibrated / draft /
+  unaligned readings, a photo whose page was not identified, a unit other than
+  the template's and a conflict no longer block. The batch is delivered with
+  those boxes marked unsure (`record.uncertain`, the value as "uncertain"; a
+  conflict goes out with no value and every candidate in `record.conflicts`),
+  listed in `reviewInMes`, and a person reviews them on the MES SOC page.
+  Still blocking: a photo changed after reading, another template version or
+  dictionary, a job.json that does not match, read.json already there, and
+  the reading itself not finished (photos not done, boxes with no reason).
 - exit 4: a photo changed while reading: read the listed photos again
   (`start` again shows them in `todo`).
 - exit 1: fix what it says (e.g. a photo not done) and `finish` again.

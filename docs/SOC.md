@@ -124,6 +124,15 @@ standard's status and revision are in the die title's tooltip, not on the page.
   standard has one), valve gate controller (the full gate table, DEL / OPEN per
   gate, at least 4 gates or the die's gate count, so any gate can be filled in),
   nozzle heaters (three Eurotherm set points, not the dryer), robot cell.
+  **On every press by default** (12/2026): hot runner, air mould, valve gates
+  and nozzle heaters, empty until set; the robot cell on Batt1, Batt2, 1300T
+  and 1600T (`ROBOT_PRESSES`). A die that does not use one switches it off
+  (double-tap the tab in Edit). A press whose own screens have a hot-runner
+  page (Batt2) gets no DME page by default. A nozzle heater read with its
+  box ID (`AUX.HEAT.NOZZLEnn`) goes to its heater (before 12/2026 it fell to
+  the review queue). In Edit, a hot-runner page with values offers **These are
+  nozzle heaters — move to Nozzle heaters** (zone n → heater n) and the
+  nozzle-heater page the reverse, for a device read as the wrong one (850T).
 - **Each screen value shows once**, in the one box whose parameter ID it
   carries or maps to (see "One reading, one box, by ID"). The `more` topics in
   the layouts file are no longer used for placement.
@@ -145,8 +154,8 @@ standard's status and revision are in the die title's tooltip, not on the page.
   material instructions from other presses show too; other setup notes stay
   folded under "from other presses".
 - **Robot cell**: 1600T and Batt2 = KUKA, Batt1 = ABB (`robot.brand`); 1300T
-  from 2027-01-01 (`robot.from` in the layouts file — change it if the robot
-  arrives earlier).
+  too, by default from 12/2026 (`ROBOT_PRESSES` in `src/core/soc-layout.ts`;
+  `robot.from` in the layouts file still applies to other presses).
 - **Titles** don't repeat press, part or job: the header is "SOC · Die n" and
   the product; the screen bar names the machine.
 - Reading marks (uncertain, filled from history) stay in the tooltip; the
@@ -227,6 +236,40 @@ photo on its own (zoom), **Folder ↗** for the batch folder in SharePoint,
 layer (the SPFx shell's, z-index 2147483000): put on the page body it opened
 unseen beneath it (12/2026). The list is read when shown
 and kept two minutes (↻ reads it again). `src/core/soc/photo-history.ts`.
+Each item number is followed by the part's colour
+(`PMD_ProductDieColor.ActualColor`), e.g. `POPL01035 (Black)`.
+
+## Batches of this die (Photos tab)
+
+Each batch says what it is waiting for:
+
+- **Waiting** — no `read.json` in its folder yet: the photo reader on the
+  office PC (`soc_intake.py`, every 30 min) has not read it. After 3 h it
+  says so in amber: the reader stopped at a check or is not running.
+  Editing and saving the setting by hand does **not** close a batch.
+  **Close…** does (status `Rejected`, "Closed by …"): a reading that
+  arrives later is then not used. Use it when the setting was entered by
+  hand. A reading that is there is taken in within minutes.
+- **Taken in** — the reading changed the setting (background intake).
+- **Review N unsure ›** — the reading had values the reader was not sure of
+  (with `reviewUnsureInMes` on the PC: not on a checked calibration, page
+  not identified, another unit, a conflict between two photos). An unsure
+  value never replaces a set value by itself, and a conflict brings no
+  value, so the dialog lists each with what the setting has now and what
+  the photos showed: **Use** puts it into Edit (Save… keeps it), then
+  **Mark reviewed** (ReviewedBy = the person).
+
+A batch read late never undoes a hand edit saved after its photos were
+taken (`newerPhotoKeys`, `src/ui/soc-intake.ts`).
+`src/core/soc/unsure-review.ts`.
+
+## Changed in the latest SOC (Setting tab)
+
+Boxes the latest SOC changed against the one before are outlined blue (tap:
+the earlier value), each page tab carries how many changed there, and a
+line under the screens says when and by what (photos, edit, copy, restore).
+A box filled for the first time is not a change. Not shown in Edit (the
+edit's own changes are marked there). `src/core/soc/last-change.ts`.
 
 ## Photo reading — now local, later automatic
 

@@ -183,13 +183,17 @@ export function photoTakenAt(e: Pick<SocEvent, 'type' | 'reason'>): string {
   return /^Photos (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(e.reason)?.[1] ?? '';
 }
 
-/** Edit keys that photos newer than `takenAt` already set on this standard. */
+/** Edit keys already set on this standard by something newer than photos
+ *  taken at `takenAt`: newer photos, or a person's change saved after the
+ *  photos were taken (a batch read late never undoes a hand edit made
+ *  meanwhile). */
 export function newerPhotoKeys(events: readonly SocEvent[], socTitle: string, takenAt: string): Set<string> {
   const t = takenAt.replace('T', ' ').slice(0, 16);
   const out = new Set<string>();
   for (const e of events) {
-    const pt = photoTakenAt(e);
-    if (e.socTitle !== socTitle || !pt || pt <= t || e.state === 'Failed') continue;
+    if (e.socTitle !== socTitle || e.state === 'Failed') continue;
+    const when = e.type === 'AIRead' ? photoTakenAt(e) : (e.at ?? '').replace('T', ' ').slice(0, 16);
+    if (!when || when <= t) continue;
     for (const c of e.changes) out.add(c.key);
   }
   return out;

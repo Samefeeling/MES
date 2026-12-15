@@ -81,3 +81,31 @@ export function reviewMoveChanges(std: SocStandard, item: SocReviewItem, target:
 export function reviewRemoveChanges(std: SocStandard, item: SocReviewItem): SocChange[] {
   return [{ key: item.key, from: storedValue(std, item.key), to: null, reason: 'Review queue: removed' }];
 }
+
+/**
+ * A device page read as the wrong device: the hot-runner zones were really the
+ * die's nozzle heaters (850T, a Eurotherm read as DME zones) or the reverse.
+ * Every value on the page moves to the same-numbered box of the other device
+ * (zone n ↔ nozzle heater n, by box ID) and leaves the page it was on. An
+ * ordinary change: Edit → Save keeps it.
+ */
+export function deviceMoveChanges(std: Pick<SocStandard, 'values' | 'ms'>, blocks: readonly SocBlock[], to: 'heat' | 'dme'): SocChange[] {
+  const out: SocChange[] = [];
+  const cleared = new Set<string>();
+  for (const b of blocks)
+    for (const c of b.rows.flat()) {
+      if (c.kind !== 'value' || c.value === '' || !c.key) continue;
+      const n = /^AUX\.(?:DME\.ZONE|HEAT\.NOZZLE)(\d+)$/.exec(c.id ?? '')?.[1];
+      if (!n) continue;
+      for (const k of [c.key, ...(c.also ?? [])]) {
+        if (cleared.has(k)) continue;
+        const from = storedValue(std as SocStandard, k);
+        if (from === null || from === '') continue;
+        cleared.add(k);
+        out.push({ key: k, from, to: null });
+      }
+      const label = to === 'heat' ? `Nozzle heater ${Number(n)} @AUX.HEAT.NOZZLE${n}` : `Hot runner (DME) > Zone ${Number(n)} @AUX.DME.ZONE${n}`;
+      out.push({ key: 'ms:' + label, from: std.ms[label]?.[0] ?? null, to: c.value, msUnit: c.unit || '°C' });
+    }
+  return out;
+}

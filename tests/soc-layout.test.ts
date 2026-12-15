@@ -6,6 +6,12 @@ import { registryFor } from '../src/core/soc/parameter-registry';
 
 const layouts = layoutsJson as unknown as SocLayouts;
 
+/** A hot-runner (DME) page with a value on it: the default page, empty, does not count. */
+function dmeHolds(pages: ReturnType<typeof auxPages>): boolean {
+  const p = pages.find((a) => a.aux === 'dme');
+  return !!p && p.blocks.some((b) => b.rows.flat().some((c) => c.kind === 'value' && c.value !== ''));
+}
+
 function cells(blocks: ReturnType<typeof resolvePage>): Extract<SocCell, { kind: 'value' }>[] {
   return blocks.flatMap((b) => b.rows.flat()).filter((c): c is Extract<SocCell, { kind: 'value' }> => c.kind === 'value');
 }
@@ -198,10 +204,10 @@ describe('SOC devices beside the press', () => {
     expect(dmePage.left).toEqual(['Hot runner > DSS-15-02 single module mode']);
     // a slashed DME box, a Eurotherm or a "Hot runner" row of a sheet is no DME set point: 1-3 zones stay nozzle heaters
     for (const ms of [{ 'Hot runner > DME 1-12': ['/', '', 'slashed, not used'] }, { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'] }, { 'Hot runner > zone 1': ['170', 'C'] }]) {
-      expect(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms } as never, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }).some((a) => a.aux === 'dme')).toBe(false);
+      expect(dmeHolds(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms } as never, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }))).toBe(false);
     }
     // without controller values one zone is still a nozzle heater
-    expect(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms: {} }, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }).some((a) => a.aux === 'dme')).toBe(false);
+    expect(dmeHolds(auxPages(layouts, '1600T', { values: { HR_Zone1: 170 }, ms: {} }, { equip: { dme: { state: 'press', presses: ['1600T'] } }, today, dieZones: 1 }))).toBe(false);
   });
 
   it('puts Eurotherm set points on the nozzle heaters, one row per heater, a different reading kept apart', () => {
@@ -210,12 +216,13 @@ describe('SOC devices beside the press', () => {
     const a = heat({ HR_Zone1: 260, HR_Zone2: 230 }, { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'], 'Hot runner Eurotherm 2208L > controller 2 setpoint': ['230', 'C'], 'Monitor (actual) > Eurotherm 1 process': ['261', 'C'] });
     const rows = (p: typeof a) => p.blocks[0].rows.map((r) => [(r[0] as { text: string }).text, r[1].kind === 'value' ? r[1].value : '']);
     expect(rows(a)).toEqual([['Nozzle heater 1', '260'], ['Nozzle heater 2', '230'], ['Nozzle heater 3', '']]);
-    expect(auxPages(layouts, 'Batt1', { values: { HR_Zone1: 260, HR_Zone2: 230 }, ms: { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'] } } as never, { today, dieZones: 2 }).some((p) => p.aux === 'dme')).toBe(false);
+    expect(dmeHolds(auxPages(layouts, 'Batt1', { values: { HR_Zone1: 260, HR_Zone2: 230 }, ms: { 'Hot runner Eurotherm 2208L > controller 1 setpoint': ['260', 'C'] } } as never, { today, dieZones: 2 }))).toBe(false);
     const b = heat({ NozzleExt1: 235 }, { 'External controllers > Eurotherm 1': ['270'], 'External controllers > Eurotherm 2': ['235'] });
     expect(rows(b)).toEqual([['Nozzle heater 1', '235'], ['Eurotherm 1', '270'], ['Nozzle heater 2', '235'], ['Nozzle heater 3', '']]);
     expect(rows(heat({}, { 'Eurotherm 2208L controller > SP': ['310'] }))[0]).toEqual(['Nozzle heater 1', '310']);
     // the dryer's Eurotherm is no nozzle heater
-    expect(auxPages(layouts, 'Batt1', { values: {}, ms: { 'Auxiliary > Dryer DR-04 Eurotherm 2208L': ['75', 'C'] } } as never, { today }).some((p) => p.aux === 'heat')).toBe(false);
+    const dry = auxPages(layouts, 'Batt1', { values: {}, ms: { 'Auxiliary > Dryer DR-04 Eurotherm 2208L': ['75', 'C'] } } as never, { today }).find((p) => p.aux === 'heat')!;
+    expect(cells(dry.blocks).some((c) => c.value === '75')).toBe(false);
   });
 
   it('leaves the controller alarm tolerances out: they are not set per die', () => {
@@ -235,26 +242,46 @@ describe('SOC devices beside the press', () => {
     const ten = dme({ HR_Zone1: 240, HR_Zone2: 240, HR_Zone3: 240, HR_Zone4: 240, HR_Zone10: 235 })!;
     expect(ten.blocks[0].rows).toHaveLength(10);
     expect(dme({}, { dme: { state: 'press' } })!.blocks[0].rows).toHaveLength(6);
-    expect(dme({})).toBeUndefined();
+    // on every press by default, empty; a die that does not use it switches it off
+    expect(cells(dme({})!.blocks).every((c) => c.value === '')).toBe(true);
+    expect(dme({}, { on: { dme: false } })).toBeUndefined();
   });
 
   it('puts one to three heated zones on the nozzle-heater page, not a hot runner', () => {
     const pages = auxPages(layouts, '1600T', { values: { HR_Zone1: 220, HR_Zone2: 220, HR_Zone3: 220 }, ms: {} }, { today });
-    expect(pages.find((a) => a.aux === 'dme')).toBeUndefined();
+    expect(dmeHolds(pages)).toBe(false);
     const heat = pages.find((a) => a.aux === 'heat')!;
     const v = cells(heat.blocks).filter((c) => c.key.startsWith('HR_Zone'));
     expect(v.map((c) => [c.key, c.value])).toEqual([['HR_Zone1', '220'], ['HR_Zone2', '220'], ['HR_Zone3', '220']]);
     // the export says "hot runner", but every sheet of the die has 1–3 zones
     const fromOther = auxPages(layouts, '1300T', { values: {}, ms: {} }, { equip: { dme: { state: 'other', presses: ['1600T'] } }, today, dieZones: 3 });
-    expect(fromOther.find((a) => a.aux === 'dme')).toBeUndefined();
+    expect(dmeHolds(fromOther)).toBe(false);
     expect(fromOther.find((a) => a.aux === 'heat')).toBeDefined();
   });
 
-  it('shows the robot cell on 1600T, Batt1 and Batt2, and on 1300T from 2027', () => {
-    for (const p of ['1600T', 'Batt1', 'Batt2']) expect(robotOn(layouts, p, today)).toBe(true);
+  it('every press shows hot runner, air mould, valve gates and nozzle heaters by default; each can be switched off', () => {
+    for (const press of ['850T', '550T', '320T', '150T', '125T', '1600T']) {
+      const got = auxPages(layouts, press, { values: {}, ms: {} }, { today }).map((a) => a.aux);
+      expect(got.filter((a) => a !== 'robot')).toEqual(['dme', 'gas', 'vg', 'heat']);
+    }
+    const off = auxPages(layouts, '850T', { values: {}, ms: {} }, { equip: { on: { gas: false, vg: false } }, today }).map((a) => a.aux);
+    expect(off).toEqual(['dme', 'heat']);
+  });
+
+  it('a nozzle heater read with its box ID lands on the nozzle-heater page (850T), not in review', () => {
+    const pages = auxPages(layouts, '850T', { values: {}, ms: { 'Nozzle heater 1 @AUX.HEAT.NOZZLE01': ['245', '°C'], 'Nozzle heater 2 @AUX.HEAT.NOZZLE02': ['250', '°C'] } }, { today });
+    const heat = pages.find((a) => a.aux === 'heat')!;
+    expect(cells(heat.blocks).map((c) => [c.id, c.value])).toEqual([
+      ['AUX.HEAT.NOZZLE01', '245'],
+      ['AUX.HEAT.NOZZLE02', '250'],
+      ['AUX.HEAT.NOZZLE03', ''],
+    ]);
+    expect(dmeHolds(pages)).toBe(false);
+  });
+
+  it('shows the robot cell on 1600T, 1300T, Batt1 and Batt2 by default', () => {
+    for (const p of ['1600T', '1300T', 'Batt1', 'Batt2']) expect(robotOn(layouts, p, today)).toBe(true);
     expect(robotOn(layouts, '850T', today)).toBe(false);
-    expect(robotOn(layouts, '1300T', today)).toBe(false);
-    expect(robotOn(layouts, '1300T', '2027-01-01')).toBe(true);
     const view = { values: {}, ms: { 'Robot cell > Hot Gun': ['Disabled'] as [string], 'Robot cell > KUKA program': ['Postura2000 /R1/auto'] as [string] } };
     const robot = auxPages(layouts, 'Batt2', view, { today }).find((a) => a.aux === 'robot')!;
     const v = cells(robot.blocks);

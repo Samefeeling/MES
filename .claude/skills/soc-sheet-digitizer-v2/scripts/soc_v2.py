@@ -1166,11 +1166,34 @@ def cmd_export_v1(a, t) -> int:
     return 0
 
 
-def delivery_check(r: dict, t: dict, batch_dir: Path, fmt: str = "v1") -> dict:
+# What review_unsure turns from a blocker into an "unsure" mark that the MES
+# reviews: readings that are probably right but need a person's look. What
+# would make the delivered file itself wrong (photos changed after reading,
+# another template or dictionary, a job.json that does not match, a read.json
+# already there, a reading not finished) still blocks.
+UNSURE_KINDS = ("location", "page", "unit", "conflict")
+
+
+def delivery_check(r: dict, t: dict, batch_dir: Path, fmt: str = "v1", review_unsure: bool = False) -> dict:
     """Everything that must hold before a reading goes to the MES without a
     person. Returns blockers (any: no automatic delivery), stats and the
-    document that would be delivered."""
+    document that would be delivered.
+
+    review_unsure (intake.config.json reviewUnsureInMes): a reading not located
+    by a checked calibration, a photo whose page was not identified, a unit
+    other than the template's and two photos with different values (conflict)
+    no longer block: the box is delivered marked unsure (record.uncertain, the
+    value as "uncertain"; a conflict with no value, every candidate listed in
+    record.conflicts) and the MES puts it in front of a person. They are listed
+    in "review"."""
     b, stats = [], {}
+    review: list = []          # (kind, message, box IDs or None, photo or None)
+
+    def soft(kind: str, msg: str, cells=None, photo=None) -> None:
+        if review_unsure and kind in UNSURE_KINDS:
+            review.append((kind, msg, set(cells or ()), photo))
+        else:
+            b.append(msg)
     job = None
     try:
         job = read_json(batch_dir / "job.json")
@@ -1218,7 +1241,7 @@ def delivery_check(r: dict, t: dict, batch_dir: Path, fmt: str = "v1") -> dict:
     stats["photos"] = c
     for u in r.get("unknownPages", []):
         if not str(u.get("note", "")).lower().startswith("device:"):
-            b.append(f"{u['photo']}: page not identified ({u.get('note') or 'no note'})")
+            soft("page", f"{u['photo']}: page not identified ({u.get('note') or 'no note'})", photo=u["photo"])
     obs = active_obs(r)
     st = {"read": 0, "uncertain": 0, "unreadable": 0}
     for o in obs:
@@ -1229,14 +1252,14 @@ def delivery_check(r: dict, t: dict, batch_dir: Path, fmt: str = "v1") -> dict:
     conf = conflicts(r)
     stats["conflicts"] = len(conflicts(r, include_resolved=True))
     for cid, g in conf.items():
-        b.append(f"conflict {cid}: {_cand(g)}")
+        soft("conflict", f"conflict {cid}: {_cand(g)}", cells=[cid])
     boxes = boxes_of(m)
     for o in obs:
         cid = o.get("cellId", "")
         if cid in boxes and boxes[cid][1]["unit"] and o.get("unit") and o["unit"] != boxes[cid][1]["unit"]:
-            b.append(f"{cid}: unit {o['unit']!r} on the screen, template {boxes[cid][1]['unit']!r}")
+            soft("unit", f"{cid}: unit {o['unit']!r} on the screen, template {boxes[cid][1]['unit']!r}", cells=[cid])
     pages = {p["photo"]: p for p in r.get("pages", [])}
-    cand = {}
+    cand, cand_cells = {}, {}
     for o in obs:
         if o.get("cellId", "").startswith("AUX."):
             continue
@@ -1247,26 +1270,70 @@ def delivery_check(r: dict, t: dict, batch_dir: Path, fmt: str = "v1") -> dict:
             loc = "unaligned" if not e.get("corners") else ("uncalibrated" if not cal else ("checked" if cal.get("status") == "checked" else "draft"))
         if loc != "checked":
             cand.setdefault(loc, set()).add(o.get("photo"))
+            cand_cells.setdefault(loc, set()).add(o.get("cellId"))
     for loc, phs in cand.items():
-        b.append(f"readings not located by a checked calibration ({loc}: {', '.join(sorted(phs))}): candidates for review")
+        soft("location", f"readings not located by a checked calibration ({loc}: {', '.join(sorted(phs))}): candidates for review", cells=cand_cells[loc])
     for pid in sorted({p["pageId"] for p in r.get("pages", []) if not p["pageId"].startswith("DEVICE:")}):
         miss = unaccounted_boxes(r, m, pid)
         if miss:
             b.append(f"{pid}: {len(miss)} boxes with no reading and no reason ({', '.join(miss[:5])}{' …' if len(miss) > 5 else ''})")
     stats["unmapped"] = len(r.get("unmapped", []))
+    stats["unsure"] = len(review)
+    open_conf = bool(conf) and not review_unsure
     doc = None
     try:
         if fmt == "v1":
-            doc = to_v1(r, t, strict=True)
+            doc = to_v1(r, t, strict=not review_unsure)
+            if review:
+                mark_unsure_v1(doc, r, t, review)
             b += [f"v1 check: {e}" for e in verify_v1(r, doc, t)]
         elif fmt == "v2":
             doc = to_v2_delivery(r)
+            if review:
+                mark_unsure_v2(doc, review)
         else:
             b.append(f"MES_READ_FORMAT {fmt!r}: must be v1 or v2")
     except DeliveryError as e:
-        if not conf:
+        if not open_conf:
             b.append(str(e))
-    return {"ok": not b, "blockers": b, "stats": stats, "document": doc}
+    return {"ok": not b, "blockers": b, "stats": stats, "document": doc, "review": [x[1] for x in review]}
+
+
+def mark_unsure_v1(doc: dict, r: dict, t: dict, review: list) -> None:
+    """The boxes and photos review_unsure let through, marked for the MES:
+    each in record.uncertain with the reason, a box's value as "uncertain" (the
+    MES never lets an unsure value replace a setting without a person)."""
+    rec = doc["record"]
+    boxes = boxes_of(machine(t, r["machineId"]))
+    ms = rec["machine_specific"]
+    unc = rec.setdefault("uncertain", [])
+    have = {u.get("field") for u in unc}
+    for kind, msg, cells, photo in review:
+        for cid in sorted(cells):
+            label = (boxes[cid][1]["label"] if cid in boxes else cid) + " @" + cid
+            if label in ms:
+                cell = ms[label]
+                ms[label] = [cell[0] if cell else "", cell[1] if len(cell) > 1 else "", "uncertain"]
+            if "ms:" + label not in have:
+                unc.append({"field": "ms:" + label, "note": f"review in MES ({kind}): {msg}"})
+                have.add("ms:" + label)
+        if photo and "photo:" + photo not in have:
+            unc.append({"field": "photo:" + photo, "note": f"review in MES ({kind}): {msg}"})
+            have.add("photo:" + photo)
+    doc["reviewInMes"] = [x[1] for x in review]
+
+
+def mark_unsure_v2(doc: dict, review: list) -> None:
+    """v2: the readings of those boxes become "uncertain" with the reason as their quality."""
+    why = {}
+    for kind, msg, cells, _photo in review:
+        for cid in cells:
+            why.setdefault(cid, f"review in MES ({kind}): {msg}")
+    for o in doc["observations"]:
+        if o.get("cellId") in why and o.get("status") == "read":
+            o["status"] = "uncertain"
+            o["quality"] = why[o["cellId"]]
+    doc["reviewInMes"] = [x[1] for x in review]
 
 
 # ---------------------------------------------------------------- PMDSOC, work folder

@@ -51,6 +51,7 @@ import soc_v2 as v2  # noqa: E402
 
 DEFAULTS = {
     "MES_READ_FORMAT": None,          # v1 or v2: must be set (what the plant MES takes)
+    "reviewUnsureInMes": False,       # true: uncalibrated / unidentified page / unit / conflict go out marked unsure
     "runBudgetMinutes": 24,           # the next run starts 30 minutes after this one
     "minMinutesForBatch": 6,          # no new batch is started with less time left
     "staleLockMinutes": 20,           # heartbeat older than this and owner gone: stale
@@ -1007,7 +1008,7 @@ def deliver(s, c, t, run, b, d: Path, replace_by: str = None) -> dict:
     rp = d / "read.v2.json"
     r = v2.read_json(rp)
     fmt = c.get("MES_READ_FORMAT")
-    chk = v2.delivery_check(r, t, d, fmt)
+    chk = v2.delivery_check(r, t, d, fmt, review_unsure=bool(c.get("reviewUnsureInMes")))
     target = d / "read.json"
     if target.exists() and not replace_by:
         chk["blockers"].append("read.json already exists (delivered earlier): replacing it is a person's decision "
@@ -1043,8 +1044,11 @@ def deliver(s, c, t, run, b, d: Path, replace_by: str = None) -> dict:
     st["review"] = None
     st["failures"] = 0
     st.pop("nextRetryAt", None)
-    return {"delivered": True, "deliveryStatus": "LOCAL_WRITTEN", "format": fmt, "stats": chk["stats"],
-            "note": "written in the OneDrive folder; sync and MES intake are not confirmed by this tool"}
+    res = {"delivered": True, "deliveryStatus": "LOCAL_WRITTEN", "format": fmt, "stats": chk["stats"],
+           "note": "written in the OneDrive folder; sync and MES intake are not confirmed by this tool"}
+    if chk.get("review"):
+        res["reviewInMes"] = chk["review"]   # delivered marked unsure: a person reviews them in the MES
+    return res
 
 
 def c_finish(a, c):
@@ -1073,7 +1077,7 @@ def c_finish(a, c):
             sys.stdout.write(txt)
             return code
     res = deliver(s, c, t, a.run, b, d)
-    nxt = "MES takes read.json in on its beat" if res["delivered"] else "person: review the blockers"
+    nxt = ("MES takes read.json in on its beat" + (f"; {len(res['reviewInMes'])} marked unsure for review in the MES" if res.get("reviewInMes") else "")) if res["delivered"] else "person: review the blockers"
     batch_log(s, a.run, b, d, {"deliveryStatus": res["deliveryStatus"], "errorReason": "; ".join(res.get("blockers", []))[:400], "nextAction": nxt})
     run_entry(s, a.run)["batches"][b.get("batchId") or b["key"]].update(result=res["deliveryStatus"], blockers=res.get("blockers", [])[:6])
     save_state(s)
@@ -1099,10 +1103,10 @@ def c_validate_delivery(a, c):
     t = v2.load_templates(v2.ASSET)
     s = load_state()
     root, d, b = find_batch(a.batch, c, s, t)
-    chk = v2.delivery_check(v2.read_json(d / "read.v2.json"), t, d, c.get("MES_READ_FORMAT"))
+    chk = v2.delivery_check(v2.read_json(d / "read.v2.json"), t, d, c.get("MES_READ_FORMAT"), review_unsure=bool(c.get("reviewUnsureInMes")))
     if (d / "read.json").exists():
         chk["blockers"].append("read.json already exists")
-    out({"ok": not chk["blockers"], "blockers": chk["blockers"], "stats": chk["stats"]})
+    out({"ok": not chk["blockers"], "blockers": chk["blockers"], "stats": chk["stats"], "reviewInMes": chk.get("review", [])})
     return 0 if not chk["blockers"] else 2
 
 

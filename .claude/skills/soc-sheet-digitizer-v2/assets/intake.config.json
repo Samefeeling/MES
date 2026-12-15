@@ -1,6 +1,8 @@
 {
  "_comment": "Unattended intake (scripts/soc_intake.py). MES_READ_FORMAT is what the MES running at the plant takes: v1 (read.json labels 'Dictionary label @ID', export-v1) until the plant MES build with read.json v2 support is deployed; change it only when that is confirmed on site, not because the repository has v2.",
  "MES_READ_FORMAT": "v1",
+ "_reviewUnsureInMes": "true: a reading not located by a checked calibration, a photo whose page was not identified, a unit other than the template's and a conflict (two photos, two values) are delivered marked unsure and reviewed in the MES (SOC page, Photos tab) instead of blocking. Still blocking: photos changed after reading, template version or dictionary changed, job.json not matching, read.json already there.",
+ "reviewUnsureInMes": true,
  "runBudgetMinutes": 24,
  "minMinutesForBatch": 6,
  "staleLockMinutes": 20,

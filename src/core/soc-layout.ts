@@ -675,6 +675,8 @@ export function dmeSetPoint(view: SocView): boolean {
 
 /** Screen values read off a hot-runner (DME) controller. */
 const DME_MS = '^(\\[[^\\]]*\\] *)?(?!.*eurotherm)(Hot runner|DME|Dme Setting)';
+/** Device pages every press shows by default (the robot cell: presses with one, layouts.robot). */
+const DEFAULT_DEVICES: readonly SocDevice[] = ['dme', 'gas', 'vg', 'heat'];
 const ROBOT_ITEMS: Array<[string, string]> = [
   ['Setup Cell', 'Robot cell[^>]*> *(Robot cell[^>]* )?Setup Cell|Setup Cell|cell (no|number|program)'],
   ['Program', 'KUKA program|ABB program|RAPID|Robot[^>]*program'],
@@ -727,7 +729,11 @@ function has(view: SocView, col: string): boolean {
 }
 
 /** True when the robot page shows for this press on `today` (yyyy-mm-dd). */
+/** Presses whose screens show the robot cell by default (switched off per die when a die does not use it). */
+export const ROBOT_PRESSES: readonly string[] = ['Batt1', 'Batt2', '1300T', '1600T'];
+
 export function robotOn(layouts: SocLayouts, press: string, today: string, view?: SocView): boolean {
+  if (ROBOT_PRESSES.includes(press)) return true;
   const c = layouts.robot?.[press];
   if (!c || typeof c !== 'object') return false;
   if (!c.from || today >= c.from) return true;
@@ -754,13 +760,19 @@ export function auxPages(
 ): SocAuxPage[] {
   // the press's own boxes first: a value the press's template takes (by box
   // ID, column or its one legacy name) is never offered to a device
-  view = routeView(registryFor(layouts, press), view, layouts).device;
+  const reg = registryFor(layouts, press);
+  view = routeView(reg, view, layouts).device;
+  // a press whose own screens have a hot-runner page (Batt2): no DME page by default
+  const ownHr = reg.byCol.has('HR_Zone1');
   const r = new Resolver(view);
   const tab = (k: SocDevice, d: string): string => (layouts.aux?.[k] ?? d).replace(/\n/g, ' ');
   const out: SocAuxPage[] = [];
   const eq = opts.equip ?? {};
-  // a device added by hand always shows; one removed by hand never does
-  const show = (d: SocDevice, auto: boolean): boolean => eq.on?.[d] === true || (eq.on?.[d] !== false && auto);
+  // a device added by hand always shows; one removed by hand never does. Hot
+  // runner, air mould, valve gates and nozzle heaters are on every press's
+  // screens by default (empty until set), the robot cell on the presses that
+  // have one (layouts.robot): a die that does not use one switches it off.
+  const show = (d: SocDevice, auto: boolean): boolean => eq.on?.[d] === true || (eq.on?.[d] !== false && (auto || (DEFAULT_DEVICES.includes(d) && !(d === 'dme' && ownHr))));
   // hot runner
   let top = 0;
   for (let i = 1; i <= 12; i++) {
@@ -779,6 +791,14 @@ export function auxPages(
     ((zonesHere > 0 && zonesHere < HOT_RUNNER_MIN_ZONES) ||
       (zonesHere === 0 && opts.dieZones !== undefined && opts.dieZones > 0 && opts.dieZones < HOT_RUNNER_MIN_ZONES));
   const nozzleZones = nozzleOnly ? Math.max(top, 1) : 0;
+  if (nozzleOnly && eq.on?.dme === undefined && !ownHr) {
+    // the die's few heated zones are its nozzle heaters (below); the hot-runner
+    // page is still there by default, empty, for a DME the die may also use
+    const n = layouts.hr_slots ?? 6;
+    const rows: SocCell[][] = [];
+    for (let i = 1; i <= n; i++) rows.push([{ kind: 'label', text: `Zone ${i}` }, { ...(msCell(`Hot runner (DME) > Zone ${i}`, '', '°C') as Extract<SocCell, { kind: 'value' }>), id: auxId('DME', `ZONE${two(i)}`) }]);
+    out.push({ aux: 'dme', tab: tab('dme', 'HOT RUNNER (DME)'), blocks: [{ title: `Hot-runner controller (DME) · zones 1–${n}`, span: 12, rows, dev: 'dme' }] });
+  }
   if ((!nozzleOnly || eq.on?.dme === true) && show('dme', !!eq.dme || top > 0 || dmeSetPoint(view))) {
     const n = Math.max(layouts.hr_slots ?? 6, top);
     const rows: SocCell[][] = [];
@@ -845,14 +865,23 @@ export function auxPages(
     if (m && !euro.has(Number(m))) euro.set(Number(m), k);
   }
   const heatMs0 = r.msRows('External controllers|third nozzle').filter((row) => !/Dryer/i.test(row[1]));
-  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || euro.size > 0 || heatMs0.length > 0 || nozzleZones > 0;
+  // a reading that carries the nozzle heater's box ID (AUX.HEAT.NOZZLEnn) goes to that heater, first
+  const heatIds = new Map<number, string>();
+  for (const k of Object.keys(view.ms)) {
+    const m = /^AUX\.HEAT\.NOZZLE(\d+)$/.exec(idOfKey(k));
+    if (m && !MONITOR.test(k) && !r.used.has(k) && !heatIds.has(Number(m[1]))) heatIds.set(Number(m[1]), k);
+  }
+  const anyHeat = [1, 2, 3].some((i) => has(view, `NozzleExt${i}`)) || euro.size > 0 || heatMs0.length > 0 || nozzleZones > 0 || heatIds.size > 0;
   if (show('heat', anyHeat || (nozzleOnly && (!!eq.dme || eq.on?.dme === true)))) {
     const heat: SocCell[][] = [];
-    const n = Math.max(3, nozzleZones, ...euro.keys());
+    const n = Math.max(3, nozzleZones, ...euro.keys(), ...heatIds.keys());
     const esc = (k: string): string => '~^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$|°C';
     for (let i = 1; i <= n; i++) {
       const cands: Array<{ src: string; label: string; v: string; ms?: string }> = [];
-      if (i <= 3 && has(view, `NozzleExt${i}`)) cands.push({ src: `=NozzleExt${i}|°C`, label: `NozzleExt${i}`, v: fmt(view.values[`NozzleExt${i}`]) });
+      const hk = heatIds.get(i);
+      // by ID: the column of the same heater is checked against it in the cell (same value: one box; different: a conflict)
+      if (hk) cands.push({ src: `@${auxId('HEAT', `NOZZLE${two(i)}`)} =${i <= 3 ? `NozzleExt${i}` : `HR_Zone${i}`}|°C`, label: `Nozzle heater ${i}`, v: normMsValue(view.ms[hk])[0] ?? '', ms: hk });
+      if (!hk && i <= 3 && has(view, `NozzleExt${i}`)) cands.push({ src: `=NozzleExt${i}|°C`, label: `NozzleExt${i}`, v: fmt(view.values[`NozzleExt${i}`]) });
       if (i <= nozzleZones && has(view, `HR_Zone${i}`)) cands.push({ src: `=HR_Zone${i}|°C`, label: `Nozzle heater ${i} (sheet: zone ${i})`, v: fmt(view.values[`HR_Zone${i}`]) });
       if (i <= nozzleZones) {
         const zrx = new RegExp(ZONE_MS(i).slice(1).replace(/\|°C$/, ''), 'i');

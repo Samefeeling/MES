@@ -68,6 +68,7 @@ class Intake(unittest.TestCase):
                                                      "cells": {}, "status": "checked", "checkedBy": "test"}), encoding="utf-8")
         cfg = json.loads((SKILL / "assets" / "intake.config.json").read_text(encoding="utf-8"))
         cfg["foreignLocks"] = []
+        cfg["reviewUnsureInMes"] = False   # the strict rules; test_18 turns it on
         (self.tmp / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
         self.env = {**os.environ, "SOC_PMDSOC_ROOT": str(self.root), "SOC_INTAKE_HOME": str(self.tmp / "home"),
                     "SOC_V2_WORK": str(self.tmp / "work"), "SOC_V2_CAL_DIR": str(self.tmp / "cal"),
@@ -515,6 +516,72 @@ class Intake(unittest.TestCase):
         self.intake("end", "--run", run)
         r = self.intake("begin", code=1)
         self.assertIn("MES_READ_FORMAT", " ".join(r["problems"]))
+
+    # ------------------------------------------------------------ 18. reviewUnsureInMes
+    def unsure_on(self):
+        cfg = J(self.tmp / "config.json")
+        cfg["reviewUnsureInMes"] = True
+        (self.tmp / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+    def test_18_unsure_goes_to_the_mes_marked(self):
+        self.unsure_on()
+        # conflict: delivered with no value for the box, both candidates listed, marked unsure
+        d = self.batch("UC")
+        rp = d / "read.v2.json"
+        self.v2("new", d)
+        for ph in ("01.jpg", "02.jpg"):
+            self.v2("page", rp, ph, "MOLD_EJECTOR")
+        self.v2("add", rp, "01.jpg", "B1.MOLD.COUNT=5")
+        self.v2("add", rp, "02.jpg", "B1.MOLD.COUNT=9")
+        for ph in ("01.jpg", "02.jpg"):
+            self.v2("skip", rp, ph, "--rest", "--reason", "empty on screen")
+            self.v2("done", rp, ph)
+        self.v2("finalize", rp)
+        res = self.intake("deliver", "--batch", "B-UC")
+        self.assertTrue(res["delivered"], res)
+        self.assertTrue(any("conflict B1.MOLD.COUNT" in x for x in res["reviewInMes"]), res)
+        v1 = J(d / "read.json")
+        self.assertFalse([k for k in v1["record"]["machine_specific"] if k.endswith("@B1.MOLD.COUNT")])   # never picked
+        self.assertEqual(sorted(c["value"] for c in v1["record"]["conflicts"][0]["candidates"]), ["5", "9"])
+        self.assertTrue(any(u["field"].endswith("@B1.MOLD.COUNT") for u in v1["record"]["uncertain"]))
+        # uncalibrated page: delivered, its values marked uncertain
+        d = self.batch("UU")
+        run = self.begin()["runId"]
+        self.intake("start", "--run", run, "--batch", "B-UU")
+        for ph in ("01.jpg", "02.jpg"):
+            self.intake("checkpoint", "--run", run, "--batch", "B-UU", "--photo", ph, "--event", "start")
+            self.intake("v2", "--run", run, "--batch", "B-UU", "page", ph, "CORE")
+            self.intake("v2", "--run", run, "--batch", "B-UU", "align", ph, "--corners", CORNERS)
+            self.intake("v2", "--run", run, "--batch", "B-UU", "add", ph, "B1.CORE.1_IN_DELAY=.20")
+            self.intake("v2", "--run", run, "--batch", "B-UU", "skip", ph, "--rest", "--reason", "empty on screen")
+            self.intake("checkpoint", "--run", run, "--batch", "B-UU", "--photo", ph, "--event", "done")
+        res = self.intake("finish", "--run", run, "--batch", "B-UU")
+        self.assertTrue(res["delivered"], res)
+        self.intake("end", "--run", run)
+        v1 = J(d / "read.json")
+        k = next(k for k in v1["record"]["machine_specific"] if k.endswith("@B1.CORE.1_IN_DELAY"))
+        self.assertEqual(v1["record"]["machine_specific"][k][2], "uncertain")
+        self.assertTrue(any(u["field"] == "ms:" + k for u in v1["record"]["uncertain"]))
+
+    def test_19_unsure_switch_keeps_the_hard_blocks(self):
+        self.unsure_on()
+        # another template version still blocks
+        d = self.batch("TV")
+        run = self.begin()["runId"]
+        self.intake("start", "--run", run, "--batch", "B-TV")
+        self.read_vg(run, "B-TV", "01.jpg")
+        self.nonsetting(run, "B-TV", "02.jpg")
+        r = J(d / "read.v2.json")
+        r["templateVersion"] = "old"
+        (d / "read.v2.json").write_text(json.dumps(r), encoding="utf-8")
+        res = self.intake("finish", "--run", run, "--batch", "B-TV", code=2)
+        self.assertTrue(any("template version" in b for b in res["blockers"]), res)
+        self.assertFalse((d / "read.json").exists())
+        self.intake("end", "--run", run)
+        # a read.json already there is never replaced
+        d = self.full_delivery("TWICE")
+        res = self.intake("deliver", "--batch", "B-TWICE", code=2)
+        self.assertTrue(any("already exists" in b for b in res["blockers"]), res)
 
     def test_17_skill_frontmatter_is_valid_yaml(self):
         try:

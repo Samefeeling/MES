@@ -16,6 +16,8 @@ import {
   type SocEventType,
   type SocRecord,
   type SocInstruction,
+  type SocRead,
+  type SocReadResult,
   type SocStandard,
   type SocWeather,
   type SocWindow,
@@ -43,6 +45,7 @@ import {
   photoChecklist,
   pickSoc,
   processWindows,
+  readProposals,
   shiftStamp,
   socDiff,
   socDieKey,
@@ -53,8 +56,10 @@ import {
 import { type SocBlock, type SocCell, type SocLayouts, type SocRecordNote, type SocView, auxPages, carryOver, robotOn, unitOf } from '../core/soc-layout';
 import { screenModel as coreScreenModel } from '../core/soc/screen-model';
 import type { SocReviewItem } from '../core/soc/routing';
-import { boxChoices, choicesFor, reviewMoveChanges, reviewRemoveChanges } from '../core/soc/review-resolve';
+import { boxChoices, choicesFor, deviceMoveChanges, reviewMoveChanges, reviewRemoveChanges } from '../core/soc/review-resolve';
 import { socPhotoFilter, socPhotoLinks, stepPhoto, type SocPhotoLink, type SocPhotoScope } from '../core/soc/photo-history';
+import { lastChange, type SocLastChange } from '../core/soc/last-change';
+import { readingOfChoice, unsureItems, type SocUnsureCandidate, type SocUnsureItem } from '../core/soc/unsure-review';
 import { closeModal, escapeHtml, openModal } from './modal';
 import { toast } from './toast';
 import { isSupervisor } from './supervisor-auth';
@@ -124,6 +129,12 @@ interface State {
   photoScope: SocPhotoScope;
   /** The links last read, for `key` (scope and what it asked by); null while none. */
   photoLinks: { key: string; at: number; links: SocPhotoLink[] | null; failed: boolean; reading: boolean } | null;
+  /** Photos tab: the die's photo batches and, for the newest, their reading (read.json) when there is one. */
+  batches: { at: number; rows: SocRead[] | null; reads: Record<string, SocReadResult | null>; reading: boolean } | null;
+  /** PMD_ProductDieColor.ActualColor by part number (upper case). */
+  partColours: Record<string, string>;
+  /** What the latest SOC changed against the one before (highlighted on the screens). */
+  lastCh: SocLastChange | null;
 }
 
 let S: State | null = null;
@@ -192,6 +203,9 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     colour: '',
     photoScope: 'item',
     photoLinks: null,
+    batches: null,
+    partColours: {},
+    lastCh: null,
   };
   host.innerHTML = '<div class="soc"><div class="soc-loading">Loading SOC…</div></div>';
   if (isRetiredPress(route.press)) {
@@ -214,7 +228,8 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     dal.getWeatherNow?.().catch(() => null) ?? Promise.resolve(null),
     dal.whoAmI().catch(() => ({ name: '' })),
     dal.listDieMaster?.().catch(() => []) ?? Promise.resolve([]),
-    S.ctx?.colour || !S.route.part ? Promise.resolve([]) : dal.listProductDieColors?.().catch(() => []) ?? Promise.resolve([]),
+    // every part's colour: the header's, and the one after each item number in History's photo links
+    dal.listProductDieColors?.().catch(() => []) ?? Promise.resolve([]),
   ]).then(([ops, sups, w, me, dm, pdc]) => {
     if (!S) return;
     S.operators = (ops as Operator[]).filter((o) => o.active);
@@ -223,7 +238,9 @@ export async function renderSoc(dal: PmdDataLayer, host: HTMLElement, route: Soc
     S.spUser = (me as { name: string }).name;
     const die = (dm as Array<{ dieNumber: string; notes?: string }>).find((d) => socDieKey(d.dieNumber) === S!.route.die);
     S.legacyNotes = (die?.notes ?? '').split(/\r?\n/).filter((l) => l.trim());
-    const col = (pdc as Array<{ partNumber: string; name: string }>).find((c) => c.partNumber.trim().toUpperCase() === S!.route.part)?.name ?? '';
+    S.partColours = {};
+    for (const c of pdc as Array<{ partNumber: string; name: string }>) if (c.name) S.partColours[c.partNumber.trim().toUpperCase()] ??= c.name;
+    const col = S.ctx?.colour ? '' : (S.partColours[S.route.part] ?? '');
     if (col && !S.colour) {
       S.colour = col;
       if (!S.draft) paint();
@@ -264,6 +281,7 @@ async function load(): Promise<void> {
   const filled = shown ? completed(shown) : null;
   s.base = filled?.std ?? null;
   s.carry = filled?.from ?? {};
+  s.lastCh = s.choice.standard ? lastChange(bundle.events, s.choice.standard.title) : null;
   s.windows = processWindows(bundle.records, s.route.press, s.base ? [s.base.values] : []);
   s.draft = null;
   s.insDraft = null;
@@ -350,8 +368,8 @@ export function socTick(): void {
     await load();
     if (S !== s || s.sig === was) return;
     s.page = page;
+    s.batches = null;
     paint();
-    if (s.tab === 'photos') void paintBatches();
     toast('SOC updated', 'ok');
   })()
     .catch((e) => console.warn('[pmd] SOC background read failed:', e))
@@ -371,6 +389,7 @@ function paint(): void {
   wire();
   fitHmi(s.host);
   if (s.tab === 'history' && !s.viewRecord) void loadPhotoLinks();
+  if (s.tab === 'photos') void paintBatches();
 }
 
 /** Width the HMI grid is laid out at; narrower screens scale it down whole (never reflowed). */
@@ -576,6 +595,11 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
   let page = Math.min(s.page, all.length - 1);
   if (all[page].off) page = 0;
   const cur = all[page];
+  // the latest SOC's changes, page by page (not while editing, nor on a record from the search)
+  const lcOn = editable && !s.viewRecord && !s.draft && !!s.lastCh;
+  const lcN = all.map((t) => (lcOn && !t.off ? lastChanged(t.blocks()) : 0));
+  const lcTotal = lcN.reduce((a, b) => a + b, 0);
+  const lcWhat = s.lastCh ? { AIRead: 'photos', Adjust: 'edit', Setup: 'setup', CrossPress: 'copied from another press', Revert: 'restored', Approve: 'approval' }[s.lastCh.type as string] ?? s.lastCh.type : '';
   const name = L.machines?.[press]?.name ?? layout?.brand ?? press;
   return `<section class="soc-scr t-${escapeHtml(layout?.theme ?? 'paper')}" aria-label="${escapeHtml(press)} screens">
     <div class="soc-stitle"><span>${escapeHtml(cur.title)}</span><span class="soc-strec">${escapeHtml(name)}</span></div>
@@ -585,11 +609,39 @@ function screens(std: SocStandard | SocRecord, press: string, editable: boolean)
         (t, i) =>
           `<button type="button" data-page="${i}" class="${i === page ? 'on' : ''}${t.dev ? ' dev' : ''}${t.off ? ' off' : ''}"${
             own && t.device ? ` data-dev="${t.device}" title="Double-tap: ${t.off ? 'in use' : 'not used'} on this die"` : ''
-          }>${escapeHtml(t.label)}</button>`,
+          }>${escapeHtml(t.label)}${lcN[i] ? `<i class="soc-lcn" title="${lcN[i]} changed in the latest SOC">${lcN[i]}</i>` : ''}</button>`,
       )
-      .join('')}</nav></section>${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}${
+      .join('')}</nav></section>${devMoveHtml(own, cur.device, cur.off ? [] : cur.blocks())}${
+    lcTotal
+      ? `<p class="soc-mu soc-lc-key"><span class="soc-lc-sw"></span>${lcTotal} value${lcTotal === 1 ? '' : 's'} differ from the SOC before — changed in the latest SOC, ${escapeHtml(s.lastCh!.at)} (${escapeHtml(lcWhat)}${
+          s.lastCh!.by ? ' · ' + escapeHtml(s.lastCh!.by) : ''
+        }). Tap a highlighted box for its earlier value; the number on a page tab is how many changed there.</p>`
+      : ''
+  }${layout?.assumed && layout.pages.length ? '<p class="soc-mu">Screens assumed: no photo of this press\'s own screens.</p>' : ''}${
     layout?.template && !layout.template.verified ? `<p class="soc-mu soc-tpl">Screen template ${escapeHtml(layout.template.version)}: ${escapeHtml(layout.template.status)}.</p>` : ''
   }${review.length ? `<button type="button" class="soc-revq" data-revq>Review ${review.length} value${review.length === 1 ? '' : 's'} with no box on this press's template ›</button>` : ''}`;
+}
+
+/** Edit mode, hot-runner or nozzle-heater page with values: move them all to the other device (a device read as the wrong one). */
+function devMoveHtml(own: boolean, device: SocDeviceKey | undefined, blocks: SocBlock[]): string {
+  if (!own || !S!.draft || (device !== 'dme' && device !== 'heat')) return '';
+  const n = blocks.reduce((a, b) => a + b.rows.flat().filter((c) => c.kind === 'value' && c.value !== '' && /^AUX\.(DME\.ZONE|HEAT\.NOZZLE)\d+$/.test(c.id ?? '')).length, 0);
+  if (!n) return '';
+  const to = device === 'dme' ? 'heat' : 'dme';
+  return `<p class="soc-devmove"><button type="button" class="btn-ghost-big" data-devmove="${device}">${
+    to === 'heat' ? `These are nozzle heaters — move ${n} value${n === 1 ? '' : 's'} to Nozzle heaters` : `These are hot-runner zones — move ${n} value${n === 1 ? '' : 's'} to Hot runner`
+  }</button></p>`;
+}
+
+const fmtWas = (v: unknown): string => (v === null || v === undefined || v === '' ? 'empty' : String(v));
+
+/** Boxes of these blocks the latest SOC changed. */
+function lastChanged(blocks: SocBlock[]): number {
+  const lc = S!.lastCh;
+  if (!lc) return 0;
+  let n = 0;
+  for (const b of blocks) for (const c of b.rows.flat()) if (c.kind === 'value' && [c.key, ...(c.also ?? [])].some((k) => lc.from.has(k))) n++;
+  return n;
 }
 
 function blocksHtml(blocks: SocBlock[], editable: boolean): string {
@@ -609,6 +661,10 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
     if (inh) cls.push('inh');
     if (editing && c.key) cls.push('ed');
     if (c.conflict) cls.push('cf');
+    // changed by the latest SOC (not while editing: then the edit's own changes are marked)
+    const lcKey = own && !editing && s.lastCh ? [c.key, ...(c.also ?? [])].find((k) => s.lastCh!.from.has(k)) : undefined;
+    const lc = lcKey !== undefined ? `Changed in the latest SOC (${s.lastCh!.at}): was ${fmtWas(s.lastCh!.from.get(lcKey))}` : '';
+    if (lc) cls.push('lc');
     const note = !c.note
       ? ''
       : /^truncated$/i.test(c.note)
@@ -618,8 +674,8 @@ function blocksHtml(blocks: SocBlock[], editable: boolean): string {
           : c.note;
     const from = inh ? `Not on the latest photos — from the ${inh}` : '';
     const cf = c.conflict ? `Different values stored for this box (review): ${c.conflict.join(' / ')}` : '';
-    const tip = [c.id ?? '', c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : '', from, cf].filter(Boolean).join('\n');
-    return `class="${cls.join(' ')}"${c.id ? ` data-id="${escapeHtml(c.id)}"` : ''}${inh && !editing ? ` data-inh="${escapeHtml(from)}"` : ''}${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
+    const tip = [c.id ?? '', c.key ? labelOf(c.key) : '', c.flag ? `${c.flag[0]}: ${c.flag[1]}` : '', note, ch ? `was ${ch.from ?? '—'}` : '', lc, from, cf].filter(Boolean).join('\n');
+    return `class="${cls.join(' ')}"${c.id ? ` data-id="${escapeHtml(c.id)}"` : ''}${inh && !editing ? ` data-inh="${escapeHtml(from)}"` : ''}${lc ? ` data-lc="${escapeHtml(lc)}"` : ''}${editing && c.key ? ` data-k="${escapeHtml(c.key)}"${c.also?.length ? ` data-also="${escapeHtml(c.also.join('\n'))}"` : ''}` : ''} title="${escapeHtml(tip)}"`;
   };
   const cellHtml = (c: SocCell): string => {
     if (c.kind === 'empty' || c.kind === 'span') return '<td></td>';
@@ -797,6 +853,12 @@ function photoHistory(): string {
     ${list}`;
 }
 
+/** " (Black)": the part's ActualColor after its item number, so the batch is found by colour too. */
+function partColour(part: string): string {
+  const c = S!.partColours[part.trim().toUpperCase()];
+  return c ? ` (${c})` : '';
+}
+
 function photoLinkRow(l: SocPhotoLink, i: number): string {
   const s = S!;
   const bits = [
@@ -805,7 +867,7 @@ function photoLinkRow(l: SocPhotoLink, i: number): string {
     l.jobNumber,
     l.shift,
     l.setter,
-    l.partNum && s.photoScope !== 'job' ? l.partNum : '',
+    l.partNum && s.photoScope !== 'job' ? l.partNum + partColour(l.partNum) : '',
   ].filter(Boolean);
   const src = l.source === 'operator' ? 'operator 📷' : l.source === 'folder' ? 'folder' : l.source === 'manual' ? 'lookup page' : 'SOC';
   return `<li><button type="button" class="soc-link" data-photo-link="${i}" title="${escapeHtml(l.folder)}">📷 ${escapeHtml(bits.join(' · '))}${
@@ -994,7 +1056,6 @@ function wire(): void {
       s.tab = b.dataset.tab as Tab;
       s.viewRecord = null;
       paint();
-      if (s.tab === 'photos') void paintBatches();
     }),
   );
   all('[data-page]').forEach((b) =>
@@ -1019,9 +1080,24 @@ function wire(): void {
   );
   all('.ed[data-k]').forEach((td) => td.addEventListener('click', () => editCell(td.dataset.k!, td.dataset.also ? td.dataset.also.split('\n') : [])));
   all('[data-inh]').forEach((td) => td.addEventListener('click', () => toast(td.dataset.inh!)));
+  all('[data-lc]:not([data-inh])').forEach((td) => td.addEventListener('click', () => toast(td.dataset.lc!)));
   all('[data-si]').forEach((b) => b.addEventListener('click', () => editInstruction(Number(b.dataset.si))));
   q('[data-si-add]')?.addEventListener('click', () => editInstruction(-1));
   q('[data-revq]')?.addEventListener('click', () => openReviewQueue());
+  q('[data-devmove]')?.addEventListener('click', (ev) => {
+    const from = (ev.currentTarget as HTMLElement).dataset.devmove as 'dme' | 'heat';
+    const to = from === 'dme' ? 'heat' : 'dme';
+    const page = screenModel(s.draft!, s.route.press).aux.find((a) => a.aux === from);
+    if (!page || !s.draft) return;
+    const ch = deviceMoveChanges(s.draft, page.blocks, to);
+    if (!ch.length) return;
+    s.draft = applyChanges(s.draft, ch);
+    // the values are now on the other device's page: show it
+    const turnedOff = s.draft.equip?.on?.[to] === false;
+    if (turnedOff) s.draft = applyChanges(s.draft, [{ key: equipKey(to), from: 'No', to: 'Yes' }]);
+    toast(`Moved to ${SOC_DEVICE_NAMES[to]} — press Save… to keep it`);
+    paint();
+  });
   q('[data-edit]')?.addEventListener('click', () => {
     startEdit();
     paint();
@@ -1725,7 +1801,6 @@ async function addPhotos(files: FileList | null): Promise<void> {
     }
   }
   paint();
-  void paintBatches();
 }
 
 async function uploadPhotos(): Promise<void> {
@@ -1767,22 +1842,187 @@ async function uploadPhotos(): Promise<void> {
   } catch (e) {
     toast(`Photos not sent (kept here — try again): ${(e as Error).message}`, 'err');
   }
+  s.batches = null;
   paint();
-  void paintBatches();
 }
 
-async function paintBatches(): Promise<void> {
+/** A batch not read after this long is called overdue (the reader on the office PC runs every 30 min). */
+const BATCH_OVERDUE_MS = 3 * 3600_000;
+/** How many of the newest batches have their reading (read.json) opened, for its unsure values. */
+const BATCH_READ_LOOK = 8;
+/** The batch list is read again after this. */
+const BATCH_TTL_MS = 60_000;
+
+const autoTaken = (r: SocRead): boolean => r.status === 'Accepted' && (r.reviewedBy === 'auto' || r.reviewedBy.startsWith('auto:'));
+
+/** Batches of the die: what each is waiting for, what it brought, and the
+ *  unsure values the reading left for a person (reviewUnsureInMes). */
+async function paintBatches(force = false): Promise<void> {
   const s = S!;
-  const el = s.host.querySelector<HTMLElement>('[data-batches]');
-  if (!el || !s.dal.listSocReads) return;
+  const draw = (): void => {
+    const el = s.host.querySelector<HTMLElement>('[data-batches]');
+    if (el) el.innerHTML = batchesHtml();
+    wireBatches();
+  };
+  if (!s.dal.listSocReads) return;
+  const b = s.batches;
+  if (b && !force && (b.reading || Date.now() - b.at < BATCH_TTL_MS)) return draw();
+  s.batches = { at: Date.now(), rows: b?.rows ?? null, reads: b?.reads ?? {}, reading: true };
+  draw();
+  let rows: SocRead[] | null = null;
   try {
-    const rs = await s.dal.listSocReads({ die: s.route.die });
-    el.innerHTML = rs.length
-      ? `<ul>${rs.map((r) => `<li>${escapeHtml(r.takenAt.replace('T', ' ').slice(0, 16))} · ${escapeHtml(r.press)} · ${r.photoCount} photos · <b>${escapeHtml(r.status)}</b>${r.setter ? ' · ' + escapeHtml(r.setter) : ''}</li>`).join('')}</ul>`
-      : 'none yet';
+    rows = [...(await s.dal.listSocReads({ die: s.route.die }))].sort((x, y) => y.takenAt.localeCompare(x.takenAt));
   } catch {
-    el.textContent = '—';
+    rows = null;
   }
+  const reads: Record<string, SocReadResult | null> = {};
+  if (rows && s.dal.getSocReadResult) {
+    const look = rows.filter((r) => r.status === 'Waiting' || r.status === 'Read' || autoTaken(r)).slice(0, BATCH_READ_LOOK);
+    await Promise.all(
+      look.map(async (r) => {
+        reads[r.batchId] = await s.dal.getSocReadResult!(r).catch(() => null);
+      }),
+    );
+  }
+  if (S !== s) return;
+  s.batches = { at: Date.now(), rows, reads, reading: false };
+  if (s.tab === 'photos') draw();
+}
+
+function batchStatus(r: SocRead, read: SocReadResult | null | undefined): string {
+  const who = (x: string): string => (x && !x.startsWith('auto') ? ' by ' + escapeHtml(x) : '');
+  if (r.status === 'Rejected') return `<b>Closed</b>${who(r.reviewedBy)} — the reading is not used`;
+  const rev = r.reviewedBy && !r.reviewedBy.startsWith('auto') ? ` · reviewed by ${escapeHtml(r.reviewedBy)}` : '';
+  if (r.status === 'Accepted') return r.eventId ? `<b>Taken in</b>${rev}` : `<b>Read</b> — nothing new for the setting${rev}`;
+  if (read) return `<b>${escapeHtml(r.status)}</b> — the reading is there; the setting takes it in by itself within minutes`;
+  const age = Date.now() - new Date(r.takenAt).getTime();
+  const hrs = Math.floor(age / 3600_000);
+  return age > BATCH_OVERDUE_MS
+    ? `<b class="soc-bw-late">Waiting ${hrs} h</b> — no reading yet. The photo reader on the office PC has not returned it: it stopped at a check or is not running. Saving the setting by hand does not close it — <b>Close</b> it if the setting was entered by hand.`
+    : `<b>Waiting</b> — the photo reader on the office PC has not read it yet (it runs every 30 min).`;
+}
+
+function batchesHtml(): string {
+  const s = S!;
+  const b = s.batches;
+  if (!b || (!b.rows && b.reading)) return '…';
+  if (!b.rows) return 'Could not read the batches.';
+  if (!b.rows.length) return 'none yet';
+  return `<ul class="soc-batches">${b.rows
+    .map((r) => {
+      const read = b.reads[r.batchId];
+      const open = r.status === 'Waiting' || r.status === 'Read';
+      const items = read && autoTaken(r) ? unsureItems(read) : [];
+      const here = r.press === s.route.press;
+      const review = items.length
+        ? here
+          ? `<button type="button" class="btn-ghost-big soc-bunsure" data-bunsure="${escapeHtml(r.batchId)}">Review ${items.length} unsure ›</button>`
+          : `<span class="soc-bunsure-n">${items.length} unsure — review on ${escapeHtml(r.press)}</span>`
+        : '';
+      const close = open ? `<button type="button" class="btn-ghost-big" data-bclose="${escapeHtml(r.batchId)}" title="Stop waiting for this reading (e.g. the setting was entered by hand)">Close…</button>` : '';
+      return `<li class="soc-bline"><div>${escapeHtml(r.takenAt.replace('T', ' ').slice(0, 16))} · ${escapeHtml(r.press)} · ${r.photoCount} photos${
+        r.setter ? ' · ' + escapeHtml(r.setter) : ''
+      }${r.partNum ? ' · ' + escapeHtml(r.partNum + partColour(r.partNum)) : ''}</div><div class="soc-mu">${batchStatus(r, read)}</div>${review || close ? `<div class="soc-bact">${review}${close}</div>` : ''}</li>`;
+    })
+    .join('')}</ul>`;
+}
+
+function wireBatches(): void {
+  const s = S!;
+  const rows = s.batches?.rows ?? [];
+  s.host.querySelectorAll<HTMLButtonElement>('[data-bclose]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const r = rows.find((x) => x.batchId === btn.dataset.bclose);
+      if (!r || !s.dal.updateSocRead) return;
+      if (!confirm(`Close the ${r.takenAt.replace('T', ' ').slice(0, 16)} batch on ${r.press}?\n\nUse this when the setting was entered by hand. A reading that arrives later is then not applied. The photos stay in their folder and in History.`)) return;
+      btn.disabled = true;
+      try {
+        await s.dal.updateSocRead(r.batchId, { status: 'Rejected', reviewedBy: s.spUser || 'MES', reviewedAt: localIso(new Date()) });
+        toast('Batch closed', 'ok');
+        if (s.queue && r.press === s.route.press) {
+          if (r.status === 'Waiting') s.queue.waiting = Math.max(0, s.queue.waiting - 1);
+          else s.queue.read = Math.max(0, s.queue.read - 1);
+        }
+      } catch (e) {
+        toast(`Not closed: ${(e as Error).message}`, 'err');
+      }
+      s.batches = null;
+      paint();
+    }),
+  );
+  s.host.querySelectorAll<HTMLButtonElement>('[data-bunsure]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const r = rows.find((x) => x.batchId === btn.dataset.bunsure);
+      const read = r ? s.batches?.reads[r.batchId] : null;
+      if (r && read) openUnsureReview(r, read);
+    }),
+  );
+}
+
+/** The values a reading delivered as unsure: what the photos showed, what the
+ *  setting has now; the person picks (a change like any other: Save… keeps
+ *  it), then marks the batch reviewed. */
+function openUnsureReview(r: SocRead, read: SocReadResult): void {
+  const s = S!;
+  if (!s.base) return toast('No setting to compare with yet', 'warn');
+  const items = unsureItems(read);
+  const cur = s.draft ?? s.base;
+  const changesFor = (it: SocUnsureItem, c: SocUnsureCandidate): SocChange[] => readProposals(cur, readingOfChoice(read, it, c), s.layouts);
+  const fmt = (v: unknown): string => (v === null || v === undefined || v === '' ? '—' : escapeHtml(String(v)));
+  const rows = items
+    .map((it, i) => {
+      if (it.kind === 'photo')
+        return `<tr><td>Photo ${escapeHtml(it.label)}</td><td colspan="2">${escapeHtml(it.note || 'page not identified')} — open the batch folder in History to look at it</td></tr>`;
+      const per = it.candidates.map((c) => ({ c, ch: changesFor(it, c) }));
+      const now = per.find((p) => p.ch.length)?.ch[0]?.from ?? per.find((p) => !p.ch.length)?.c.value ?? '';
+      const btns = per
+        .map(({ c, ch }, j) =>
+          ch.length
+            ? `<button type="button" class="btn-ghost-big" data-un="${i}:${j}" title="${escapeHtml(c.photo ? 'read on ' + c.photo : '')}">Use ${escapeHtml(c.value)}${c.unit ? ' ' + escapeHtml(c.unit) : ''}</button>`
+            : `<span class="soc-un-same" title="The setting already has this value">${escapeHtml(c.value)}${c.unit ? ' ' + escapeHtml(c.unit) : ''} ✓ same</span>`,
+        )
+        .join(' ');
+      return `<tr><td>${escapeHtml(it.label)}${it.id ? `<div class="soc-mu">${escapeHtml(it.id)}</div>` : ''}</td><td>Now <b>${fmt(now)}</b><div class="soc-un-btns">${
+        btns || '<span class="soc-mu">no value on the photos</span>'
+      }</div></td><td>${it.kind === 'conflict' ? '<b>Two photos, two values.</b> ' : ''}${escapeHtml(it.note.replace(/^review in MES \(\w+\): /, ''))}</td></tr>`;
+    })
+    .join('');
+  const mc = openModal(`<div class="soc-modal soc-revq-m"><h3>Unsure values — ${escapeHtml(r.takenAt.replace('T', ' ').slice(0, 16))} · ${escapeHtml(r.press)}</h3>
+    <p class="soc-mu">The photo reader was not sure of these, so they did not replace the setting. For each, keep what the setting has now, or <b>Use</b> what the photos showed (a change like any other: press <b>Save…</b> afterwards). Then <b>Mark reviewed</b>.</p>
+    ${items.length ? `<table class="soc-chtab"><tr><th>Box</th><th>Setting · photos</th><th>Why unsure</th></tr>${rows}</table>` : '<p><b>Nothing unsure.</b></p>'}
+    <div class="soc-modal-btns"><button type="button" class="btn-ghost-big" data-x>Close</button><button type="button" class="btn-primary-big" data-done>Mark reviewed</button></div></div>`);
+  const leave = (): void => {
+    closeModal();
+    if (s.draft && socDiff(s.base!, s.draft).length) {
+      s.tab = 'setting';
+      toast('Press Save… to keep the values you chose', 'warn');
+    }
+    paint();
+  };
+  mc.querySelector('[data-x]')!.addEventListener('click', leave);
+  mc.querySelectorAll<HTMLButtonElement>('[data-un]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const [i, j] = btn.dataset.un!.split(':').map(Number);
+      const it = items[i];
+      const c = it?.candidates[j];
+      if (!it || !c) return;
+      if (!s.draft) startEdit();
+      s.draft = applyChanges(s.draft!, changesFor(it, c));
+      toast(`${it.label}: ${c.value}${c.unit ? ' ' + c.unit : ''} — press Save… to keep it`);
+      closeModal();
+      openUnsureReview(r, read);
+    }),
+  );
+  mc.querySelector('[data-done]')!.addEventListener('click', async () => {
+    try {
+      await s.dal.updateSocRead?.(r.batchId, { reviewedBy: s.spUser || 'MES', reviewedAt: localIso(new Date()) });
+      toast('Batch marked reviewed', 'ok');
+    } catch (e) {
+      toast(`Not marked: ${(e as Error).message}`, 'err');
+    }
+    s.batches = null;
+    leave();
+  });
 }
 
 /** Forget the page (route change). */

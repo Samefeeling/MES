@@ -953,7 +953,17 @@ export const PHOTO_CHECKLIST: Record<string, string[]> = {
 
 /** What to photograph on a press; `robot` adds the robot cell's setup screen. */
 export function photoChecklist(press: string, robot = false): string[] {
-  const list = PHOTO_CHECKLIST[press] ?? ['Every setting screen of the press', 'Hot runner (DME)'];
+  const base = PHOTO_CHECKLIST[press] ?? ['Every setting screen of the press', 'Hot runner (DME)'];
+  // the devices every press's SOC has a page for (when the die uses them)
+  const has = (rx: RegExp): boolean => base.some((l) => rx.test(l));
+  const list = base.concat(
+    [
+      has(/hot runner|DME/i) ? '' : 'Hot runner (DME), if used',
+      has(/gas|air ?mou?ld/i) ? '' : 'Air mould (gas), if used',
+      has(/valve gate/i) ? '' : 'Valve gate controller, if used',
+      has(/nozzle|eurotherm/i) ? '' : 'Nozzle heaters (Eurotherm), if used',
+    ].filter(Boolean),
+  );
   return robot ? list.concat(['Robot cell setup (PanelView)']) : list;
 }
 

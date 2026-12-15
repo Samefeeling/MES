@@ -7587,8 +7587,7 @@
    "panel": "KUKA robot cell (PanelView Plus 600)"
   },
   "1300T": {
-   "panel": "Robot cell",
-   "from": "2027-01-01"
+   "panel": "Robot cell"
   }
  },
  "hr_slots": 6,
