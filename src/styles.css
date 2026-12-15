@@ -2155,3 +2155,6 @@ form.soc-search input{flex:1;font-size:17px;padding:10px 12px;border-radius:10px
 .soc-chtab input[type=checkbox]{width:22px;height:22px}
 .soc-problems{color:#b91c1c;font-weight:700}
 .soc-imp{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:6px 14px 12px;margin:10px 0}
+
+/* Which commit this screen runs (src/main.ts ensureNav). */
+.build-tag{font-size:11px;font-weight:600;opacity:.7;letter-spacing:0;vertical-align:middle;font-variant-numeric:tabular-nums}

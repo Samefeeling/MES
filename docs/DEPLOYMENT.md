@@ -18,6 +18,15 @@ m365 login                        # once (device code; no app registration)
 npm run deploy                    # every release: build + upload to SiteAssets
 ```
 
+**Which code is live?** The top bar shows the build's git commit beside
+"MES" (e.g. `MES 3a594cf`; a trailing `+` means it was built with changes
+not committed). Hover it for the branch and build time; the same is in
+`SiteAssets/pmd/assets/version.json`. Compare it with the latest commit of
+the branch you meant to ship. `npm run deploy` prints the branch and commit
+it is shipping and **refuses a checkout that is behind its branch on
+GitHub** (`git pull` first; `DEPLOY_ALLOW_STALE=1` overrides) — deploying an
+old checkout over a newer build silently takes fixes off the iPads.
+
 Only re-deploy the `.sppkg` (back to IT) if you change the **web part shell
 itself** — full-screen behaviour, Graph token wiring, the asset folder path.
 Normal app iteration (UI, logic, field maps, KPIs) never touches it.

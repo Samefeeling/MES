@@ -229,7 +229,21 @@ function ensureNav(): void {
   // bar. Set from JS so the already-deployed SPFx shell (which bakes the
   // long title into its static HTML) shortens without an .sppkg rebuild.
   const pt = document.getElementById('pt');
-  if (pt) pt.textContent = 'MES';
+  if (pt) {
+    // The build's commit beside the title: which code this screen runs.
+    const commit = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : '';
+    const branch = typeof __BUILD_BRANCH__ === 'string' ? __BUILD_BRANCH__ : '';
+    const id = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : '';
+    const built = id && /^[0-9a-z]+$/.test(id) ? new Date(parseInt(id, 36)) : null;
+    pt.textContent = 'MES';
+    if (commit) {
+      const tag = document.createElement('small');
+      tag.className = 'build-tag';
+      tag.textContent = commit;
+      tag.title = `Build ${commit}${branch ? ` (${branch})` : ''}${built ? `, built ${built.toLocaleString('en-AU')}` : ''}`;
+      pt.append(' ', tag);
+    }
+  }
   const nav = document.querySelector('.top-nav');
   if (!nav) return;
   const sv = isSupervisor();

@@ -56,6 +56,37 @@ function builtFiles(dir = 'dist') {
     return entry.isDirectory() ? builtFiles(path) : [path];
   });
 }
+// Say which code is going live, and refuse a checkout that is behind its own
+// branch on GitHub: an old checkout deployed over a newer build silently
+// takes fixes off the iPads (it happened). DEPLOY_ALLOW_STALE=1 overrides.
+function git(args) {
+  try {
+    return execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+}
+{
+  const branch = git('rev-parse --abbrev-ref HEAD');
+  const commit = git('rev-parse --short HEAD');
+  if (commit) {
+    const dirty = git('status --porcelain --untracked-files=no') !== '';
+    console.log(`[deploy] Building from ${branch || '?'} @ ${commit}${dirty ? ' (with uncommitted changes)' : ''}`);
+    const upstream = git('rev-parse --abbrev-ref --symbolic-full-name @{u}');
+    if (upstream) {
+      git(`fetch --quiet ${upstream.replace('/', ' ')}`);
+      const behind = Number(git(`rev-list --count HEAD..${upstream}`) || 0);
+      if (behind > 0 && env.DEPLOY_ALLOW_STALE !== '1') {
+        console.error(
+          `[deploy] This checkout is ${behind} commit(s) behind ${upstream} — deploying it would put older code live.\n` +
+          `         Run: git pull   then: npm run deploy\n` +
+          `         (Set DEPLOY_ALLOW_STALE=1 to deploy it anyway.)`,
+        );
+        process.exit(1);
+      }
+    }
+  }
+}
 if (!existsSync('dist/assembly/assets/assembly.js')) throw new Error('Build Assembly before deploying MES.');
 // soc-seed.js is the memory backend's demo SOC data (real values): never uploaded.
 const files = builtFiles().filter(path => !path.endsWith('.map') && !path.endsWith('/soc-seed.js'));
