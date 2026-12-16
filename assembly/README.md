@@ -122,8 +122,9 @@ plan goes back the other way, into the `ASSY_Planning` list.
   week in full, order by order, against a shift's capacity — a week holds five
   working days, so the squares and the popup cover exactly the same window.
 
-  A day is worth **7.5 hours per person**: 07:00 to 15:30 is 8.5 hours on the
-  floor, less half an hour of morning tea and half an hour of lunch. Every
+  A day is worth **8 hours per person**: 07:00 to 15:30 is 8.5 hours on the
+  floor, less half an hour of lunch (tea breaks count as working time since
+  12/2026; before that it was 7.5 hours). Every
   duration on the board divides an order's remaining hours by that, so it is
   the one number to change if the shift changes — `PRODUCTIVE_HOURS_PER_PERSON`
   in `domain/assembly.ts`, derived from the clock so the two cannot drift.
@@ -561,7 +562,7 @@ date can never be mistaken for proof that production began.
 **`BookedHour` is what the day actually took**: from `ActualStartAt` — or 07:00
 on any day after the first, since there is no second Start production to press
 — to the moment the shift pressed Save entry, less the breaks, times the crew
-on it. It is capped at the shift's own 7.5 hours a head, so a form left open on
+on it. It is capped at the shift's own 8 hours a head, so a form left open on
 a bench until the evening cannot book more than the shift held. Support work
 has no clock: its hours are the ones the supervisor entered. This is the
 denominator of Efficiency on the KPI page; `crewSize × 7.5` is what the crew

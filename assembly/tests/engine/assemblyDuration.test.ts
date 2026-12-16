@@ -90,7 +90,7 @@ describe('assembly duration', () => {
 
 /**
  * The board's own Start Date: the due date less the work, counted back over
- * open days at 7.5 productive hours a person a day — and landing on the shift
+ * open days at 8 productive hours a person a day — and landing on the shift
  * clock, because a start nobody can be on the floor for is not a start.
  *
  * The due date's own shift is the last one the work may run on: finishing
@@ -138,13 +138,13 @@ describe('latestStart', () => {
   });
 
   it('puts part of a day at the hour it has to begin', () => {
-    // Three productive hours — 0.4 of a day — due Thursday 10 Sep. It has to
-    // be on the bench with three working hours of Thursday left, and the clock
-    // is what says when that is: a quarter of an hour before lunch, then the
-    // two and three quarters after it. Spread evenly across the shift instead
-    // the answer was 12:06, which is in the middle of lunch and leaves 2.75 h.
+    // 3.2 productive hours — 0.4 of a day — due Thursday 10 Sep. It has to
+    // be on the bench with 3.2 working hours of Thursday left, and the clock
+    // is what says when that is: twelve minutes before lunch, then the three
+    // hours after it. Spread evenly across the shift instead the answer would
+    // be 12:06, which is in the middle of lunch.
     const j = order(0.4 * PRODUCTIVE_HOURS_PER_PERSON);
-    expect(latestStart(j, 1, due(10))).toEqual(at(10, 11, 45));
+    expect(latestStart(j, 1, due(10))).toEqual(at(10, 11, 48));
   });
 
   it('never lands outside the shift, whatever the work comes to', () => {
@@ -163,8 +163,7 @@ describe('latestStart', () => {
 
   it('leaves an order with no work left until its due date closes', () => {
     const done = { ...order(20), remainingQty: 0, completedQty: 10 };
-    // The last moment work can be booked, which is when the crew stop rather
-    // than when they walk out — the quarter to four is putting the bench away.
-    expect(latestStart(done, 1, due(10))).toEqual(at(10, 15, 15));
+    // The last moment work can be booked: the end of the shift.
+    expect(latestStart(done, 1, due(10))).toEqual(at(10, 15, 30));
   });
 });

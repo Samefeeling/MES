@@ -11,7 +11,7 @@ import {
 } from '@/features/assembly/levelLoad';
 import { setFactoryCalendar } from '@/engine/assembly/dates';
 
-// Monday. Nine working days of 30 h — four people, 7.5 h each — from here.
+// Monday. Nine working days of 32 h — four people, 8 h each — from here.
 const TODAY = new Date('2026-09-14T07:00:00');
 const POOLS: CrewPool[] = [{ id: 'assy', name: 'Assembly crew', lines: ['ASSY'], people: 4 }];
 const at = (key: string, time = '00:00:00') => new Date(`${key}T${time}`);
@@ -72,12 +72,12 @@ const moved = (plan: ReturnType<typeof level>) =>
 
 describe('level loading', () => {
   // Three 15 h orders due Friday, none staffed: each is drawn on Thursday, which
-  // is 45 h against the 30 h the crew can work.
+  // is 45 h against the 32 h the crew can work — 13 h over.
   const three = () => [row('A', { due: '2026-09-18' }), row('B', { due: '2026-09-18' }), row('C', { due: '2026-09-18' })];
 
   it('moves what does not fit to the nearest day that has room, and only that', () => {
     const plan = level(three(), ['2026-09-17']);
-    expect(plan.before.hours).toBeCloseTo(15);
+    expect(plan.before.hours).toBeCloseTo(13);
     expect(plan.after.hours).toBe(0);
     // Two keep Thursday; the third goes to Wednesday — the day before, not after.
     expect(plan.moves).toHaveLength(1);
@@ -86,7 +86,7 @@ describe('level loading', () => {
   });
 
   it('never fills a day past the ceiling it was given', () => {
-    // At 80% a day holds 24 h: one 15 h order each.
+    // At 80% a day holds 25.6 h: one 15 h order each.
     const plan = level(three(), ['2026-09-17'], { ceiling: 0.8 });
     expect(new Set(plan.moves.map((m) => m.toDay)).size).toBe(2);
     expect(plan.after.hours).toBe(0);
@@ -99,7 +99,7 @@ describe('level loading', () => {
   });
 
   it('moves the order with the most slack, not the one due soonest', () => {
-    // Monday: 10 h staffed and two orders pinned there, 40 h against 30. Both can
+    // Monday: 10 h staffed and two orders pinned there, 40 h against 32. Both can
     // go to Tuesday; the one due next week is the one that yields.
     const rows = [
       row('CREW', { due: '2026-09-18', crewed: { '2026-09-14': 10 } }),
@@ -145,9 +145,9 @@ describe('level loading', () => {
       row('CREW', { due: '2026-09-18', crewed: { '2026-09-17': 20 } }),
       row('A', { due: '2026-09-18' }),
     ];
-    // 20 h staffed + 15 h waiting = 35 h on Thursday.
+    // 20 h staffed + 15 h waiting = 35 h on Thursday, 3 over 32.
     const plan = level(rows, ['2026-09-17']);
-    expect(plan.before.hours).toBeCloseTo(5);
+    expect(plan.before.hours).toBeCloseTo(3);
     expect(moved(plan)).toEqual({ A: '2026-09-16' });
     expect(plan.left.find((l) => l.jobId === 'CREW')).toMatchObject({ kind: 'fixed' });
   });
@@ -162,18 +162,18 @@ describe('level loading', () => {
 
   describe('a weekend picked for overtime', () => {
     it('levels onto it at the crews’ ordinary day, with overtime approved', () => {
-      // Friday 18th holds 45 h against 30; Saturday 19th is picked as well.
+      // Friday 18th holds 45 h against 32; Saturday 19th is picked as well.
       const rows = ['A', 'B', 'C'].map((id) => row(id, { due: '2026-09-21' }));
       const plan = level(rows, ['2026-09-18', '2026-09-19']);
-      expect(plan.before.hours).toBeCloseTo(15);
+      expect(plan.before.hours).toBeCloseTo(13);
       // The picked Saturday is preferred over the unpicked Thursday — and an
       // order due Monday may still run on it.
       expect(plan.moves).toHaveLength(1);
       expect(plan.moves[0]).toMatchObject({ toDay: '2026-09-19', overtime: true });
       expect(overtimeOf(plan)).toEqual({ [plan.moves[0].jobId]: true });
       expect(plan.after.hours).toBe(0);
-      // Room on the picked days counts the Saturday's 30 h.
-      expect(plan.room.before).toBeCloseTo(30);
+      // Room on the picked days counts the Saturday's 32 h.
+      expect(plan.room.before).toBeCloseTo(32);
     });
 
     it('fills an empty picked weekend with the next orders', () => {
@@ -243,7 +243,7 @@ describe('level loading', () => {
 
   describe('a picked day with room', () => {
     it('is where an over day sends its order first, ahead of a nearer day nobody picked', () => {
-      // Thursday is 15 h over; Monday was picked with it and is empty. Wednesday
+      // Thursday is 13 h over; Monday was picked with it and is empty. Wednesday
       // is nearer, but Monday is the day that was asked to take the work.
       const plan = level(three(), ['2026-09-14', '2026-09-17']);
       expect(plan.moves).toHaveLength(1);
@@ -263,18 +263,18 @@ describe('level loading', () => {
       ];
       const plan = level(rows, ['2026-09-14']);
       expect(plan.before.hours).toBe(0);
-      expect(plan.room.before).toBeCloseTo(30);
-      // Two 15 h orders fill Monday's 30 h: the two that come next.
+      expect(plan.room.before).toBeCloseTo(32);
+      // Two 15 h orders fit Monday's 32 h: the two that come next.
       expect(moved(plan)).toEqual({ A: '2026-09-14', B: '2026-09-14' });
       expect(plan.moves.every((m) => m.kind === 'fill')).toBe(true);
-      expect(plan.room.after).toBe(0);
+      expect(plan.room.after).toBeCloseTo(2);
       expect(plan.after.hours).toBe(0);
     });
 
     it('is left empty when filling is turned off', () => {
       const plan = level([row('A', { due: '2026-09-18' })], ['2026-09-14'], { fill: false });
       expect(plan.moves).toEqual([]);
-      expect(plan.room.before).toBeCloseTo(30);
+      expect(plan.room.before).toBeCloseTo(32);
     });
 
     it('takes an order off a day that is over before one that is nearer', () => {
@@ -293,10 +293,10 @@ describe('level loading', () => {
         row('BIG', { due: '2026-09-17' }),
         row('SMALL', { due: '2026-09-18', hours: 7.5 }),
       ];
-      // 10 h spare on Monday: the 15 h order does not fit, the 7.5 h one does.
+      // 12 h spare on Monday: the 15 h order does not fit, the 7.5 h one does.
       const plan = level(rows, ['2026-09-14']);
       expect(moved(plan)).toEqual({ SMALL: '2026-09-14' });
-      expect(plan.room.after).toBeCloseTo(2.5);
+      expect(plan.room.after).toBeCloseTo(4.5);
     });
 
     it('does not shuffle orders between days that were both picked', () => {
@@ -340,7 +340,7 @@ describe('level loading', () => {
     it('a bench’s block is its own orders, counted against the lane’s crew', () => {
       const plan = run('UPL_SOFTIE_FOAM');
       expect(plan.inScope).toBe(2);
-      expect(plan.before.hours).toBeCloseTo(15);
+      expect(plan.before.hours).toBeCloseTo(13);
       expect(plan.moves).toHaveLength(1);
       expect(['A', 'B']).toContain(plan.moves[0].jobId);
     });

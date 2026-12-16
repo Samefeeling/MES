@@ -384,7 +384,7 @@ describe('crew size and selection policy', () => {
   };
 
   it.each([
-    ['ASSY', 7.5, 1], ['ASSY', 7.51, 2], ['ASSY', 50, 2], ['ASSY', 50.01, 3],
+    ['ASSY', 8, 1], ['ASSY', 8.01, 2], ['ASSY', 50, 2], ['ASSY', 50.01, 3],
     ['TABLE', 1, 3], ['TABLE', 50, 3], ['TABLE', 75, 3],
   ] as const)('uses the preferred crew for %s with %s remaining hours', (line, hours, expected) => {
     const workers = ['A', 'B', 'C', 'D'].map((id) => person(id, [line]));

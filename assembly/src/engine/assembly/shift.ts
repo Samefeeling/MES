@@ -1,29 +1,29 @@
 /**
- * The working day on the clock: 07:00 to 15:30, less three breaks.
+ * The working day on the clock: 07:00 to 15:30, less lunch.
  *
  * Everything else on the board plans in *work*: an order needs 5.5 standard
- * hours, a person contributes 7.5 in a day, so the order takes 0.73 of a
+ * hours, a person contributes 8 in a day, so the order takes 0.69 of a
  * shift. That is the right unit to plan in and the wrong one to read off a
  * wall, because 0.73 of a shift is not 0.73 of a day and the floor works to a
  * clock. This module is the only place the two meet.
  *
- * The difference is not small and it is not linear. Spreading 7.5 hours of
+ * The difference is not small and it is not linear. Spreading 8 hours of
  * work evenly from midnight to midnight — which is what a fraction of a
  * calendar day means — put a bar that finishes mid-morning at a quarter past
  * seven, and the board printed that on the Start Date cell as if it were a
  * time somebody could turn up at. Spreading it evenly across 07:00–15:30 is
- * closer and still wrong: an order with two hours of work in it finishes at
- * 09:00, not 09:16, because the crew are on the floor for 8.5 hours and
- * working for 7.5 of them.
+ * closer and still wrong: an order with six hours of work in it finishes at
+ * 13:30, not 13:22, because the crew are on the floor for 8.5 hours and
+ * working for 8 of them.
  *
- * So work is laid into the shift's stretches in order, and the breaks are
- * stepped over:
+ * So work is laid into the shift's stretches in order, and lunch is stepped
+ * over:
  *
- *     07:00 ──────── 09:00  morning tea  09:15 ──────── 12:00
- *     lunch  12:30 ──────── 15:15  afternoon tea  15:30
+ *     07:00 ──────────────── 12:00  lunch  12:30 ──────────────── 15:30
  *
- * Two hours of work ends at 09:00. Two and a quarter ends at 09:30 — a
- * quarter of an hour of it was spent standing at the urn.
+ * Five hours of work ends at 12:00. Five and a half ends at 13:00. (Until
+ * 12/2026 morning tea 09:00–09:15 and afternoon tea 15:15–15:30 came off as
+ * well: a 7.5 h day. Tea breaks now count as working time: an 8 h day.)
  */
 
 import { SHIFT_END_HOUR, SHIFT_START_HOUR } from '@/domain/assembly';
@@ -43,17 +43,11 @@ export interface ShiftBreak {
 }
 
 /**
- * When the crew are not on the job, as the floor runs it.
- *
- * The afternoon one butts against the end of the shift: work stops at 15:15,
- * and the last quarter of an hour is putting the bench away. An order can
- * therefore finish at 15:15 but never at 15:30.
+ * When the crew are not on the job, as the floor runs it: lunch. Morning
+ * and afternoon tea are working time since 12/2026 (an 8 h day), so an order
+ * can finish at 15:30.
  */
-export const BREAKS: readonly ShiftBreak[] = [
-  { name: 'Morning tea', from: at(9), to: at(9, 15) },
-  { name: 'Lunch', from: at(12), to: at(12, 30) },
-  { name: 'Afternoon tea', from: at(15, 15), to: at(15, 30) },
-];
+export const BREAKS: readonly ShiftBreak[] = [{ name: 'Lunch', from: at(12), to: at(12, 30) }];
 
 /** 07:00 and 15:30, in minutes past midnight. */
 export const SHIFT_OPEN_MINUTE = at(SHIFT_START_HOUR);
@@ -86,7 +80,7 @@ function deriveSegments(): WorkSegment[] {
 export const WORK_SEGMENTS: readonly WorkSegment[] = deriveSegments();
 
 /**
- * Minutes of work in one person's day: **450**, which is the 7.5 hours the
+ * Minutes of work in one person's day: **480**, which is the 8 hours the
  * rest of the board plans with. A test holds the two together — change a
  * break and the arithmetic has to still land on the capacity every duration
  * on this board is divided by.
@@ -152,7 +146,7 @@ export function shiftClockAt(day: Date, fraction: number): Date {
 /** 07:00 on this day — where work starts when nothing has been done yet. */
 export const shiftOpensOn = (day: Date): Date => shiftClockAt(day, 0);
 
-/** 15:15 on this day — the last moment work can be booked to. */
+/** 15:30 on this day — the last moment work can be booked to. */
 export const shiftWorkEndsOn = (day: Date): Date => shiftClockAt(day, 1);
 
 /**
@@ -241,7 +235,7 @@ export function breakAt(instant: Date): ShiftBreak | null {
  * whichever breaks fell inside it.
  *
  * Both are read on the shift they fall in, so a start before 07:00 counts from
- * 07:00 and an end after 15:30 counts to 15:30: 7.5 hours is the most one
+ * 07:00 and an end after 15:30 counts to 15:30: 8 hours is the most one
  * person can be on the job in a day, and a form left open on a bench until the
  * evening must not be able to book more than the shift held. An end on a later
  * day than the start — the entry saved after midnight — is read as the close
@@ -270,7 +264,7 @@ export function workedMinutesBetween(from: Date, to: Date): number {
  * simply books more.
  *
  * This is the figure Efficiency is measured against, so it is deliberately
- * elapsed *work* and not an allowance: `crewSize × 7.5` says what the crew
+ * elapsed *work* and not an allowance: `crewSize × 8` says what the crew
  * could have given the order, and this says what it took.
  */
 export function bookedLabourHours(

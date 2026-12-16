@@ -152,7 +152,7 @@ export function runningOrdersByDay(
  *
  * A day column is the *shift*, 07:00 to 15:30 — not midnight to midnight. An
  * order that starts at seven starts at the left edge of its column and one
- * that finishes at 15:15 all but fills it; before and after, the position pins
+ * that finishes at 15:30 fills it; before and after, the position pins
  * to the column's edges rather than wandering into a night nobody works. The
  * fraction used to be the calendar one, which drew a bar starting at seven a
  * third of the way into its own day and left the mornings of the board empty.

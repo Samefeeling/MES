@@ -548,7 +548,7 @@ the same panel, puts the pins back as they were. Any one order can be handed
 back to the schedule from its detail with **Release**.
 
 **Capacity is the crews', as the banner reads it.** A day is over when the crew
-group serving the line is asked for more than it can work — people × 7.5 h — after
+group serving the line is asked for more than it can work — people × 8 h — after
 the hours of every other line that group serves. Orders are not moved to fill a
 day past 100% (90% and 80% are offered: 80% keeps every day green).
 
@@ -577,7 +577,7 @@ onto it.
 switch is turned on to plan overtime, so with it on every weekend day carries a
 load block of its own — hatched when empty, so it reads as a place work can go
 — and can be Ctrl-picked like any other. A picked weekend day is read at the
-crews' ordinary day (people × 7.5 h), and an order levelled onto it is listed
+crews' ordinary day (people × 8 h), and an order levelled onto it is listed
 with **weekend overtime** and written with weekend overtime approved, so it
 runs straight through the weekend as one block (`OT`); **Undo** takes the
 approval back with the start. An order is only put where its run follows the
@@ -781,28 +781,27 @@ single day elsewhere next week cost the order every day after it — five days
 of work covered two, and the Expect Date went blank while the crew were
 plainly not full.
 
-**The working day is 07:00 to 15:30, less three breaks**, and the board plans
-to the clock rather than to a fraction of a calendar day:
+**The working day is 07:00 to 15:30, less lunch** (since 12/2026 morning and
+afternoon tea count as working time; before that they came off too and the day
+was 7.5 hours), and the board plans to the clock rather than to a fraction of a
+calendar day:
 
 | | |
 | --- | --- |
-| 07:00 – 09:00 | two hours |
-| 09:00 – 09:15 | morning tea |
-| 09:15 – 12:00 | two and three quarters |
+| 07:00 – 12:00 | five hours |
 | 12:00 – 12:30 | lunch |
-| 12:30 – 15:15 | two and three quarters |
-| 15:15 – 15:30 | afternoon tea, and putting the bench away |
+| 12:30 – 15:30 | three hours |
 
-That is **450 minutes on the job**, which is the 7.5 hours every duration on
+That is **480 minutes on the job**, which is the 8 hours every duration on
 this board is divided by — a test holds the two together, because a break moved
 without the arithmetic following would have the board planning to a different
-day than it draws. Work is laid into those stretches in order and the breaks
-are stepped over: two hours of work ends at **09:00**, two and a quarter ends
-at **09:30**. A bar can finish at 15:15 and never at 15:30.
+day than it draws. Work is laid into those stretches in order and lunch is
+stepped over: five hours of work ends at **12:00**, five and a quarter ends
+at **12:45**. A bar can finish at 15:30.
 
 The same fraction means two different times depending on which end is asking.
-Two hours of work is *reached* at 09:00 and *resumes* at 09:15, so the order
-following it starts at 09:15 — nobody picks a job up during morning tea. Ends
+Five hours of work is *reached* at 12:00 and *resumes* at 12:30, so the order
+following it starts at 12:30 — nobody picks a job up during lunch. Ends
 ask one question of the clock and starts ask the other; mid-stretch they are
 the same moment, which is what a hand-over is.
 
@@ -811,11 +810,11 @@ bar sits where the work sits. They used to be midnight to midnight, which drew
 an order that starts at seven a third of the way into its own column and left
 every morning on the board empty.
 
-**A person's shift is 7.5 hours of continuous capacity, and orders queue into
+**A person's shift is 8 hours of continuous capacity, and orders queue into
 it back to back.** Somebody coming off an order at eleven picks the next one up
 at eleven; if that fills the day, the one after it starts tomorrow morning. Five
-orders totalling nineteen hours are one person's 7.5, 7.5 and 4 — and two
-people's 7.5 each today and 2 each tomorrow.
+orders totalling nineteen hours are one person's 8, 8 and 3 — and two
+people's 8 each today and 1.5 each tomorrow.
 
 The one thing charged whole is a **full** day: a person whose shift is entirely
 spoken for is not in this order at all that day. A day with two hours on it has

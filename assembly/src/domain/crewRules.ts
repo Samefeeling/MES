@@ -60,7 +60,7 @@ export const DEFAULT_CREW_RULES: CrewRules = {
   horizonDays: null,
   dueTiersDays: [14, 28, 56],
   sizeBands: [
-    { upToHours: 7.5, crew: 1 },
+    { upToHours: 8, crew: 1 },
     { upToHours: 50, crew: 2 },
     { upToHours: null, crew: 3 },
   ],

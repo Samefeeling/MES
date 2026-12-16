@@ -13,11 +13,11 @@ describe('temporary help on a completion', () => {
     expect(sum.people).toBe(2);
     expect(sum.tempNames).toEqual(['Kim', 'Sam']);
     expect(sum.tempHours).toBe(11.25);
-    // 2 × 7.5 h + 11.25 h.
-    expect(sum.hours).toBe(26.25);
-    expect(sum.efficiency).toBe(Math.round((30 / 26.25) * 100));
-    // Without them the same work reads 200%.
-    expect(completionSummary([done()]).efficiency).toBe(200);
+    // 2 × 8 h + 11.25 h.
+    expect(sum.hours).toBe(27.25);
+    expect(sum.efficiency).toBe(Math.round((30 / 27.25) * 100));
+    // Without them the same work reads 188% (30 Std h over 2 × 8 h).
+    expect(completionSummary([done()]).efficiency).toBe(188);
   });
 
   it('takes a temp’s head share off the roster people’s Std h', () => {
@@ -52,14 +52,14 @@ describe('a temp on several orders in a day', () => {
     d.map((x) => x.temps.find((t) => t.name === name)?.hours ?? 0);
 
   it('is one day, not a day per order', () => {
-    // Added to two orders with the dialog's 7.5 h on each: 15 h before.
+    // Added to two orders with the dialog's 8 h on each: 16 h before.
     const shared = shareTempDays([
-      done({ job: 'J1', temps: [{ name: 'Sam', hours: 7.5 }] }),
-      done({ job: 'J2', temps: [{ name: 'sam', hours: 7.5 }] }),
+      done({ job: 'J1', temps: [{ name: 'Sam', hours: 8 }] }),
+      done({ job: 'J2', temps: [{ name: 'sam', hours: 8 }] }),
     ]);
-    expect(hoursOf(shared, 'Sam')[0]).toBe(3.75);
-    expect(shared[1].temps[0].hours).toBe(3.75);
-    expect(completionSummary(shared).tempHours).toBe(7.5);
+    expect(hoursOf(shared, 'Sam')[0]).toBe(4);
+    expect(shared[1].temps[0].hours).toBe(4);
+    expect(completionSummary(shared).tempHours).toBe(8);
   });
 
   it('keeps hours typed per order that come to a day or less, and a single overtime entry', () => {

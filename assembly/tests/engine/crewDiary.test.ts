@@ -137,7 +137,7 @@ describe('a day already spoken for', () => {
   it('never charges one person more than a shift in a day', () => {
     // The rest of a part-used day IS offered to the next order now, so the
     // guard that matters is the other end: however many orders queue into a
-    // person's day, they are still only in it for 7.5 hours.
+    // person's day, they are still only in it for 8 hours.
     const jobs = [job('LATER', 0.2), job('BIG', 4), job('AFTER', 1)];
     const b = board(
       jobs,
@@ -329,7 +329,7 @@ describe('a day spent twice', () => {
 });
 
 /**
- * A person's shift is 7.5 hours of continuous capacity, and orders queue into
+ * A person's shift is 8 hours of continuous capacity, and orders queue into
  * it back to back — the rule the floor gave, in the floor's own numbers.
  *
  * It used to hold only at a seam: an order could pick up the rest of the day
@@ -338,7 +338,7 @@ describe('a day spent twice', () => {
  * altogether, finished a day later, and drew a hole over five and a half hours
  * nobody was using.
  */
-describe('a shift is 7.5 hours, and orders queue into it', () => {
+describe('a shift is 8 hours, and orders queue into it', () => {
   /** Standard hours, as the `job` helper's day-equivalents. */
   const hours = (h: number) => h / PRODUCTIVE_HOURS_PER_PERSON;
 
@@ -364,14 +364,14 @@ describe('a shift is 7.5 hours, and orders queue into it', () => {
       .sort();
   };
 
-  it('gives one person 7.5, 7.5 and 4 for nineteen hours of work', () => {
+  it('gives one person 8, 8 and 3 for nineteen hours of work', () => {
     const jobs = five();
     const b = board(jobs, Object.fromEntries(jobs.map((j) => [String(j.id), ['W0']])));
     expect(perDay(b)).toEqual([
-      ['2026-09-10', 7.5],
-      ['2026-09-11', 7.5],
+      ['2026-09-10', 8],
+      ['2026-09-11', 8],
       // The weekend is skipped whole; Monday takes what is left.
-      ['2026-09-14', 4],
+      ['2026-09-14', 3],
     ]);
     for (const j of jobs) expect(b.rowsByJob.get(String(j.id))!.uncoveredHours).toBe(0);
   });
@@ -379,10 +379,10 @@ describe('a shift is 7.5 hours, and orders queue into it', () => {
   it('and two people the same nineteen hours in two days', () => {
     const jobs = five();
     const b = board(jobs, Object.fromEntries(jobs.map((j) => [String(j.id), ['W0', 'W1']])));
-    // 15 h on the first day is 7.5 each; 4 h on the second is 2 each.
+    // 16 h on the first day is 8 each; 3 h on the second is 1.5 each.
     expect(perDay(b)).toEqual([
-      ['2026-09-10', 15],
-      ['2026-09-11', 4],
+      ['2026-09-10', 16],
+      ['2026-09-11', 3],
     ]);
   });
 
@@ -397,9 +397,9 @@ describe('a shift is 7.5 hours, and orders queue into it', () => {
     const monday = big.crewDays.find((d) => d.day === '2026-09-14');
 
     expect(monday).toBeDefined();
-    // Picks up where LITTLE left off, and takes the other five and a half.
+    // Picks up where LITTLE left off, and takes the other six.
     expect(monday!.from).toBeCloseTo(2 / PRODUCTIVE_HOURS_PER_PERSON, 6);
-    expect(monday!.hours).toBeCloseTo(5.5, 6);
+    expect(monday!.hours).toBeCloseTo(6, 6);
     // No hole, so nothing to explain and nothing to drag back together.
     expect(big.pauses).toEqual([]);
     expect(big.doubleBooked).toEqual([]);

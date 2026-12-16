@@ -17,7 +17,7 @@ export interface TempWorker {
 
 const TEMP_RE = /^(.*?)\s*\(\s*(\d+(?:\.\d+)?)\s*h?\s*\)$/i;
 
-/** `Name (7.5); Other (4)` — readable in the list as it stands. */
+/** `Name (8); Other (4)` — readable in the list as it stands. */
 export const formatTemps = (temps: readonly TempWorker[]): string =>
   temps
     .filter((t) => t.name.trim() && t.hours > 0)

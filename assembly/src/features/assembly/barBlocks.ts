@@ -47,7 +47,7 @@ export function barBlocks(
   /*
    * One run of work is one block, and two days running are one run.
    *
-   * On the clock a day ends at 15:15 and the next opens at 07:00, so spans
+   * On the clock a day ends at 15:30 and the next opens at 07:00, so spans
    * that used to meet at a shared midnight no longer meet at all — compared on
    * the instant alone, every multi-day bar would come apart into a block per
    * day. They are the same run when nothing open lies between them and neither

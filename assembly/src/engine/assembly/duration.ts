@@ -87,7 +87,7 @@ export function crewNeededFor(job: Job, days: number): number | null {
  * back hours like 18:23 and 23:40 — times when the assembly floor is empty and
  * nothing can start. Here the sum is the factory's: the work is
  * `Calculated_RemainingLaborHrs`, a day is worth `PRODUCTIVE_HOURS_PER_PERSON`
- * per person — 7.5, being 07:00 to 15:30 less morning tea and lunch — and the
+ * per person — 8, being 07:00 to 15:30 less lunch — and the
  * count runs back over open days only.
  *
  * The answer is a moment inside a shift, not a midnight: an order needing half

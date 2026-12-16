@@ -41,7 +41,7 @@ export const DEFAULT_ASSEMBLY_FIELDS = {
   epicorQty: "EpicorQty", epicorHours: "EpicorHours", epicorPartNum: "EpicorPartNum", epicorCompletedAt: "EpicorCompletedAt",
   // The part's description, written by the board from 23/11/2026; older rows have none.
   partDescription: "EpicorPartDescription",
-  // Temporary help and their hours on the order, `Name (7.5); Other (4)`; from 02/12/2026.
+  // Temporary help and their hours on the order, `Name (8); Other (4)`; from 02/12/2026.
   tempWorkers: "TempWorkers",
   completedBy: "CompletedBy", confirmedBy: "CompletionConfirmedBy", confirmedAt: "CompletionConfirmedAt",
 };

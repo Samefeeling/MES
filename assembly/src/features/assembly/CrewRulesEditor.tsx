@@ -231,7 +231,7 @@ export function CrewRulesEditor({ lines }: { lines: LineDef[] }) {
                   title="Add a band above the largest"
                   onClick={() => {
                     const top = bounded[bounded.length - 1]?.upToHours ?? 0;
-                    change({ sizeBands: cleanBands([...rules.sizeBands, { upToHours: top + 7.5, crew: open.crew }]) });
+                    change({ sizeBands: cleanBands([...rules.sizeBands, { upToHours: top + 8, crew: open.crew }]) });
                   }}
                 >
                   +

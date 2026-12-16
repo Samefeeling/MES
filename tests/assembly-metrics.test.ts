@@ -111,7 +111,7 @@ describe('efficiency', () => {
    */
   it('divides by the time the order took, not by the crew\u2019s whole day', () => {
     const agg = assemblyMetrics([day({ complete: 8, bookedHours: 4 })]);
-    expect(agg.crewHours).toBe(15);
+    expect(agg.crewHours).toBe(16);
     expect(agg.bookedHours).toBe(4);
     // 8 units at half an hour = 4 standard hours, in 4 booked hours.
     expect(efficiencyPct(agg)).toBe(100);
@@ -163,7 +163,7 @@ describe('efficiency', () => {
     const agg = assemblyMetrics([priced, unpriced]);
     expect(efficiencyPct(agg)).toBe(100);
     // The crew hours themselves are still reported: the time was spent.
-    expect(agg.crewHours).toBe(30);
+    expect(agg.crewHours).toBe(32);
     expect(agg.judgedHours).toBe(15);
   });
 
@@ -176,12 +176,12 @@ describe('output against plan', () => {
   /*
    * Assembly keeps no separate daily schedule, so the plan is what the people
    * who were actually on the order were capable of at its own standard. Two
-   * people for a day is 15 crew hours; at half an hour a unit the plan is 30.
+   * people for a day is 16 crew hours; at half an hour a unit the plan is 32.
    */
   it('is what came off the line over what the crew were planned to make', () => {
-    expect(plannedPct(assemblyMetrics([day({ output: 30 })]))).toBe(100);
-    expect(plannedPct(assemblyMetrics([day({ output: 24 })]))).toBe(80);
-    expect(assemblyMetrics([day({ output: 24 })]).plannedOutput).toBe(30);
+    expect(plannedPct(assemblyMetrics([day({ output: 32 })]))).toBe(100);
+    expect(plannedPct(assemblyMetrics([day({ output: 24 })]))).toBe(75);
+    expect(assemblyMetrics([day({ output: 24 })]).plannedOutput).toBe(32);
   });
 
   it('says nothing when the order carried no standard to plan against', () => {

@@ -9,7 +9,8 @@ const data: BarDragData = { jobId: 'A', startISO: at(8, 30).toISOString(), floor
 describe('the drop and its time guide', () => {
   it('uses the visible shift clock and skips a break', () => {
     expect(barDragLanding(data, 60)).toEqual(at(9, 30));
-    expect(barDragLanding(data, 35)).toEqual(at(9, 15));
+    // 11:30 plus 35 minutes is inside lunch, so it lands when lunch ends.
+    expect(barDragLanding({ ...data, startISO: at(11, 30).toISOString() }, 35)).toEqual(at(12, 30));
   });
   it('shows the original position for a movement too small to save', () => {
     const short = { ...data, startISO: at(8, 31).toISOString() };

@@ -11,7 +11,7 @@
  * - a day a payroll timesheet covers (its week is in a pay run): the direct
  *   hours attended (see `core/attendance`);
  * - any other day: the people the supervisor confirmed as finishing orders
- *   that day × 7.5 h — the estimate the page used before there were
+ *   that day × 8 h — the estimate the page used before there were
  *   timesheets.
  *
  * A bucket can mix the two; each point says which it rests on (`basis`).
@@ -94,7 +94,7 @@ export interface EffPoint {
   stdHours: number;
   /** Direct hours attended, on the days a timesheet covers. */
   timesheetHours: number;
-  /** People confirmed × 7.5 h, on the days none does. */
+  /** People confirmed × 8 h, on the days none does. */
   estimatedHours: number;
   /** Temporary help's own hours, confirmed on the completions — on any day, as no timesheet holds them. */
   tempHours: number;
@@ -193,7 +193,7 @@ export function efficiencySeries(
     }
     counted.push(d);
   }
-  // People × 7.5 h per `day|line`, a person on several lines that day divided
+  // People × 8 h per `day|line`, a person on several lines that day divided
   // between them (personLineHours: a line they are alone on at 100% first).
   const estimates = new Map<string, number>();
   for (const [key, hours] of personLineHours(counted, lineOfDone)) {
@@ -238,7 +238,7 @@ export function efficiencySeries(
 /**
  * One person's points: their share of the confirmed completions over their
  * direct hours on the days a timesheet covers (when their payroll id is
- * known), and 7.5 h for each day they are named on a completion otherwise.
+ * known), and 8 h for each day they are named on a completion otherwise.
  */
 export function personEfficiency(
   input: Pick<EfficiencyInputs, 'done' | 'attendance' | 'covered'>,

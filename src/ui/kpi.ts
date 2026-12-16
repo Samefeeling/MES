@@ -1,3 +1,4 @@
+import { PRODUCTIVE_HOURS_PER_PERSON as ASSEMBLY_DAY_H } from '../core/assembly-metrics';
 import type { AssemblyDataLayer } from '../types/assembly';
 import { assemblyFloorTotals, renderAssemblyKpi, type AssemblyFloorTotals } from './assembly-kpi';
 import { departmentTabs } from './kpi-nav';
@@ -1219,7 +1220,7 @@ function efficiencyOf(parts: {
  * The factory's Efficiency: PMD and Assembly together, as the ratio of their
  * sums — Σ standard hours earned ÷ Σ hours — so each weighs by its hours.
  * PMD's hours are its presses' run hours (R), Assembly's its people's direct
- * hours (timesheets, else people × 7.5 h); the two are different kinds of
+ * hours (timesheets, else people × 8 h); the two are different kinds of
  * hour, and the tile's tooltip says so. "—" while PMD's own Efficiency is
  * "—" (a run with no standard) or Assembly's figures are not in.
  */
@@ -1238,7 +1239,7 @@ function factoryTile(
   const title = [
     'PMD + Assembly: Σ standard hours ÷ Σ hours, the same days.',
     `PMD: ${tot.stdHours.toFixed(1)} std h in ${tot.runHrs.toFixed(1)} run hours${pmdEff === null ? ' (its Efficiency is — : a run with no standard)' : ''}.`,
-    `Assembly: ${f.stdHours.toFixed(1)} std h of confirmed completions in ${f.hours.toFixed(1)} h of people's direct hours${f.estimated ? ' (partly people × 7.5 h — no timesheet yet)' : ''}.`,
+    `Assembly: ${f.stdHours.toFixed(1)} std h of confirmed completions in ${f.hours.toFixed(1)} h of people's direct hours${f.estimated ? ` (partly people × ${ASSEMBLY_DAY_H} h — no timesheet yet)` : ''}.`,
     'PMD counts press run hours, Assembly people hours: each weighs by its hours.',
   ].join('\n');
   return stat(
@@ -4074,7 +4075,7 @@ function render(): void {
         <div><b>Reject 🟢🔴</b> = judged per shift: 🟢 up to ${REJECT_PER_SHIFT_MAX} rejects a shift, 🔴 above. Rows covering several shifts (machine, order, TOTAL) scale the allowance by the shifts they roll up, so a machine isn't red for three green shifts.</div>
         <div><b>Startup h</b> = hours in S blocks (warm-up). Counted separately from the D / C / I changeover columns.</div>
         <div><b>Efficiency*</b> = Σ (Good × hours per piece) ÷ Σ R hours. The saved CycleTime is preferred; the matching machine/job planning standard is a fallback. A running job with no finite standard makes the result unavailable (“—”), rather than lowering it. Exception: an Hstamp run with no standard is counted at 2 min a piece (the plant's default); the Efficiency tooltip says how many standard hours came from it. Percentages are calculated from unrounded totals, not averaged. Co-running job rows retain their own output and run time.</div>
-        <div><b>Factory eff.</b> = (PMD's standard hours + Assembly's) ÷ (PMD's run hours + Assembly's hours), over the same days — PMD's figures as Efficiency* above; Assembly's as the TOTAL of KPIs · Assembly (Std h of the confirmed completions ÷ people's direct hours from the timesheets, else people × 7.5 h; * when partly that estimate). A ratio of sums, so each side weighs by its hours. PMD's hours are press run hours and Assembly's people hours — different kinds of hour; read it as earned hours over hours used. "—" while PMD's Efficiency* is "—".</div>
+        <div><b>Factory eff.</b> = (PMD's standard hours + Assembly's) ÷ (PMD's run hours + Assembly's hours), over the same days — PMD's figures as Efficiency* above; Assembly's as the TOTAL of KPIs · Assembly (Std h of the confirmed completions ÷ people's direct hours from the timesheets, else people × ${ASSEMBLY_DAY_H} h; * when partly that estimate). A ratio of sums, so each side weighs by its hours. PMD's hours are press run hours and Assembly's people hours — different kinds of hour; read it as earned hours over hours used. "—" while PMD's Efficiency* is "—".</div>
         ${comparisonHelp}
         <div><b>Die / Colour / Insert h 🟢🟡🔴</b> = hours in D / C / I blocks vs standard = changeovers × (die 4 h · colour 0.5 h · insert 0.5 h); 🟢 ≤ std, 🟡 ≤ std + 0.5 h, 🔴 above. <b>One changeover per order</b> — a die change the sheet logged in two pieces earns one 4 h allowance, not two.</div>
         <div>Colour thresholds for Output / Yield / Efficiency are editable in the panel above. Shift sub-rows show each shift's contribution to the period total.</div>

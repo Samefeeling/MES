@@ -25,12 +25,12 @@ import type { AssemblyResult } from '../types/assembly';
 
 /**
  * Productive hours one person delivers in a day: the 07:00–15:30 shift less
- * morning tea and lunch. The board schedules with exactly this figure
+ * lunch (12/2026: 8 h; it was 7.5 h, morning tea off too). The board schedules with exactly this figure
  * (`PRODUCTIVE_HOURS_PER_PERSON` in `assembly/src/domain/assembly.ts`), so
  * measuring against it is measuring against the plan the floor was given.
  * Keep the two in step.
  */
-export const PRODUCTIVE_HOURS_PER_PERSON = 7.5;
+export const PRODUCTIVE_HOURS_PER_PERSON = 8;
 
 /**
  * Where each metric turns amber and red. Fixed rather than editable: PMD's
@@ -76,7 +76,7 @@ export interface AssemblyAgg {
    * support, which is work that produced nothing at all.
    */
   wipHours: number;
-  /** Crew hours the production rows had available, at 7.5 h a head a day. */
+  /** Crew hours the production rows had available, at 8 h a head a day. */
   crewHours: number;
   /**
    * Labour hours those rows actually took, from `BookedHour` — the board times
@@ -350,7 +350,7 @@ export function yieldPct(agg: AssemblyAgg): number | null {
  * Std h ÷ Booked h: what the finished units were worth at the order's own
  * standard, over the time the crew actually spent on them. 100% is a day that
  * went exactly to standard. It used to be measured against `crewHours` — the
- * crew's whole 7.5-hour day, whether or not they spent it on this order — so
+ * crew's whole 8-hour day, whether or not they spent it on this order — so
  * an order picked up for two hours read as a day of poor efficiency.
  */
 export function efficiencyPct(agg: AssemblyAgg): number | null {

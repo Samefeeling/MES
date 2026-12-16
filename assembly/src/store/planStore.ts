@@ -119,7 +119,7 @@ export interface ProductionEntry {
    * Labour hours this booking consumed: how long the crew were on the order
    * that day, times how many of them there were.
    *
-   * Measured rather than allowed — `crewSize × 7.5` is what the crew *could*
+   * Measured rather than allowed — `crewSize × 8` is what the crew *could*
    * have given the order, and this is what it took, which is what Efficiency
    * has to be divided by. See `bookedLabourHours` for where the clock starts
    * on a day that is not the order's first. Support work has no clock: the

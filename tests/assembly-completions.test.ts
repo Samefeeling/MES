@@ -35,8 +35,8 @@ describe('Epicor completions on KPIs · Assembly', () => {
       row({ id: '3', job: 'J3', line: 'Table', day: '2026-11-18', epicor: epicor({ hours: 7.5, people: ['Ana'] }) }),
     ]);
     const sum = completionSummary(done);
-    // Ana 17th, Bo 17th, Ana 18th: 22.5 h over three person-days.
-    expect(sum).toMatchObject({ personDays: 3, perPersonDay: 7.5, efficiency: 100 });
+    // Ana 17th, Bo 17th, Ana 18th: 22.5 h over three 8 h person-days.
+    expect(sum).toMatchObject({ personDays: 3, perPersonDay: 7.5, efficiency: 94 });
     const lines = completionsByLine(done, ['Table', 'Assembly']);
     expect(lines.map((l) => [l.line, l.summary.orders, l.summary.personDays])).toEqual([
       ['Table', 1, 1],
@@ -46,8 +46,8 @@ describe('Epicor completions on KPIs · Assembly', () => {
     // Ana's 17th is shared by her two orders that day, so the orders add up
     // to the line: J1 Ana ½ + Bo 1, J2 Ana ½.
     expect(lines[1].orders.map((o) => [o.job, o.summary.personDays, o.summary.hours])).toEqual([
-      ['J1', 1.5, 11.25],
-      ['J2', 0.5, 3.75],
+      ['J1', 1.5, 12],
+      ['J2', 0.5, 4],
     ]);
   });
 
@@ -57,9 +57,9 @@ describe('Epicor completions on KPIs · Assembly', () => {
       row({ id: '2', job: 'J2', line: 'Table', epicor: epicor({ hours: 18, people: ['Yen', 'Bo'] }) }),
     ]);
     const [assembly, table] = completionsByLine(done, ['Assembly', 'Table']);
-    // Yen: 3 h on Assembly (0.4 of a day), 4.5 h on Table (0.6) beside Bo.
-    expect([assembly.orders[0].summary.personDays, assembly.orders[0].summary.efficiency]).toEqual([0.4, 100]);
-    expect(table.orders[0].summary.personDays).toBeCloseTo(1.6, 6);
+    // Yen: 3 h on Assembly (0.375 of a day), 5 h on Table (0.625) beside Bo.
+    expect([assembly.orders[0].summary.personDays, assembly.orders[0].summary.efficiency]).toEqual([0.375, 100]);
+    expect(table.orders[0].summary.personDays).toBeCloseTo(1.625, 6);
     expect(assembly.summary.personDays + table.summary.personDays).toBeCloseTo(completionSummary(done).personDays, 6);
   });
 
@@ -151,9 +151,9 @@ describe('Epicor completions on KPIs · Assembly', () => {
       row({ id: '3', job: 'J3', day: '2026-11-18', epicor: epicor({ hours: 9, people: ['Ana', 'Bo', 'Cy'] }) }),
     ]);
     expect(completionsByPerson(done)).toEqual([
-      { name: 'Ana', orders: 3, stdHours: 10.5, days: 2, perDay: 5.25, efficiency: 70 },
-      { name: 'Bo', orders: 2, stdHours: 6, days: 2, perDay: 3, efficiency: 40 },
-      { name: 'Cy', orders: 1, stdHours: 3, days: 1, perDay: 3, efficiency: 40 },
+      { name: 'Ana', orders: 3, stdHours: 10.5, days: 2, perDay: 5.25, efficiency: 66 },
+      { name: 'Bo', orders: 2, stdHours: 6, days: 2, perDay: 3, efficiency: 38 },
+      { name: 'Cy', orders: 1, stdHours: 3, days: 1, perDay: 3, efficiency: 38 },
     ]);
   });
 
@@ -180,8 +180,8 @@ describe('the last month, week by week', () => {
   it('gives each line and each person a week’s efficiency, null for a week with nothing', async () => {
     const { weeklyLineEfficiency, weeklyPersonEfficiency, weeklyEfficiency } = await import('../src/core/assembly-completions');
     const done = completedOrderDays([
-      row({ day: '2026-11-17', epicor: epicor({ hours: 15, people: ['Ana', 'Bo'] }) }),
-      row({ id: '2', job: 'J2', day: '2026-11-10', line: 'Table', epicor: epicor({ hours: 7.5, people: ['Ana'] }) }),
+      row({ day: '2026-11-17', epicor: epicor({ hours: 16, people: ['Ana', 'Bo'] }) }),
+      row({ id: '2', job: 'J2', day: '2026-11-10', line: 'Table', epicor: epicor({ hours: 8, people: ['Ana'] }) }),
     ]);
     const weeks = ['2026-11-09', '2026-11-16'];
     expect(weeklyLineEfficiency(done, weeks, ['Table', 'Assembly'])).toEqual([

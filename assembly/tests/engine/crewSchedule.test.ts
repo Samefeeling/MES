@@ -62,8 +62,8 @@ describe('date-bounded crew capacity', () => {
       20 - 2 * PRODUCTIVE_HOURS_PER_PERSON,
       6,
     );
-    // The end of Bill's last shift, on the clock: work stops at 15:15.
-    expect(plan.coveredUntil).toEqual(new Date('2026-09-03T15:15:00'));
+    // The end of Bill's last shift, on the clock: work stops at 15:30.
+    expect(plan.coveredUntil).toEqual(new Date('2026-09-03T15:30:00'));
   });
 });
 
@@ -110,11 +110,11 @@ describe('planning across the day the clocks change', () => {
   it('finishes when the last shift stops, not an hour before', () => {
     // Six full shifts from Friday 3 April end when Friday 10 April's does.
     expect(runs('2026-04-03', 6).expectDate).toEqual(
-      new Date('2026-04-10T15:15:00'),
+      new Date('2026-04-10T15:30:00'),
     );
     // And the same across October, when the hour goes the other way.
     expect(runs('2026-10-02', 6).expectDate).toEqual(
-      new Date('2026-10-09T15:15:00'),
+      new Date('2026-10-09T15:30:00'),
     );
   });
 

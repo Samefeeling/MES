@@ -42,11 +42,11 @@ describe('the Completions list sorts by the column pressed', () => {
 });
 
 describe('Used hours says what it adds up', () => {
-  it('person-days × 7.5 h, the temps, and the total', () => {
-    expect(hoursTitle({ timesheetHours: 0, estimatedHours: 97.5, tempHours: 15 })).toBe(
-      '13 person-days × 7.5 h = 97.5 h (days with no timesheet yet)\n+ 15.0 h temporary help\n= 112.5 h',
+  it('person-days × 8 h, the temps, and the total', () => {
+    expect(hoursTitle({ timesheetHours: 0, estimatedHours: 104, tempHours: 15 })).toBe(
+      '13 person-days × 8 h = 104.0 h (days with no timesheet yet)\n+ 15.0 h temporary help\n= 119.0 h',
     );
-    expect(hoursTitle({ timesheetHours: 0, estimatedHours: 18.75, tempHours: 0 })).toBe("18.8 h of people's 7.5 h days (days with no timesheet yet; somebody also on another line that day counts here for their share of the day — a line they were alone on at 100% first)");
+    expect(hoursTitle({ timesheetHours: 0, estimatedHours: 18.75, tempHours: 0 })).toBe("18.8 h of people's 8 h days (days with no timesheet yet; somebody also on another line that day counts here for their share of the day — a line they were alone on at 100% first)");
     expect(hoursTitle({ timesheetHours: 0, estimatedHours: 0, tempHours: 0 })).toBe('No hours');
   });
 });

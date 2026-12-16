@@ -273,7 +273,7 @@ export function OrderRowView({
       )}
       {/* Worked out here, not taken from the export. Epicor back-schedules on
           its own calendar and returns hours like 18:23, when the floor is
-          empty; this counts the same work back over 07:00–15:30 shifts at 7.5
+          empty; this counts the same work back over 07:00–15:30 shifts at 8
           productive hours a head, so the answer is always a moment somebody
           could actually pick the order up. The export's own value stays in the
           tooltip as the cross-check. */}

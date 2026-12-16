@@ -671,19 +671,22 @@ export const SHIFT_END_HOUR = 15.5;
 /** Single white shift, 07:00 to 15:30 — 8.5 hours on the floor. */
 export const SHIFT_HOURS = SHIFT_END_HOUR - SHIFT_START_HOUR;
 
-/** Morning tea and lunch, half an hour each. */
-export const MORNING_TEA_HOURS = 0.5;
+/**
+ * Breaks taken off the day: lunch, half an hour. Morning and afternoon tea
+ * count as working time (12/2026: the day's standard went from 7.5 to 8 h).
+ */
+export const MORNING_TEA_HOURS = 0;
 export const LUNCH_HOURS = 0.5;
 /** Non-productive break time per person per day. */
 export const BREAK_HOURS = MORNING_TEA_HOURS + LUNCH_HOURS;
 
 /**
- * Productive hours one person contributes in a day: **7.5**.
+ * Productive hours one person contributes in a day: **8**.
  *
- * 07:00 to 15:30 is 8.5 hours on the floor, less half an hour of morning tea
- * and half an hour of lunch. Every duration on the board divides the order's
- * remaining standard hours by this, so it is also the rate Epicor's own Start
- * Date was worked back from — see `latestStart`.
+ * 07:00 to 15:30 is 8.5 hours on the floor, less half an hour of lunch
+ * (until 12/2026 morning tea came off too: 7.5 h). Every duration on the board
+ * divides the order's remaining standard hours by this, so it is also the
+ * rate Epicor's own Start Date was worked back from — see `latestStart`.
  */
 export const PRODUCTIVE_HOURS_PER_PERSON = SHIFT_HOURS - BREAK_HOURS;
 

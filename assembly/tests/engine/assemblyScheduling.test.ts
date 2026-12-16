@@ -29,8 +29,8 @@ const THU = new Date(2026, 8, 10);
 const day = (n: number, hour = 0) => new Date(2026, 8, n, hour);
 /** 07:00 on the nth — when the crew clock on, and where a bar starts. */
 const opens = (n: number) => new Date(2026, 8, n, 7);
-/** 15:15 on the nth — when they stop; the last quarter hour is the pack-up. */
-const closes = (n: number) => new Date(2026, 8, n, 15, 15);
+/** 15:30 on the nth — when the shift ends and work stops. */
+const closes = (n: number) => new Date(2026, 8, n, 15, 30);
 
 const worker = (id: string): Worker => ({
   id: WorkerId(id),
@@ -150,7 +150,7 @@ describe('parallel build positions', () => {
     const a = b.rowsByJob.get('A')!;
     const d = b.rowsByJob.get('D')!;
 
-    // A stops at 15:15 with nothing left of the day, so D has the next
+    // A stops at 15:30 with nothing left of the day, so D has the next
     // morning — the position it frees, at the hour the floor opens.
     expect(a.expectDate).toEqual(closes(10));
     expect(d.start).toEqual(opens(11));

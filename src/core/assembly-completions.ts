@@ -11,7 +11,7 @@
  * An order finished by three people credits each with a third of its standard
  * hours. A **person-day** is one person named on at least one completion on
  * one day; **Std h / person-day** is standard hours over person-days, and
- * **Efficiency** is that over the 7.5 productive hours of a day. A day spent
+ * **Efficiency** is that over the 8 productive hours of a day. A day spent
  * on an order that was not finished that day earns nothing, so this reads low
  * for anyone on long orders: it is what was *finished* per day.
  */
@@ -65,11 +65,11 @@ export interface CompletionSummary {
   /** Temporary help: their names (distinct, alphabetical), and the hours they put in. */
   tempNames: string[];
   tempHours: number;
-  /** Hours used: person-days × 7.5 h, plus the temps' own hours. */
+  /** Hours used: person-days × 8 h, plus the temps' own hours. */
   hours: number;
-  /** Std h per 7.5 h of those hours (a person-day's worth); null with nobody named. */
+  /** Std h per 8 h of those hours (a person-day's worth); null with nobody named. */
   perPersonDay: number | null;
-  /** `perPersonDay` over a 7.5 h day, as a percentage. */
+  /** `perPersonDay` over a 8 h day, as a percentage. */
   efficiency: number | null;
   /**
    * Orders finished in full in the period that have a Due Date, and of those
@@ -89,7 +89,7 @@ export interface PersonCompletions {
   /** Days they are named on a completion. */
   days: number;
   perDay: number;
-  /** `perDay` over a 7.5 h day, as a percentage. */
+  /** `perDay` over a 8 h day, as a percentage. */
   efficiency: number;
 }
 
@@ -247,12 +247,12 @@ export function completedOrderDays(rows: readonly AssemblyResult[], ledger: Orde
  * A temp's day is counted once, however many orders they are on.
  *
  * Their hours are typed on each order in the completed-orders dialog, and the
- * box starts at a full 7.5 h — so a temp on two orders was two days' work,
+ * box starts at a full 8 h — so a temp on two orders was two days' work,
  * 15 h, against one person-day for anybody on the roster. Per temp per day,
- * the hours entered are now added up and held to one day: 7.5 h, or the
+ * the hours entered are now added up and held to one day: 8 h, or the
  * longest single entry where somebody typed more for overtime. When the
  * entries come to more than that, each order keeps its share of the day in
- * proportion to what was entered on it (7.5 + 7.5 → 3.75 each; 4 + 3.5
+ * proportion to what was entered on it (8 + 8 → 4 each; 4 + 3.5
  * stands as typed).
  */
 export function shareTempDays(done: readonly CompletedOrderDay[]): CompletedOrderDay[] {
@@ -300,18 +300,18 @@ export function filterCompletions(
 }
 
 /**
- * How each person's 7.5 h day is divided between the lines they finished
+ * How each person's 8 h day is divided between the lines they finished
  * orders on, per day: `person (lower case)|day|line` → hours ('' = no line).
- * Somebody on one line has all 7.5 h there. Somebody on several:
+ * Somebody on one line has all 8 h there. Somebody on several:
  *
  * - a line they are alone on that day (nobody else named, no temp) gets its
- *   Std h — the hours that put it at 100% — and what is left of the 7.5 h
+ *   Std h — the hours that put it at 100% — and what is left of the 8 h
  *   goes to their other lines, by the number of orders they finished on each;
- * - lines they are alone on that need 7.5 h or more between them: the 7.5 h
+ * - lines they are alone on that need 8 h or more between them: the 8 h
  *   is split between all their lines by their Std h on each (a line they are
  *   alone on: all of its Std h; one shared: their share of its orders'), so
  *   every one of their lines reads the same efficiency;
- * - alone on every line and less than 7.5 h needed: the rest is spread over
+ * - alone on every line and less than 8 h needed: the rest is spread over
  *   them by orders too (each then a little under 100%), so the lines always
  *   add up to the person's day — and to the floor's TOTAL, which counts them
  *   once.

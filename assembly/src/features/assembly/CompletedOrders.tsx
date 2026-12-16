@@ -22,6 +22,7 @@ import { usePlanStore } from '@/store/planStore';
 import { confirmCompletion, groupByLine, isMissed, loadCompletions } from './completions';
 import { loadRecentTemps, saveRecentTemp, tempChoices } from './recentTemps';
 import { toDayKey } from '@/lib/time';
+import { PRODUCTIVE_HOURS_PER_PERSON } from '@/domain/assembly';
 
 const windowText = (w: { from: string; to: string } | null): string =>
   !w ? '' : w.from === w.to ? shortDay(w.from) : `${shortDay(w.from)} – ${shortDay(w.to)}`;
@@ -268,7 +269,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
   const items = useCompletionStore((s) => s.items);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
-  const [hours, setHours] = useState('7.5');
+  const [hours, setHours] = useState(String(PRODUCTIVE_HOURS_PER_PERSON));
   const [hoursTyped, setHoursTyped] = useState(false);
   const [recent, setRecent] = useState(loadRecentTemps);
   const key = item.completion.key;
@@ -277,7 +278,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
   /*
    * A temp's day is one day across every order they are on — KPIs · Assembly
    * counts it once (shareTempDays). The hours box starts at what is left of
-   * their 7.5 h once they are on other orders that day, instead of another
+   * their 8 h once they are on other orders that day, instead of another
    * full day, and says what the other orders already hold.
    */
   const usedElsewhere = (who: string): number =>
@@ -287,7 +288,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
       .filter((t) => t.name.trim().toLowerCase() === who.trim().toLowerCase())
       .reduce((a, t) => a + t.hours, 0);
   const used = name.trim() ? usedElsewhere(name) : 0;
-  const leftFor = (who: string): number => Math.max(0.25, Math.round((7.5 - (who.trim() ? usedElsewhere(who) : 0)) * 4) / 4);
+  const leftFor = (who: string): number => Math.max(0.25, Math.round((PRODUCTIVE_HOURS_PER_PERSON - (who.trim() ? usedElsewhere(who) : 0)) * 4) / 4);
   const onName = (value: string) => {
     setName(value);
     if (hoursTyped) return;
@@ -299,7 +300,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
     setTemps(key, [...others, { name: clean, hours: Math.round(hrs * 100) / 100 }]);
     setRecent(saveRecentTemp(clean));
     setName('');
-    setHours('7.5');
+    setHours(String(PRODUCTIVE_HOURS_PER_PERSON));
     setHoursTyped(false);
     setAdding(false);
   };
@@ -309,7 +310,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
   /*
    * Temps added before — on this dialog's orders of the same day first, then
    * its other days', then the ones this browser remembers — offered as one press each: the name, and what is
-   * left of their 7.5 h day. Typing narrows them to the names starting so.
+   * left of their 8 h day. Typing narrows them to the names starting so.
    */
   const typed = name.trim().toLowerCase();
   const tempsOn = (same: boolean) =>
@@ -396,7 +397,7 @@ function TempPicker({ item, locked }: { item: CompletionItem; locked: boolean })
             )}
             {used > 0 && (
               <span className="completed-temp-used">
-                {name.trim()} has {Math.round(used * 100) / 100} h on other orders this day — a day is counted once, at most 7.5 h unless one entry says more.
+                {name.trim()} has {Math.round(used * 100) / 100} h on other orders this day — a day is counted once, at most {PRODUCTIVE_HOURS_PER_PERSON} h unless one entry says more.
               </span>
             )}
           </span>

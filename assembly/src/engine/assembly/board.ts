@@ -34,7 +34,7 @@
  * the next the same shift, so the board shows neither the overlap of two bars
  * sharing a person nor the idle days between them.
  *
- * Nothing here waits for the next morning. A person's shift is 7.5 hours of
+ * Nothing here waits for the next morning. A person's shift is 8 hours of
  * continuous capacity and orders queue into it back to back: somebody who
  * comes off one at eleven picks up the next at eleven, and if that fills the
  * day the one after takes tomorrow. The same is true of a component — finished
@@ -1011,7 +1011,7 @@ export function computeAssemblyGantt(input: AssemblyInputs): AssemblyGanttView {
    * sliver left of an afternoon could not be handed on, so an order whose
    * crew lost two hours of a Monday skipped the Monday entirely and finished a
    * day later, with a hole in the middle of its bar over five and a half hours
-   * nobody was using. A person's shift is 7.5 hours of continuous capacity and
+   * nobody was using. A person's shift is 8 hours of continuous capacity and
    * orders queue into it back to back; only a shift with nothing left in it
    * costs the next order the day.
    *
@@ -1030,8 +1030,8 @@ export function computeAssemblyGantt(input: AssemblyInputs): AssemblyGanttView {
       const held = bookedUntil.get(`${workerId}|${day}`);
       if (!held) return 0;
       // Work done by then, not time elapsed: somebody coming off at half past
-      // twelve has 285 of the shift's 450 minutes behind them, and the hour
-      // they spent at the urn and over lunch bought this order nothing.
+      // twelve has 300 of the shift's 480 minutes behind them, and the half
+      // they spent over lunch bought this order nothing.
       return workFractionAt(held);
     };
 

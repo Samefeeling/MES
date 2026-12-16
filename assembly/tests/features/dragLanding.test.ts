@@ -31,7 +31,7 @@ describe('a bar dragged along its own row', () => {
   it('moves by the part of a column the pointer moved, not by a whole one', () => {
     // An hour is an hour, not "no move" and not "a day".
     expect(say(landAfterDrag(on(10, 10), minutes(60), false))).toBe('10 11:00');
-    expect(say(landAfterDrag(on(10, 10), minutes(-60), false))).toBe('10 09:15');
+    expect(say(landAfterDrag(on(10, 10), minutes(-60), false))).toBe('10 09:00');
   });
 
   it('lands on five minutes, so the same drag twice writes the same time', () => {
@@ -90,8 +90,8 @@ describe('a bar dragged along its own row', () => {
   it('never comes to rest during a break', () => {
     // 11:50 plus a quarter of an hour is inside lunch, so it waits for 12:30.
     expect(say(landAfterDrag(on(10, 11, 50), minutes(15), false))).toBe('10 12:30');
-    // …and the morning one.
-    expect(say(landAfterDrag(on(10, 8, 55), minutes(10), false))).toBe('10 09:15');
+    // Morning tea is working time (12/2026), so 08:55 plus ten minutes stays 09:05.
+    expect(say(landAfterDrag(on(10, 8, 55), minutes(10), false))).toBe('10 09:05');
   });
 
   it('nor before the crew are in', () => {

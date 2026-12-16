@@ -3,7 +3,7 @@
  *
  * Assembly reports once per shift, so a date-bounded assignment is the
  * smallest honest planning unit. Each open day consumes up to
- * `PRODUCTIVE_HOURS_PER_PERSON` standard hours per active person — 7.5, and
+ * `PRODUCTIVE_HOURS_PER_PERSON` standard hours per active person — 8, and
  * named rather than repeated here so the two cannot drift. A person can help
  * an earlier order for a few days and leave automatically when their next
  * assignment begins.
@@ -109,8 +109,8 @@ export function crewIdsOnDay(
 }
 
 /*
- * The two fractions above, read off the clock — 07:00 to 15:15, stepping over
- * the breaks. Derived rather than stored beside them: they are the same fact
+ * The two fractions above, read off the clock — 07:00 to 15:30, stepping over
+ * lunch. Derived rather than stored beside them: they are the same fact
  * in two units, and a copy is a copy to keep in step.
  */
 
@@ -197,7 +197,7 @@ export function planVariableCrew(
      * On the order's own opening day, whatever it was waiting for — its
      * material, the component it follows, the day it was pinned to. On any
      * day, whatever its own crew were already on: orders run back to back
-     * through a person's 7.5 hours, so an order that finished at eleven hands
+     * through a person's 8 hours, so an order that finished at eleven hands
      * the rest of the day to the next one, in the middle of a run exactly as
      * it always did on the first day.
      *
