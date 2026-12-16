@@ -31,6 +31,7 @@ import type {
   ProductionFilter,
   ProductionRecord,
   RejectCategory,
+  RejectEvent,
   StatusCode,
   Supervisor,
   UserContext,
@@ -551,6 +552,35 @@ export class MemoryDataLayer implements PmdDataLayer {
       (code) => labelByCode.get(code) ?? code,
       (code) => statusQty.get(code),
     );
+  }
+
+  /** The memory stand-in for PMD_Rejects rows: each slot's rejects JSON,
+   *  one entry per code, with the slot's status. */
+  async listRejectEvents(filter: ParetoFilter): Promise<RejectEvent[]> {
+    const out: RejectEvent[] = [];
+    for (const r of this.inWindow(filter)) {
+      let obj: Record<string, number> = {};
+      try {
+        obj = r.rejects ? (JSON.parse(r.rejects) as Record<string, number>) : {};
+      } catch {
+        obj = {};
+      }
+      const shift = r.shiftId.slice(11);
+      for (const [code, v] of Object.entries(obj)) {
+        const qty = Number(v) || 0;
+        if (qty <= 0) continue;
+        out.push({
+          machineCode: r.machineCode,
+          day: r.shiftId.slice(0, 10),
+          shift: shift === 'Day' || shift === 'Afternoon' || shift === 'Night' ? shift : '',
+          jobNumber: r.jobNumber,
+          code: code.toUpperCase(),
+          qty,
+          status: r.statusCode || 'Unknown',
+        });
+      }
+    }
+    return out;
   }
 
   /** Downtime Pareto derived from B-status slots' bdIssue — the mock

@@ -545,6 +545,21 @@ export interface ProductionFilter {
 
 /** Date-range (+ optional machine) filter for the management Pareto
  *  aggregations. Dates are inclusive calendar days, YYYY-MM-DD. */
+/** One reject entry (a PMD_Rejects row), so the KPI Reject Pareto can be
+ *  narrowed by press, die and machine status without another read. */
+export interface RejectEvent {
+  machineCode: string;
+  /** Shift date, YYYY-MM-DD. */
+  day: string;
+  shift: ShiftCode | '';
+  jobNumber: string;
+  /** RejectCode, upper-cased. */
+  code: string;
+  qty: number;
+  /** The MachineStatus snapshot (PMD_Rejects.RejectCategory). */
+  status: RejectMachineStatus;
+}
+
 export interface ParetoFilter {
   from: string;
   to: string;

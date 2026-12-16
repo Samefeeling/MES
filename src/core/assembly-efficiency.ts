@@ -50,15 +50,18 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const daysIn = (from: string, to: string): number => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5) + 1;
 
 /**
- * The buckets of a range. Days for up to 14 days (a weekend day only when
- * something happened on it — `hasData`), weeks up to 26 weeks, months beyond.
+ * The buckets of a range. Days for up to 31 days — a month (a weekend day
+ * only when something happened on it — `hasData`), weeks up to 26 weeks,
+ * months beyond.
  */
+export const CHART_DAILY_MAX_DAYS = 31;
+
 export function chartBuckets(from: string, to: string, hasData: (day: string) => boolean = () => false): { grain: Grain; buckets: Bucket[] } {
   const ok = /^\d{4}-\d{2}-\d{2}$/;
   if (!ok.test(from) || !ok.test(to) || from > to) return { grain: 'week', buckets: [] };
   const span = daysIn(from, to);
   const buckets: Bucket[] = [];
-  if (span <= 14) {
+  if (span <= CHART_DAILY_MAX_DAYS) {
     for (let d = from; d <= to; d = addDay(d, 1)) {
       const wd = weekday(d);
       if ((wd === 0 || wd === 6) && !hasData(d)) continue;

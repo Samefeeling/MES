@@ -18,9 +18,9 @@ m365 login                        # once (device code; no app registration)
 npm run deploy                    # every release: build + upload to SiteAssets
 ```
 
-**Which code is live?** The top bar shows the build's git commit beside
-"MES" (e.g. `MES 3a594cf`; a trailing `+` means it was built with changes
-not committed). Hover it for the branch and build time; the same is in
+**Which code is live?** With Supervisor mode on, the top bar shows the
+build's git commit beside "MES" (e.g. `MES 3a594cf`; a trailing `+` means it
+was built with changes not committed); operators do not see it. Hover it for the branch and build time; the same is in
 `SiteAssets/pmd/assets/version.json`. Compare it with the latest commit of
 the branch you meant to ship. `npm run deploy` prints the branch and commit
 it is shipping and **refuses a checkout that is behind its branch on

@@ -78,6 +78,9 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 /* KPI / meeting view */
 .kpi{display:flex;flex-direction:column;gap:14px}
 .kpi-head{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+/* The department / period / view toolbar and From–To stay in view while the
+   page scrolls, pinned just under the fixed top bar. */
+.kpi-head{position:sticky;top:var(--topbar-h,52px);z-index:30;box-shadow:0 2px 8px rgba(15,23,42,.08)}
 /* The active window, small and muted beside the period tabs (the old
    two-line "Production KPIs — …" title ate a whole row for it). The
    "signed-off only · as at" detail lives in its tooltip. */
@@ -911,6 +914,14 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .kpi-charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
 .kpi-chart{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px}
 .kpi-chart h4{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--theme-dark)}
+.kpi-h4-note{font-size:11.5px;font-weight:400;color:var(--mu)}
+.kpi-pareto-split{display:flex;gap:12px;align-items:flex-start}
+.kpi-pareto-main{flex:1 1 auto;min-width:0}
+.kpi-pareto-filters{flex:0 0 158px;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc}
+.kpi-pareto-filter{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:600;color:var(--mu)}
+.kpi-pareto-filter select{width:100%;font-size:12.5px;padding:4px 6px;border:1px solid var(--bd);border-radius:6px;background:#fff;color:#1e293b}
+.kpi-pareto-clear{font-size:12px;padding:4px 6px;border:1px solid var(--bd);border-radius:6px;background:#fff;cursor:pointer}
+@media (max-width:760px){.kpi-pareto-split{flex-direction:column}.kpi-pareto-filters{flex-basis:auto;width:100%;box-sizing:border-box}}
 .kpi-chart-note{margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--mu)}
 /* Month rollup — a bar that toggles its month open/closed. The hit target
    is a transparent full-height rect covering the whole column, so the tint

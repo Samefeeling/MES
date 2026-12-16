@@ -231,12 +231,14 @@ function ensureNav(): void {
   const pt = document.getElementById('pt');
   if (pt) {
     // The build's commit beside the title: which code this screen runs.
+    // Supervisors only (the nav is redrawn when supervisor mode turns on or
+    // off): operators have no use for it.
     const commit = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : '';
     const branch = typeof __BUILD_BRANCH__ === 'string' ? __BUILD_BRANCH__ : '';
     const id = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : '';
     const built = id && /^[0-9a-z]+$/.test(id) ? new Date(parseInt(id, 36)) : null;
     pt.textContent = 'MES';
-    if (commit) {
+    if (commit && isSupervisor()) {
       const tag = document.createElement('small');
       tag.className = 'build-tag';
       tag.textContent = commit;
@@ -450,7 +452,22 @@ window.addEventListener('hashchange', () => void route());
 document.getElementById('refreshBtn')?.addEventListener('click', () => void route());
 
 ensureNav();
+trackTopBarHeight();
 void route();
+
+/**
+ * Keep --topbar-h at the fixed top bar's real height on every page, so what
+ * pins itself under the bar (the KPI toolbar, the operator grid's header
+ * rows) sits right below it even when the bar wraps onto two lines.
+ */
+function trackTopBarHeight(): void {
+  const bar = document.querySelector<HTMLElement>('.top');
+  if (!bar) return;
+  const set = (): void => document.body.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+  set();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(set).observe(bar);
+  else window.addEventListener('resize', set);
+}
 
 // New parts in Planning.csv onto their dies (PMD_ProductDieColor), once per
 // page load and after the first view is up. Written only from a device that

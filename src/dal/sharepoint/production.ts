@@ -7,6 +7,7 @@ import type {
   ProductionCounterRecord,
   ParetoFilter,
   ParetoSlice,
+  RejectEvent,
   ShiftCode,
   StatusCode,
   ProductionFilter,
@@ -333,6 +334,37 @@ export class SharePointProduction extends SharePointPlanning {
       (code) => shiftTally.get(code),
       (code) => statusTally.get(code),
     );
+  }
+
+  /**
+   * PMD_Rejects rows in the window as reject entries, every press (or the one
+   * asked for). Same read as listRejectPareto — both go through paretoRows,
+   * which shares one request — so the KPI page can filter the Pareto by
+   * press, die and machine status on the page.
+   */
+  async listRejectEvents(filter: ParetoFilter): Promise<RejectEvent[]> {
+    const F = this.F.rejects;
+    const rows = await this.paretoRows(LISTS.rejects, F.date, filter);
+    const out: RejectEvent[] = [];
+    for (const r of rows) {
+      if (!onMachine(r[F.machine], filter.machineCode)) continue;
+      const day = dateOnly(r[F.date]);
+      if (day < filter.from || day > filter.to) continue;
+      const code = str(r[F.rejectCode]).trim().toUpperCase();
+      const qty = num(r[F.rejectNumber]);
+      if (!code || qty <= 0) continue;
+      const shift = str(r[F.shift]).trim();
+      out.push({
+        machineCode: str(r[F.machine]).trim(),
+        day,
+        shift: shift === 'Day' || shift === 'Afternoon' || shift === 'Night' ? shift : '',
+        jobNumber: str(r[F.jobNum]).trim(),
+        code,
+        qty,
+        status: rejectMachineStatus(str(r[F.rejectCategory])),
+      });
+    }
+    return out;
   }
 
   /**

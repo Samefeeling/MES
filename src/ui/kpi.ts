@@ -9,9 +9,17 @@ import type {
   ParetoSlice,
   PlanningOrder,
   ProductionRecord,
+  RejectEvent,
   ShiftCode,
   StatusCode,
 } from '../types';
+import {
+  NO_DIE,
+  NO_REJECT_FILTER,
+  rejectFilterOptions,
+  rejectParetoOf,
+  type RejectParetoFilter,
+} from '../core/reject-pareto';
 import { dieLookup, planningOrderMatchesMachine } from '../core/schedule';
 import { aggregate, countSetupEvents, type Kpi } from '../core/metrics';
 import { repairFromHistory } from '../core/order-history';
@@ -68,6 +76,8 @@ import {
   renderBoxPlotChart,
   renderHoursOeeChart,
   renderOutputByShiftChart,
+  axisBreak,
+  OUTPUT_AXIS_BREAK,
   renderParetoByShiftChart,
   renderParetoChart,
   renderUtilizationByMachineChart,
@@ -462,6 +472,15 @@ interface KpiState {
   /** jobNumber → DieNumber, resolved order → part → PMD_ProductDieColor.
    *  Lets a die change be attributed to the tool it fitted. */
   dieByJob: Map<string, string>;
+  /** DieNumber → the die's name (PMD_ProductDieColor.Die), for the Reject
+   *  Pareto's Die# filter. */
+  dieNameByNumber: Map<string, string>;
+  /** The reject entries of the window, every press — the Reject Pareto is
+   *  built from them on the page so its filters need no new read. null
+   *  when the backend cannot list them (the chart then has no filters). */
+  rejectEvents: RejectEvent[] | null;
+  /** The Reject Pareto's Machine / Die# / Machine Status filters. */
+  rejectFilter: RejectParetoFilter;
   /** Every (machine, shift) in the window, measured against the KPI rules
    *  — the input the Mango IMPW findings are detected from. */
   impwSlices: ImpwSlice[];
@@ -1473,7 +1492,7 @@ async function compute(now = new Date()): Promise<void> {
   // inRange below still trims to the exact window (or the 3 shifts).
   const shiftRange = { shiftIdFrom: `${fromKey}-`, shiftIdTo: `${toKey}-￿` };
   const paretoMachines = ['', ...S!.machines.map((m) => m.machineCode)];
-  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans] =
+  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents] =
     await Promise.all([
       dalRef.listPlanning({}).catch((err) => {
         recordError('Planning', err);
@@ -1527,6 +1546,14 @@ async function compute(now = new Date()): Promise<void> {
             return [] as SavedShiftPlan[];
           })
         : Promise.resolve([] as SavedShiftPlan[]),
+      // The same PMD_Rejects read as the floor Pareto above (shared request),
+      // as entries, so the chart's filters work on the page.
+      dalRef.listRejectEvents
+        ? dalRef.listRejectEvents({ from: fromKey, to: toKey }).catch((err) => {
+            recordError('Reject entries', err);
+            return null;
+          })
+        : Promise.resolve(null),
     ]);
   // Ignore a response for a range that is no longer active. All mutations
   // happen below this guard, so an older slow request cannot repaint the
@@ -1958,6 +1985,12 @@ async function compute(now = new Date()): Promise<void> {
       .map(([job, part]) => [job, dieByPart.get(part.trim().toUpperCase()) ?? ''] as const)
       .filter(([, die]) => die),
   );
+  S!.dieNameByNumber = new Map();
+  for (const c of dieColorList) {
+    const no = c.dieNumber.trim();
+    if (no && c.die.trim() && !S!.dieNameByNumber.has(no)) S!.dieNameByNumber.set(no, c.die.trim());
+  }
+  S!.rejectEvents = rejectEvents;
 
   // Floor-wide totals split by PMD_ProductDieColor.Category. Resolution
   // chain per record: JobNum → Part # (partNumByJob, fully populated by
@@ -3807,18 +3840,32 @@ function render(): void {
   // Stack the floor Reject Pareto by shift when PMD_Rejects carried the
   // Shift split (SharePoint backend); fall back to the single-colour bar
   // when no slice has a byShift breakdown (memory DAL / older data).
-  const rejectHasShiftSplit = S!.rejectPareto.floor.some((s) => s.byShift);
-  const rejectChart = S!.rejectPareto.floor.length
+  // With the reject entries to hand, the floor Pareto is built here, under
+  // the Machine / Die# / Machine Status filters on its right.
+  const events = S!.rejectEvents;
+  const filtered = events != null && events.length > 0;
+  const rejectSlices = filtered
+    ? applyRejectDescriptions(rejectParetoOf(events, S!.rejectFilter, S!.dieByJob, (c) => c), S!.rejectDescByCode)
+    : S!.rejectPareto.floor;
+  const rejectHasShiftSplit = rejectSlices.some((s) => s.byShift);
+  const rejectBody = rejectSlices.length
+    ? `${
+        rejectHasShiftSplit
+          ? renderParetoByShiftChart(toParetoShiftBuckets(rejectSlices))
+          : renderParetoChart(toParetoBuckets(rejectSlices))
+      }
+          ${renderParetoLegend(rejectSlices)}`
+    : `<div class="empty">No rejects match these filters.</div>`;
+  const rejectChart = filtered || S!.rejectPareto.floor.length
     ? `<div class="kpi-chart">
           <h4>Reject Pareto — RejectCode${
             rejectHasShiftSplit ? ' by shift' : ''
           } · MachineStatus context below (click a Reject number to drill)</h4>
           ${
-            rejectHasShiftSplit
-              ? renderParetoByShiftChart(toParetoShiftBuckets(S!.rejectPareto.floor))
-              : renderParetoChart(toParetoBuckets(S!.rejectPareto.floor))
+            filtered
+              ? `<div class="kpi-pareto-split"><div class="kpi-pareto-main">${rejectBody}</div>${renderRejectFilters(events)}</div>`
+              : rejectBody
           }
-          ${renderParetoLegend(S!.rejectPareto.floor)}
         </div>`
     : '';
   const downtimeChart = S!.downtimePareto.floor.length
@@ -3917,7 +3964,11 @@ function render(): void {
     : `<div class="kpi-charts">
         ${rollupNote}
         <div class="kpi-chart">
-          <h4>Output by shift (stacked) vs Reject${rolled ? ' — by month' : ''}</h4>
+          <h4>Output by shift (stacked) vs Reject${rolled ? ' — by month' : ''}${
+            axisBreak(outChartData.map((d) => d.day + d.afternoon + d.night), OUTPUT_AXIS_BREAK) != null
+              ? ` <span class="kpi-h4-note" title="The left axis is cut so the other bars stay readable: a bar over ${OUTPUT_AXIS_BREAK.toLocaleString('en-AU')} runs to the top with two slashes, its real total printed above it.">· bars over ${OUTPUT_AXIS_BREAK.toLocaleString('en-AU')} cut ⫽</span>`
+              : ''
+          }</h4>
           ${renderOutputByShiftChart(outChartData)}
         </div>
         <div class="kpi-chart">
@@ -4199,6 +4250,17 @@ function render(): void {
       render();
     }),
   );
+  app.querySelectorAll<HTMLSelectElement>('[data-reject-filter]').forEach((el) =>
+    el.addEventListener('change', () => {
+      const key = el.dataset.rejectFilter as keyof RejectParetoFilter;
+      S!.rejectFilter = { ...S!.rejectFilter, [key]: el.value } as RejectParetoFilter;
+      render();
+    }),
+  );
+  app.querySelector<HTMLButtonElement>('[data-reject-filter-clear]')?.addEventListener('click', () => {
+    S!.rejectFilter = { ...NO_REJECT_FILTER };
+    render();
+  });
   app.querySelector<HTMLSelectElement>('[data-shift-filter]')?.addEventListener('change', (e) => {
     const v = (e.currentTarget as HTMLSelectElement).value;
     S!.shiftFilter = SHIFT_ORDER.find((code) => code === v) ?? null;
@@ -4406,6 +4468,39 @@ export function applyRejectDescriptions(
   });
 }
 
+/** A machine status's name, as the Reject Pareto's badges and filter say it. */
+const rejectStatusName = (code: StatusCode | 'Unknown'): string =>
+  code === 'Unknown' ? 'Unknown machine status' : code === 'S' ? 'Startup / Shutdown' : STATUS_MAP[code]?.label ?? code;
+
+/** The Machine / Die# / Machine Status filters at the Reject Pareto's right. */
+function renderRejectFilters(events: readonly RejectEvent[]): string {
+  const f = S!.rejectFilter;
+  const opts = rejectFilterOptions(events, f, S!.dieByJob, S!.machines.map((m) => m.machineCode));
+  const machineName = (code: string): string => {
+    const m = S!.machines.find((x) => x.machineCode.toUpperCase() === code.toUpperCase());
+    return m && m.displayName && m.displayName !== m.machineCode ? `${m.machineCode} · ${m.displayName}` : code;
+  };
+  const dieName = (no: string): string => {
+    if (no === NO_DIE) return 'No die on record';
+    const name = S!.dieNameByNumber.get(no);
+    return name ? `${no} · ${name}` : no;
+  };
+  const select = (key: keyof RejectParetoFilter, label: string, values: string[], text: (v: string) => string): string =>
+    `<label class="kpi-pareto-filter"><span>${label}</span><select data-reject-filter="${key}">
+      <option value="">All</option>
+      ${values
+        .map((v) => `<option value="${escapeHtml(v)}"${f[key] === v ? ' selected' : ''}>${escapeHtml(text(v))}</option>`)
+        .join('')}
+    </select></label>`;
+  const any = Boolean(f.machine || f.die || f.status);
+  return `<aside class="kpi-pareto-filters" aria-label="Reject Pareto filters">
+    ${select('machine', 'Machine', opts.machines, machineName)}
+    ${select('die', 'Die#', opts.dies, dieName)}
+    ${select('status', 'Machine Status', opts.statuses, (v) => `${v} · ${rejectStatusName(v as StatusCode | 'Unknown')}`)}
+    ${any ? '<button type="button" class="kpi-pareto-clear" data-reject-filter-clear>✕ Clear filters</button>' : ''}
+  </aside>`;
+}
+
 const REJECT_STATUS_ORDER: Array<StatusCode | 'Unknown'> = [
   'R',
   'S',
@@ -4423,12 +4518,7 @@ function renderRejectStatusBadges(slice: ParetoSlice): string {
   const badges = REJECT_STATUS_ORDER.flatMap((code) => {
     const qty = slice.byStatus?.[code] ?? 0;
     if (qty <= 0) return [];
-    const label =
-      code === 'Unknown'
-        ? 'Unknown machine status'
-        : code === 'S'
-          ? 'Startup / Shutdown'
-          : STATUS_MAP[code]?.label ?? code;
+    const label = rejectStatusName(code);
     const cls =
       code === 'R'
         ? ' is-running'
@@ -4725,6 +4815,9 @@ export async function renderKpi(dal: PmdDataLayer, assemblyDal?: AssemblyDataLay
     hstampCodes: new Set(),
     hstampSetupEvents: [],
     dieByJob: new Map(),
+    dieNameByNumber: new Map(),
+    rejectEvents: null,
+    rejectFilter: { ...NO_REJECT_FILTER },
     impwSlices: [],
     impwFindings: [],
     ops: {

@@ -136,6 +136,14 @@ export interface DualOpts {
   /** A thin surface-coloured gap between stacked segments, so a stack of
    *  many colours does not run together. */
   segmentGap?: boolean;
+  /**
+   * Cut the left axis for stacks taller than this. When some stacks are over
+   * it and others are not, the axis is scaled to the tallest stack at or under
+   * it, and each taller one runs to the top with a break mark (two slashes)
+   * and its real total printed above — so one huge day does not flatten every
+   * other bar. Segments of a cut bar keep their proportions and their values.
+   */
+  breakAbove?: number;
 }
 
 /** Dark ink on a light fill, white on a dark one (WCAG relative luminance). */
@@ -178,6 +186,20 @@ function svgLegend(items: LegendItem[], x0: number, y0: number, maxX: number): {
   return { svg, rows: row + 1 };
 }
 
+/**
+ * Where to cut a stacked chart's left axis, or null for no cut: only when some
+ * stacks are over `limit` and at least one (with anything in it) is not —
+ * a chart where every bar is over the limit (months rolled up) has nothing
+ * to make readable. The axis then tops out at the tallest stack not over it.
+ */
+export function axisBreak(totals: readonly number[], limit: number | undefined): number | null {
+  if (!limit || !(limit > 0)) return null;
+  if (!totals.some((t) => t > limit)) return null;
+  const under = totals.filter((t) => t > 0 && t <= limit);
+  if (!under.length) return null;
+  return Math.min(niceCeil(Math.max(...under)), limit);
+}
+
 function renderDualAxis(buckets: StackBucket[], o: DualOpts): string {
   const PL = 42, PR = 48, PB = 36;
   const n = Math.max(buckets.length, 1);
@@ -187,18 +209,19 @@ function renderDualAxis(buckets: StackBucket[], o: DualOpts): string {
   if (!o.noOverlay) legendItems.push({ label: o.overlayLabel, color: o.overlayColor, line: true });
   const legendOut = svgLegend(legendItems, PL, 14, width - PR);
   const extra = o.legend === false ? 0 : (legendOut.rows - 1) * 16;
-  const PT = 24 + extra + (o.labelTotals ? 8 : 0);
-  const H2 = 240 + extra + (o.labelTotals ? 8 : 0);
+  const totals = buckets.map((b) => b.segments.reduce((a, v) => a + (v || 0), 0));
+  const maxStack = Math.max(1, ...totals);
+  const cutAt = axisBreak(totals, o.breakAbove);
+  // Room over the plot for printed totals: every bar's, or a cut bar's.
+  const headroom = o.labelTotals || cutAt != null ? 8 : 0;
+  const PT = 24 + extra + headroom;
+  const H2 = 240 + extra + headroom;
   const innerH = H2 - PT - PB;
   const innerW = width - PL - PR;
   const slot = innerW / n;
   const bw = Math.min(46, slot * 0.55);
 
-  const maxStack = Math.max(
-    1,
-    ...buckets.map((b) => b.segments.reduce((a, v) => a + (v || 0), 0)),
-  );
-  const niceLeft = niceCeil(maxStack);
+  const niceLeft = cutAt ?? niceCeil(maxStack);
   const niceRight = o.overlayAsPercent
     ? 100
     : niceCeil(
@@ -213,11 +236,23 @@ function renderDualAxis(buckets: StackBucket[], o: DualOpts): string {
     const cx = PL + i * slot + slot / 2;
     const x = cx - bw / 2;
     let cumY = PT + innerH;
+    // A cut bar fills the plot: its segments share the full height in
+    // proportion, rather than each being drawn to the axis's scale.
+    const cut = cutAt != null && totals[i] > niceLeft;
+    const scale = cut ? innerH / totals[i] : innerH / niceLeft;
+    // Where the break goes on a cut bar: inside its tallest segment, a
+    // quarter of the way down, clear of the value printed at its middle.
+    let breakY = PT + 14;
+    let tallest = 0;
     for (let s = 0; s < b.segments.length; s++) {
       const v = b.segments[s] || 0;
       if (v <= 0) continue;
-      const h = (v / niceLeft) * innerH;
+      const h = v * scale;
       cumY -= h;
+      if (h > tallest) {
+        tallest = h;
+        breakY = cumY + h / 4;
+      }
       bars += `<rect x="${x.toFixed(1)}" y="${cumY.toFixed(1)}" width="${bw.toFixed(
         1,
       )}" height="${h.toFixed(1)}" fill="${o.segmentColors[s]}" rx="2"${
@@ -231,8 +266,16 @@ function renderDualAxis(buckets: StackBucket[], o: DualOpts): string {
         )}" font-size="9" fill="${ink}" text-anchor="middle">${v}</text>`;
       }
     }
-    if (o.labelTotals) {
-      const total = b.segments.reduce((a, v) => a + (v || 0), 0);
+    if (cut) {
+      // The break: two white slashes across the bar near its top, and the
+      // real total above it, since the axis no longer reads it.
+      const by = breakY - 2;
+      for (const dy of [0, 5]) {
+        bars += `<line x1="${(x - 3).toFixed(1)}" y1="${(by + dy + 3).toFixed(1)}" x2="${(x + bw + 3).toFixed(1)}" y2="${(by + dy - 3).toFixed(1)}" stroke="#fff" stroke-width="2.5"/>`;
+      }
+      bars += `<text x="${cx.toFixed(1)}" y="${(PT - 4).toFixed(1)}" font-size="10" font-weight="700" fill="#1e293b" text-anchor="middle">${totals[i].toLocaleString('en-AU')}</text>`;
+    } else if (o.labelTotals) {
+      const total = totals[i];
       if (total > 0) {
         bars += `<text x="${cx.toFixed(1)}" y="${(cumY - 4).toFixed(1)}" font-size="10" font-weight="700" fill="#1e293b" text-anchor="middle">${total}</text>`;
       }
@@ -305,6 +348,9 @@ export const renderStackedLineChart = renderDualAxis;
 export const SHIFT_COLORS = ['#60a5fa', '#4ade80', '#fbbf24']; // Day / Afternoon / Night
 const SHIFT_LABELS = ['Day', 'Afternoon', 'Night'];
 
+/** Total output above which a bar of the Output by shift chart is cut. */
+export const OUTPUT_AXIS_BREAK = 5000;
+
 /** Stacked Output by shift (left axis) + Reject line on the right axis. */
 export function renderOutputByShiftChart(
   buckets: Array<{
@@ -326,13 +372,15 @@ export function renderOutputByShiftChart(
   }));
   // Each shift segment prints its own Good count — the chart is about
   // output, so the number in the bar is the output, not a ratio the bar
-  // height doesn't represent.
+  // height doesn't represent. A day over OUTPUT_AXIS_BREAK is cut so the
+  // ordinary days stay readable.
   return renderDualAxis(data, {
     segmentColors: SHIFT_COLORS,
     segmentLabels: SHIFT_LABELS,
     overlayLabel: 'Reject',
     overlayColor: '#dc2626',
     labelSegments: true,
+    breakAbove: OUTPUT_AXIS_BREAK,
   });
 }
 

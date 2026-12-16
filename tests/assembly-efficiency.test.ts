@@ -6,17 +6,27 @@ import type { AttendanceEntry } from '../src/core/attendance';
 import { QUIET_MS, refreshDue, refreshMinutes } from '../src/ui/auto-update';
 
 describe('chartBuckets', () => {
-  it('days for a fortnight or less, a weekend day only when something happened on it', () => {
+  it('days for a month (31 days) or less, a weekend day only when something happened on it', () => {
     const { grain, buckets } = chartBuckets('2026-11-20', '2026-11-23', (d) => d === '2026-11-21');
     expect(grain).toBe('day');
     expect(buckets.map((b) => b.label)).toEqual(['Fri 20/11', 'Sat 21/11', 'Mon 23/11']);
   });
 
+  it('still days for a whole 31-day month, weeks from 32 days', () => {
+    const month = chartBuckets('2026-12-01', '2026-12-31');
+    expect(month.grain).toBe('day');
+    // The 23 weekdays of December 2026.
+    expect(month.buckets).toHaveLength(23);
+    expect(chartBuckets('2026-11-30', '2026-12-31').grain).toBe('week');
+  });
+
   it('weeks up to half a year, the part weeks marked', () => {
-    const { grain, buckets } = chartBuckets('2026-10-28', '2026-11-16');
+    const { grain, buckets } = chartBuckets('2026-10-14', '2026-11-16');
     expect(grain).toBe('week');
     expect(buckets.map((b) => [b.key, b.from, b.to, b.partial])).toEqual([
-      ['2026-10-26', '2026-10-28', '2026-11-01', true],
+      ['2026-10-12', '2026-10-14', '2026-10-18', true],
+      ['2026-10-19', '2026-10-19', '2026-10-25', false],
+      ['2026-10-26', '2026-10-26', '2026-11-01', false],
       ['2026-11-02', '2026-11-02', '2026-11-08', false],
       ['2026-11-09', '2026-11-09', '2026-11-15', false],
       ['2026-11-16', '2026-11-16', '2026-11-16', true],
@@ -37,6 +47,9 @@ describe('chartBuckets', () => {
   });
 });
 
+/** The full weeks of 2 and 9 November, as the chart buckets a range longer than a month. */
+const novWeeks = () => chartBuckets('2026-10-12', '2026-11-15').buckets.filter((b) => b.key >= '2026-11-02');
+
 describe('efficiency: timesheet hours where there are timesheets, people × 8 h where not', () => {
   const csv = (day: string, planner: string, stdHours: number): HistoryRow => ({ day, planner, stdHours, group: historyGroup(planner) });
   const done = (day: string, line: string, people: string[], stdHours = 10): CompletedOrderDay => ({
@@ -54,8 +67,7 @@ describe('efficiency: timesheet hours where there are timesheets, people × 8 h 
   };
 
   it('by week', () => {
-    const buckets = chartBuckets('2026-11-01', '2026-11-15').buckets.slice(1); // 15 days → weeks; drop the Sunday-only one
-    // 15 days → weeks.
+    const buckets = novWeeks();
     const out = efficiencySeries(input, buckets);
     const assy = out.lines.find((l) => l.name === 'Assembly')!.points;
     expect(assy[0]).toEqual({ stdHours: 15, timesheetHours: 15.2, estimatedHours: 0, tempHours: 0, efficiency: 99, basis: 'timesheet' });
@@ -123,13 +135,13 @@ describe('efficiency: timesheet hours where there are timesheets, people × 8 h 
   });
 
   it('without the export, the standard hours of the confirmed completions', () => {
-    const buckets = chartBuckets('2026-11-01', '2026-11-15').buckets.slice(1); // 15 days → weeks; drop the Sunday-only one
+    const buckets = novWeeks();
     const out = efficiencySeries({ ...input, rows: null }, buckets);
     expect(out.floor.map((p) => p.stdHours)).toEqual([10, 20]);
   });
 
   it("a person: their share over their timesheet hours, else 8 h a day they are named", () => {
-    const buckets = chartBuckets('2026-11-01', '2026-11-15').buckets.slice(1); // 15 days → weeks; drop the Sunday-only one
+    const buckets = novWeeks();
     expect(personEfficiency(input, buckets, 'ana', 'a').map((p) => [p.stdHours, p.timesheetHours, p.estimatedHours, p.basis])).toEqual([
       [5, 15.2, 0, 'timesheet'],
       [5, 0, 8, 'estimate'],

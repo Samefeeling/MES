@@ -280,7 +280,8 @@ describe('weeks and people', () => {
       entry('u', '2026-10-28', 7.6, 'indirect'),
     ];
     const groups: Record<string, ReturnType<typeof historyGroup>> = { u: historyGroup('UPL_GLUING'), a: historyGroup('ASSY'), p: historyGroup('PMD'), b: historyGroup('TBP') };
-    const weeks = chartBuckets('2026-10-26', '2026-11-09').buckets.slice(0, 2); // 15 days → weeks
+    // A range over a month is in weeks; the two weeks of 26 Oct and 2 Nov.
+    const weeks = chartBuckets('2026-10-26', '2026-11-30').buckets.slice(0, 2);
     const out = efficiencySeries(
       { rows: csv.rows, done: [], attendance, covered: new Set(['2026-10-26']), groupOf: (id) => groups[id] ?? null },
       weeks,
