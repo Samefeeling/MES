@@ -445,6 +445,38 @@ export function renderParetoByShiftChart(
   });
 }
 
+/**
+ * A Pareto whose bars are split into any series (the Reject Pareto by die):
+ * bars sorted by total, cumulative % on the right axis, the segments in the
+ * order given — bottom first. The page draws the legend, which for dies
+ * carries names too long for the SVG's own.
+ */
+export function renderParetoStackedChart(
+  items: Array<{ label: string; segments: number[]; title?: string }>,
+  series: Array<{ label: string; color: string }>,
+): string {
+  const sorted = items
+    .map((i) => ({ ...i, total: i.segments.reduce((a, v) => a + (v || 0), 0) }))
+    .filter((i) => i.total > 0)
+    .sort((a, b) => b.total - a.total);
+  const grand = sorted.reduce((a, i) => a + i.total, 0);
+  let cum = 0;
+  const data: StackBucket[] = sorted.map((i) => {
+    cum += i.total;
+    return { label: i.label, segments: i.segments, title: i.title, overlay: grand > 0 ? +((cum / grand) * 100).toFixed(1) : 0 };
+  });
+  return renderDualAxis(data, {
+    segmentColors: series.map((s) => s.color),
+    segmentLabels: series.map((s) => s.label),
+    overlayLabel: 'Cumulative %',
+    overlayColor: '#1d4ed8',
+    overlayAsPercent: true,
+    legend: false,
+    labelTotals: true,
+    segmentGap: true,
+  });
+}
+
 /** Stacked Run/Down/Setup hours + OEE % line on the right axis. */
 export function renderHoursOeeChart(
   buckets: Array<{

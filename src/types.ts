@@ -597,4 +597,8 @@ export interface ParetoSlice {
    *  production and is the key action signal; S and other setup states give
    *  context for expected startup/changeover scrap. Sums to `value`. */
   byStatus?: Partial<Record<RejectMachineStatus, number>>;
+  /** Reject quantity split by the die the order ran on (DieNumber, or the
+   *  no-die key), when the Pareto is built from the reject entries on the
+   *  KPI page. Sums to `value`. */
+  byDie?: Record<string, number>;
 }

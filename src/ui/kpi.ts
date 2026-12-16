@@ -22,6 +22,7 @@ import {
   inChartFilter,
   nextPick,
   rejectParetoOf,
+  dieRanking,
   sortDies,
 } from '../core/reject-pareto';
 import { dieLookup, planningOrderMatchesMachine } from '../core/schedule';
@@ -83,6 +84,7 @@ import {
   axisBreak,
   OUTPUT_AXIS_BREAK,
   renderParetoByShiftChart,
+  renderParetoStackedChart,
   renderParetoChart,
   renderUtilizationByMachineChart,
   renderUtilizationChart,
@@ -3901,9 +3903,12 @@ function render(): void {
   // otherwise they are the server's floor totals, as before.
   const filter = chartFilter();
   const narrowed = chartFilterOn(filter);
-  const rejectNarrowed = narrowed && S!.rejectEvents != null;
+  // Built from the entries whenever they were read — filtered or not — so
+  // each code's bar can be split by the die its rejects came off.
+  const rejectFromEntries = S!.rejectEvents != null;
+  const rejectNarrowed = narrowed && rejectFromEntries;
   const downtimeNarrowed = narrowed && S!.downtimeEvents != null;
-  const rejectSlices = rejectNarrowed
+  const rejectSlices = rejectFromEntries
     ? applyRejectDescriptions(rejectParetoOf(S!.rejectEvents!, filter, S!.dieByJob, (c) => c), S!.rejectDescByCode)
     : S!.rejectPareto.floor;
   const downtimeSlices = downtimeNarrowed
@@ -3911,19 +3916,22 @@ function render(): void {
     : S!.downtimePareto.floor;
   const notNarrowed = (narrowedHere: boolean): string =>
     narrowed && !narrowedHere ? ' <span class="kpi-h4-note">· whole floor (its entries could not be read)</span>' : '';
-  const rejectHasShiftSplit = rejectSlices.some((s) => s.byShift);
+  const rejectByDie = rejectSlices.some((s) => s.byDie);
+  const rejectHasShiftSplit = !rejectByDie && rejectSlices.some((s) => s.byShift);
   const rejectBody = rejectSlices.length
     ? `${
-        rejectHasShiftSplit
-          ? renderParetoByShiftChart(toParetoShiftBuckets(rejectSlices))
-          : renderParetoChart(toParetoBuckets(rejectSlices))
+        rejectByDie
+          ? renderRejectByDie(rejectSlices)
+          : rejectHasShiftSplit
+            ? renderParetoByShiftChart(toParetoShiftBuckets(rejectSlices))
+            : renderParetoChart(toParetoBuckets(rejectSlices))
       }
           ${renderParetoLegend(rejectSlices)}`
     : `<div class="empty">No rejects on the picked machines / dies.</div>`;
   const rejectChart = rejectNarrowed || S!.rejectPareto.floor.length
     ? `<div class="kpi-chart">
           <h4>Reject Pareto — RejectCode${
-            rejectHasShiftSplit ? ' by shift' : ''
+            rejectByDie ? ' by Die#' : rejectHasShiftSplit ? ' by shift' : ''
           } · MachineStatus context below (click a Reject number to drill)${notNarrowed(rejectNarrowed)}</h4>
           ${rejectBody}
         </div>`
@@ -4725,6 +4733,60 @@ function toParetoBuckets(
 /** Shape slices for renderParetoByShiftChart: short code on the x-axis,
  *  Day/Afternoon/Night split from the slice's byShift breakdown (0 when
  *  a shift saw no rejects for that code). */
+/** Categorical die colours in their validated order; the dies past them,
+ *  and the orders with no die on record, are grey. */
+const DIE_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
+const OTHER_DIES = 'Other dies';
+const OTHER_DIE_COLOR = '#cbd5e1';
+const NO_DIE_COLOR = '#94a3b8';
+
+/**
+ * The Reject Pareto with each code's bar split by die: the dies with the
+ * most rejects in the range keep a colour each (most at the bottom), the
+ * rest are "Other dies". Under it, the dies ranked by rejects — which
+ * product had the most this week or month.
+ */
+function renderRejectByDie(slices: ParetoSlice[]): string {
+  const ranked = dieRanking(slices);
+  const named = ranked.filter((r) => r.die !== NO_DIE).slice(0, DIE_COLORS.length).map((r) => r.die);
+  const series: Array<{ key: string; label: string; color: string }> = named.map((die, i) => ({ key: die, label: die, color: DIE_COLORS[i] }));
+  const rest = ranked.filter((r) => r.die !== NO_DIE && !named.includes(r.die));
+  if (rest.length) series.push({ key: OTHER_DIES, label: OTHER_DIES, color: OTHER_DIE_COLOR });
+  if (ranked.some((r) => r.die === NO_DIE)) series.push({ key: NO_DIE, label: 'No die on record', color: NO_DIE_COLOR });
+  const seriesOf = (die: string): string => (die === NO_DIE || named.includes(die) ? die : OTHER_DIES);
+  const items = slices.map((s) => {
+    const by = new Map<string, number>();
+    for (const [die, n] of Object.entries(s.byDie ?? {})) by.set(seriesOf(die), (by.get(seriesOf(die)) ?? 0) + n);
+    const dies = Object.entries(s.byDie ?? {})
+      .sort((x, y) => y[1] - x[1])
+      .map(([die, n]) => `${die === NO_DIE ? 'No die on record' : `${die} ${S!.dieNameByNumber.get(die) ?? ''}`.trim()}: ${+n.toFixed(2)}`);
+    return {
+      label: s.code,
+      segments: series.map((x) => +(by.get(x.key) ?? 0).toFixed(2)),
+      title: `${s.code} ${s.label} — ${+s.value.toFixed(2)} rejects\n${dies.join('\n')}`,
+    };
+  });
+  const total = ranked.reduce((a, r) => a + r.qty, 0) || 1;
+  const nameOf = (die: string): string => (die === NO_DIE ? 'No die on record' : S!.dieNameByNumber.get(die) ?? '');
+  const row = (color: string, die: string, name: string, qty: number, title: string): string =>
+    `<li title="${escapeHtml(title)}"><i style="background:${color}"></i><b>${escapeHtml(die)}</b><span>${escapeHtml(name)}</span><em>${+qty.toFixed(2)} <small>${Math.round((qty / total) * 100)}%</small></em></li>`;
+  const restQty = rest.reduce((a, r) => a + r.qty, 0);
+  const legend = [
+    ...ranked
+      .filter((r) => named.includes(r.die))
+      .map((r) => row(DIE_COLORS[named.indexOf(r.die)], r.die, nameOf(r.die), r.qty, `${r.die} ${nameOf(r.die)}: ${r.qty} rejects`)),
+    ...(rest.length
+      ? [row(OTHER_DIE_COLOR, OTHER_DIES, `${rest.length} more die${rest.length === 1 ? '' : 's'}`, restQty, rest.map((r) => `${r.die} ${nameOf(r.die)}: ${r.qty}`).join('\n'))]
+      : []),
+    ...ranked
+      .filter((r) => r.die === NO_DIE)
+      .map((r) => row(NO_DIE_COLOR, 'No die', 'orders with no die on record', r.qty, 'Rejects whose order has no die in PMD_ProductDieColor')),
+  ].join('');
+  return `${renderParetoStackedChart(items, series)}
+    <div class="kpi-die-rank-head">Rejects by Die# — most first</div>
+    <ul class="kpi-die-rank">${legend}</ul>`;
+}
+
 function toParetoShiftBuckets(
   slices: ParetoSlice[],
 ): Array<{ label: string; day: number; afternoon: number; night: number }> {

@@ -54,10 +54,12 @@ export function rejectParetoOf(
     if (!inChartFilter(e.machineCode, e.jobNumber, filter, dieByJob)) continue;
     let s = byCode.get(e.code);
     if (!s) {
-      s = { code: e.code, label: labelFor(e.code), value: 0, byShift: { Day: 0, Afternoon: 0, Night: 0 }, byStatus: {} };
+      s = { code: e.code, label: labelFor(e.code), value: 0, byShift: { Day: 0, Afternoon: 0, Night: 0 }, byStatus: {}, byDie: {} };
       byCode.set(e.code, s);
     }
     s.value += e.qty;
+    const die = dieOfJob(e.jobNumber, dieByJob);
+    s.byDie![die] = (s.byDie![die] ?? 0) + e.qty;
     if (e.shift) {
       anyShift = true;
       (s.byShift as Record<ShiftCode, number>)[e.shift] += e.qty;
@@ -72,6 +74,18 @@ export function rejectParetoOf(
       return out;
     })
     .sort((a, b) => b.value - a.value || a.code.localeCompare(b.code));
+}
+
+/**
+ * The dies of a Reject Pareto ranked by their rejects across every code, most
+ * first: which product had the most rejects in the range.
+ */
+export function dieRanking(slices: readonly ParetoSlice[]): Array<{ die: string; qty: number }> {
+  const qty = new Map<string, number>();
+  for (const s of slices) for (const [die, n] of Object.entries(s.byDie ?? {})) qty.set(die, (qty.get(die) ?? 0) + n);
+  return [...qty.entries()]
+    .map(([die, n]) => ({ die, qty: +n.toFixed(2) }))
+    .sort((a, b) => b.qty - a.qty || (a.die === NO_DIE ? 1 : b.die === NO_DIE ? -1 : a.die.localeCompare(b.die, undefined, { numeric: true })));
 }
 
 /** The Downtime Pareto of the breakdowns inside the filter: hours per BDCode. */

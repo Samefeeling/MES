@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_CHART_FILTER, NO_DIE, downtimeParetoOf, inChartFilter, nextPick, rejectParetoOf, sortDies } from '../src/core/reject-pareto';
+import { NO_CHART_FILTER, NO_DIE, dieRanking, downtimeParetoOf, inChartFilter, nextPick, rejectParetoOf, sortDies } from '../src/core/reject-pareto';
 import { axisBreak } from '../src/ui/charts';
 import type { DowntimeEvent, RejectEvent } from '../src/types';
 
@@ -27,6 +27,13 @@ describe('the Paretos under the chart filter', () => {
     expect(rejectParetoOf(events, f(['550T', '850T'], ['D-100', 'D-200']), dieByJob, (c) => c).map((s) => [s.code, s.value])).toEqual([['SHORT', 13], ['FLASH', 4]]);
     expect(rejectParetoOf(events, f([], [NO_DIE]), dieByJob, (c) => c).map((s) => s.code)).toEqual(['BURN']);
     expect(rejectParetoOf(events, f(['850T'], ['D-100']), dieByJob, (c) => c)).toEqual([]);
+  });
+
+  it('splits each code by the die its rejects came off, and ranks the dies', () => {
+    const out = rejectParetoOf(events, NO_CHART_FILTER, dieByJob, (c) => c);
+    expect(out[0]).toMatchObject({ code: 'SHORT', byDie: { 'D-100': 10, 'D-200': 3 } });
+    expect(out.find((s) => s.code === 'BURN')!.byDie).toEqual({ [NO_DIE]: 2 });
+    expect(dieRanking(out)).toEqual([{ die: 'D-100', qty: 14 }, { die: 'D-200', qty: 3 }, { die: NO_DIE, qty: 2 }]);
   });
 
   it('the Downtime Pareto the same way, in hours per BDCode', () => {
