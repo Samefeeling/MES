@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { NO_DIE, NO_REJECT_FILTER, rejectFilterOptions, rejectParetoOf } from '../src/core/reject-pareto';
+import { NO_CHART_FILTER, NO_DIE, downtimeParetoOf, inChartFilter, nextPick, rejectParetoOf, sortDies } from '../src/core/reject-pareto';
 import { axisBreak } from '../src/ui/charts';
-import type { RejectEvent } from '../src/types';
+import type { DowntimeEvent, RejectEvent } from '../src/types';
 
 const ev = (machineCode: string, jobNumber: string, code: string, qty: number, status: RejectEvent['status'], shift: RejectEvent['shift'] = 'Day'): RejectEvent => ({
   machineCode, day: '2026-12-15', shift, jobNumber, code, qty, status,
@@ -13,30 +13,45 @@ const events = [
   ev('850T', 'J9', 'BURN', 2, 'C'),
 ];
 const dieByJob = new Map([['J1', 'D-100'], ['J2', 'D-200']]);
+const f = (machines: string[], dies: string[] = []) => ({ machines: new Set(machines), dies: new Set(dies) });
 
-describe('the Reject Pareto built on the page', () => {
-  it('unfiltered, it is every entry by code, with its shift and status splits', () => {
-    const out = rejectParetoOf(events, NO_REJECT_FILTER, dieByJob, (c) => c.toLowerCase());
+describe('the Paretos under the chart filter', () => {
+  it('unfiltered, the Reject Pareto is every entry by code, with its shift and status splits', () => {
+    const out = rejectParetoOf(events, NO_CHART_FILTER, dieByJob, (c) => c.toLowerCase());
     expect(out.map((s) => [s.code, s.value])).toEqual([['SHORT', 13], ['FLASH', 4], ['BURN', 2]]);
     expect(out[0]).toMatchObject({ label: 'short', byShift: { Day: 10, Afternoon: 3, Night: 0 }, byStatus: { R: 13 } });
   });
 
-  it('narrows by press, die and machine status together', () => {
-    expect(rejectParetoOf(events, { ...NO_REJECT_FILTER, machine: '850t' }, dieByJob, (c) => c).map((s) => s.code)).toEqual(['SHORT', 'BURN']);
-    expect(rejectParetoOf(events, { ...NO_REJECT_FILTER, die: 'D-100' }, dieByJob, (c) => c).map((s) => s.value)).toEqual([10, 4]);
-    expect(rejectParetoOf(events, { ...NO_REJECT_FILTER, die: NO_DIE }, dieByJob, (c) => c).map((s) => s.code)).toEqual(['BURN']);
-    expect(rejectParetoOf(events, { machine: '550T', die: 'D-100', status: 'R' }, dieByJob, (c) => c)).toMatchObject([{ code: 'SHORT', value: 10 }]);
-    expect(rejectParetoOf(events, { machine: '850T', die: 'D-100', status: '' }, dieByJob, (c) => c)).toEqual([]);
+  it('narrows to several presses and several dies', () => {
+    expect(rejectParetoOf(events, f(['850t']), dieByJob, (c) => c).map((s) => s.code)).toEqual(['SHORT', 'BURN']);
+    expect(rejectParetoOf(events, f(['550T', '850T'], ['D-100', 'D-200']), dieByJob, (c) => c).map((s) => [s.code, s.value])).toEqual([['SHORT', 13], ['FLASH', 4]]);
+    expect(rejectParetoOf(events, f([], [NO_DIE]), dieByJob, (c) => c).map((s) => s.code)).toEqual(['BURN']);
+    expect(rejectParetoOf(events, f(['850T'], ['D-100']), dieByJob, (c) => c)).toEqual([]);
   });
 
-  it('offers in each filter only what the other two leave, and keeps the choice made', () => {
-    const opts = rejectFilterOptions(events, { ...NO_REJECT_FILTER, machine: '850T' }, dieByJob, ['850T', '550T']);
-    // Machines ignore their own filter, in the floor's order.
-    expect(opts.machines).toEqual(['850T', '550T']);
-    expect(opts.dies).toEqual(['D-200', NO_DIE]);
-    expect(opts.statuses).toEqual(['R', 'C']);
-    const stale = rejectFilterOptions(events, { ...NO_REJECT_FILTER, die: 'D-999' }, dieByJob);
-    expect(stale.dies).toContain('D-999');
+  it('the Downtime Pareto the same way, in hours per BDCode', () => {
+    const bd = (machineCode: string, jobNumber: string, code: string, hours: number): DowntimeEvent => ({ machineCode, day: '2026-12-15', jobNumber, code, hours });
+    const rows = [bd('550T', 'J1', 'MEC-11', 1.5), bd('850T', 'J2', 'MEC-11', 2), bd('850T', 'J2', 'ELE-02', 0.5)];
+    expect(downtimeParetoOf(rows, NO_CHART_FILTER, dieByJob, (c) => c).map((s) => [s.code, s.value])).toEqual([['MEC-11', 3.5], ['ELE-02', 0.5]]);
+    expect(downtimeParetoOf(rows, f([], ['D-100']), dieByJob, (c) => c).map((s) => [s.code, s.value])).toEqual([['MEC-11', 1.5]]);
+  });
+});
+
+describe('picking chips', () => {
+  it('from All, a chip narrows to it; then each adds or takes itself away; all of them is All again', () => {
+    const present = ['550T', '850T', '1600T'];
+    let p = nextPick(new Set(), '850T', present);
+    expect([...p]).toEqual(['850T']);
+    p = nextPick(p, '550T', present);
+    expect([...p].sort()).toEqual(['550T', '850T']);
+    expect(nextPick(p, '1600T', present).size).toBe(0);
+    expect(nextPick(new Set(['850T']), '850T', present).size).toBe(0);
+    expect(nextPick(p, '', present).size).toBe(0);
+  });
+  it('a press and order are inside the filter by press and die', () => {
+    expect(inChartFilter('550t', 'J1', f(['550T'], ['D-100']), dieByJob)).toBe(true);
+    expect(inChartFilter('550T', 'J9', f(['550T'], ['D-100']), dieByJob)).toBe(false);
+    expect(sortDies(['D-20', NO_DIE, 'D-3'])).toEqual(['D-3', 'D-20', NO_DIE]);
   });
 });
 

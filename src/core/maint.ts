@@ -425,13 +425,38 @@ export const UNASSIGNED = 'Unassigned';
  *  them, so on an order with more than one person the work is the other's. */
 export const MAINT_COORDINATOR = 'Avila Pushparaj';
 
-/** Who owns a work order: Mango's "Assign to Action" — with two or more
- *  people on it, the first who is not the coordinator. */
-export function orderOwner(r: DieMaintenanceRequest): string {
-  const people = r.contact
+/** The maintenance team: the owners the Team page lists (12/2026). */
+export const MAINT_TEAM = ['Eric Treuer', 'Karl Stevens', 'Manuel Taco', 'Vijesh Kooneri', 'Wisam Istefo', 'Aryan Apte'] as const;
+
+/** A name as one of the team, or null. Case, punctuation, "(AU)" and the
+ *  order of first and last name do not matter. */
+export function teamMemberOf(name: string | undefined): string | null {
+  const words = (s: string): string =>
+    plain(s.replace(/\([^)]*\)/g, ' '))
+      .split(' ')
+      .filter(Boolean)
+      .sort()
+      .join(' ');
+  const w = words(name ?? '');
+  if (!w) return null;
+  return MAINT_TEAM.find((m) => words(m) === w) ?? null;
+}
+
+const peopleOn = (r: DieMaintenanceRequest): string[] =>
+  r.contact
     .split(/[;,\n|/&]|\s+and\s+/i)
     .map((p) => p.trim())
     .filter(Boolean);
+
+/** Who owns a work order: Mango's "Assign to Action" — a member of the team
+ *  on it first, else, with two or more people on it, the first who is not the
+ *  coordinator. A team member's name is written as the team list has it. */
+export function orderOwner(r: DieMaintenanceRequest): string {
+  const people = peopleOn(r);
+  for (const p of people) {
+    const member = teamMemberOf(p);
+    if (member) return member;
+  }
   if (people.length > 1) {
     const coordinator = plain(MAINT_COORDINATOR);
     return people.find((p) => plain(p) !== coordinator) ?? people[0];
@@ -642,7 +667,7 @@ export function openWork(
       kind: 'PM' as const,
       asset: e.asset,
       title: e.detail || e.eventType || 'Preventive maintenance',
-      owner: e.owner || UNASSIGNED,
+      owner: teamMemberOf(e.owner) ?? (e.owner || UNASSIGNED),
       due: e.dueDate,
       level: dueLevel(e.dueDate, today),
       ticket: '',

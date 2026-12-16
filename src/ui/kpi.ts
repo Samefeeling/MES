@@ -9,16 +9,20 @@ import type {
   ParetoSlice,
   PlanningOrder,
   ProductionRecord,
+  DowntimeEvent,
   RejectEvent,
   ShiftCode,
   StatusCode,
 } from '../types';
 import {
   NO_DIE,
-  NO_REJECT_FILTER,
-  rejectFilterOptions,
+  chartFilterOn,
+  dieOfJob,
+  downtimeParetoOf,
+  inChartFilter,
+  nextPick,
   rejectParetoOf,
-  type RejectParetoFilter,
+  sortDies,
 } from '../core/reject-pareto';
 import { dieLookup, planningOrderMatchesMachine } from '../core/schedule';
 import { aggregate, countSetupEvents, type Kpi } from '../core/metrics';
@@ -113,6 +117,7 @@ import {
   rollUpByMonth,
   spansMonths,
   type ChartBucket as CoreChartBucket,
+  type ChartShiftCell,
   type DisplayBucket,
 } from '../core/chartrollup';
 import { parseHandover } from '../core/handover';
@@ -162,8 +167,9 @@ import {
   type MangoConnection,
 } from './mango-api';
 import { STATUS_MAP } from '../core/status';
+import { bdLabelFor } from '../core/breakdown';
 import { isSupervisor } from './supervisor-auth';
-import { applyMachineFilter, renderOperatorSection, wireOperatorSection, type OperatorView } from './kpi-operators';
+import { applyMachineFilter, pressColorOf, renderOperatorSection, wireOperatorSection, type OperatorView } from './kpi-operators';
 import {
   mountTracePanel,
   renderJobTraceCards,
@@ -479,8 +485,15 @@ interface KpiState {
    *  built from them on the page so its filters need no new read. null
    *  when the backend cannot list them (the chart then has no filters). */
   rejectEvents: RejectEvent[] | null;
-  /** The Reject Pareto's Machine / Die# / Machine Status filters. */
-  rejectFilter: RejectParetoFilter;
+  /** The breakdowns of the window, every press, for the Downtime Pareto
+   *  under the chart filter. null when the backend cannot list them. */
+  downtimeEvents: DowntimeEvent[] | null;
+  /** Each press's work per order, day and shift — what the Output and
+   *  Hours charts are summed from when the chart filter is on. */
+  chartCells: ChartCell[];
+  /** Presses and dies the four charts are narrowed to; empty is every one. */
+  chartMachines: Set<string>;
+  chartDies: Set<string>;
   /** Every (machine, shift) in the window, measured against the KPI rules
    *  — the input the Mango IMPW findings are detected from. */
   impwSlices: ImpwSlice[];
@@ -658,6 +671,14 @@ function saveImpwSite(s: ImpwSiteConfig): void {
 // shape it aggregates. Re-exported here so the rest of this file reads the
 // same as before.
 type ChartBucket = CoreChartBucket;
+/** One press's work on one order in one shift of one day, for the charts. */
+interface ChartCell {
+  machine: string;
+  job: string;
+  day: string;
+  shift: ShiftCode;
+  cell: ChartShiftCell;
+}
 
 let S: KpiState | null = null;
 let dalRef: PmdDataLayer;
@@ -1492,7 +1513,7 @@ async function compute(now = new Date()): Promise<void> {
   // inRange below still trims to the exact window (or the 3 shifts).
   const shiftRange = { shiftIdFrom: `${fromKey}-`, shiftIdTo: `${toKey}-￿` };
   const paretoMachines = ['', ...S!.machines.map((m) => m.machineCode)];
-  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents] =
+  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents, downtimeEvents] =
     await Promise.all([
       dalRef.listPlanning({}).catch((err) => {
         recordError('Planning', err);
@@ -1551,6 +1572,12 @@ async function compute(now = new Date()): Promise<void> {
       dalRef.listRejectEvents
         ? dalRef.listRejectEvents({ from: fromKey, to: toKey }).catch((err) => {
             recordError('Reject entries', err);
+            return null;
+          })
+        : Promise.resolve(null),
+      dalRef.listDowntimeEvents
+        ? dalRef.listDowntimeEvents({ from: fromKey, to: toKey }).catch((err) => {
+            recordError('Breakdown entries', err);
             return null;
           })
         : Promise.resolve(null),
@@ -1772,6 +1799,7 @@ async function compute(now = new Date()): Promise<void> {
   })();
 
   const charts = new Map<string, ChartBucket>();
+  const chartCells: ChartCell[] = [];
   // Every (machine, shift instance) in the window, for the Mango IMPW
   // findings. Collected here rather than from the rendered rows because
   // byShift rolls Day/Afternoon/Night across the whole period — an
@@ -1877,6 +1905,29 @@ async function compute(now = new Date()): Promise<void> {
         cell.stdHours += k.stdHours;
         cell.ratedJobs += k.ratedJobs;
         charts.set(dateKey, cb);
+        // The same shift per order, for the chart filter: every figure is
+        // summed per order in aggregate, so the orders add up to the cell.
+        const byJobRecs = new Map<string, ProductionRecord[]>();
+        for (const r of recs) byJobRecs.set(r.jobNumber, [...(byJobRecs.get(r.jobNumber) ?? []), r]);
+        for (const [job, jr] of byJobRecs) {
+          const kj = aggregate(jr, ctByJob);
+          chartCells.push({
+            machine: m.machineCode,
+            job,
+            day: dateKey,
+            shift: code,
+            cell: {
+              good: kj.output,
+              reject: kj.scrap,
+              runHrs: kj.runHrs,
+              downHrs: kj.downtimeHrs,
+              setupHrs: kj.setupHrs,
+              unratedRunHrs: kj.unratedRunHrs,
+              stdHours: kj.stdHours,
+              ratedJobs: kj.ratedJobs,
+            },
+          });
+        }
       }
       byShift[code] = toAgg(aggregate(flat, ctByJob));
       operatorsByShift[code] = operatorsOf(flat);
@@ -1991,6 +2042,7 @@ async function compute(now = new Date()): Promise<void> {
     if (no && c.die.trim() && !S!.dieNameByNumber.has(no)) S!.dieNameByNumber.set(no, c.die.trim());
   }
   S!.rejectEvents = rejectEvents;
+  S!.downtimeEvents = downtimeEvents;
 
   // Floor-wide totals split by PMD_ProductDieColor.Category. Resolution
   // chain per record: JobNum → Part # (partNumByJob, fully populated by
@@ -2082,6 +2134,7 @@ async function compute(now = new Date()): Promise<void> {
     byMachine: downtimeByMachine,
   };
 
+  S!.chartCells = chartCells;
   S!.chartBuckets = Array.from(charts.entries())
     .sort(([a], [b2]) => (a < b2 ? -1 : a > b2 ? 1 : 0))
     .map(([, v]) => v);
@@ -3780,11 +3833,15 @@ function render(): void {
   // months (see core/chartrollup.ts) — 90 daily bars in a card this wide
   // is a smear, not a trend — leaving the newest month on daily bars and
   // letting any earlier month be opened to its days by clicking it.
-  const rolled = spansMonths(S!.chartBuckets);
+  // Under the chart filter (presses / dies picked over the Output chart) the
+  // days are summed from the per-order cells instead; every day stays on the
+  // axis, so a filtered chart lines up with the unfiltered one.
+  const chartDays = chartBucketsInView();
+  const rolled = spansMonths(chartDays);
   const displayBuckets: DisplayBucket[] = rolled
-    ? rollUpByMonth(S!.chartBuckets, S!.expandedMonths)
-    : S!.chartBuckets.map((b) => ({ ...b, month: monthOf(b.key), isMonth: false, days: 1 }));
-  const multiYear = new Set(S!.chartBuckets.map((b) => b.key.slice(0, 4))).size > 1;
+    ? rollUpByMonth(chartDays, S!.expandedMonths)
+    : chartDays.map((b) => ({ ...b, month: monthOf(b.key), isMonth: false, days: 1 }));
+  const multiYear = new Set(chartDays.map((b) => b.key.slice(0, 4))).size > 1;
   // Only bars that actually toggle something are clickable: a month bar
   // opens, a day of an OPENED month closes it again. Days of the newest
   // month have nothing to toggle and stay inert rather than offering a
@@ -3840,13 +3897,20 @@ function render(): void {
   // Stack the floor Reject Pareto by shift when PMD_Rejects carried the
   // Shift split (SharePoint backend); fall back to the single-colour bar
   // when no slice has a byShift breakdown (memory DAL / older data).
-  // With the reject entries to hand, the floor Pareto is built here, under
-  // the Machine / Die# / Machine Status filters on its right.
-  const events = S!.rejectEvents;
-  const filtered = events != null && events.length > 0;
-  const rejectSlices = filtered
-    ? applyRejectDescriptions(rejectParetoOf(events, S!.rejectFilter, S!.dieByJob, (c) => c), S!.rejectDescByCode)
+  // Under the chart filter both Paretos are built here from their entries;
+  // otherwise they are the server's floor totals, as before.
+  const filter = chartFilter();
+  const narrowed = chartFilterOn(filter);
+  const rejectNarrowed = narrowed && S!.rejectEvents != null;
+  const downtimeNarrowed = narrowed && S!.downtimeEvents != null;
+  const rejectSlices = rejectNarrowed
+    ? applyRejectDescriptions(rejectParetoOf(S!.rejectEvents!, filter, S!.dieByJob, (c) => c), S!.rejectDescByCode)
     : S!.rejectPareto.floor;
+  const downtimeSlices = downtimeNarrowed
+    ? downtimeParetoOf(S!.downtimeEvents!, filter, S!.dieByJob, (c) => bdLabelFor(c) || c)
+    : S!.downtimePareto.floor;
+  const notNarrowed = (narrowedHere: boolean): string =>
+    narrowed && !narrowedHere ? ' <span class="kpi-h4-note">· whole floor (its entries could not be read)</span>' : '';
   const rejectHasShiftSplit = rejectSlices.some((s) => s.byShift);
   const rejectBody = rejectSlices.length
     ? `${
@@ -3855,24 +3919,24 @@ function render(): void {
           : renderParetoChart(toParetoBuckets(rejectSlices))
       }
           ${renderParetoLegend(rejectSlices)}`
-    : `<div class="empty">No rejects match these filters.</div>`;
-  const rejectChart = filtered || S!.rejectPareto.floor.length
+    : `<div class="empty">No rejects on the picked machines / dies.</div>`;
+  const rejectChart = rejectNarrowed || S!.rejectPareto.floor.length
     ? `<div class="kpi-chart">
           <h4>Reject Pareto — RejectCode${
             rejectHasShiftSplit ? ' by shift' : ''
-          } · MachineStatus context below (click a Reject number to drill)</h4>
-          ${
-            filtered
-              ? `<div class="kpi-pareto-split"><div class="kpi-pareto-main">${rejectBody}</div>${renderRejectFilters(events)}</div>`
-              : rejectBody
-          }
+          } · MachineStatus context below (click a Reject number to drill)${notNarrowed(rejectNarrowed)}</h4>
+          ${rejectBody}
         </div>`
     : '';
-  const downtimeChart = S!.downtimePareto.floor.length
+  const downtimeChart = downtimeNarrowed || S!.downtimePareto.floor.length
     ? `<div class="kpi-chart">
-          <h4>Downtime Pareto — BDCode (click a Down h number in the table to drill)</h4>
-          ${renderParetoChart(toParetoBuckets(S!.downtimePareto.floor, 'h'))}
-          ${renderParetoLegend(S!.downtimePareto.floor, 'h')}
+          <h4>Downtime Pareto — BDCode (click a Down h number in the table to drill)${notNarrowed(downtimeNarrowed)}</h4>
+          ${
+            downtimeSlices.length
+              ? `${renderParetoChart(toParetoBuckets(downtimeSlices, 'h'))}
+          ${renderParetoLegend(downtimeSlices, 'h')}`
+              : '<div class="empty">No breakdowns on the picked machines / dies.</div>'
+          }
         </div>`
     : '';
   // Distribution of how long each kind of stoppage actually takes.
@@ -3953,7 +4017,7 @@ function render(): void {
     ? `<div class="kpi-chart-note kpi-rollup-note">
          📅 Range crosses a month, so earlier months are summed into one bar
          each and <b>${escapeHtml(
-           monthLabel(monthOf(S!.chartBuckets[S!.chartBuckets.length - 1].key), multiYear),
+           monthLabel(monthOf(chartDays[chartDays.length - 1].key), multiYear),
          )}</b> is shown by day. <b>Click a month</b> to open its days, click
          them again to close — both charts below follow the same setting.
          ${openChips ? `<span class="kpi-month-chips">Open: ${openChips}</span>` : ''}
@@ -3962,6 +4026,7 @@ function render(): void {
   const charts = S!.loading || S!.chartBuckets.length === 0
     ? ''
     : `<div class="kpi-charts">
+        ${renderChartFilter()}
         ${rollupNote}
         <div class="kpi-chart">
           <h4>Output by shift (stacked) vs Reject${rolled ? ' — by month' : ''}${
@@ -4250,17 +4315,28 @@ function render(): void {
       render();
     }),
   );
-  app.querySelectorAll<HTMLSelectElement>('[data-reject-filter]').forEach((el) =>
-    el.addEventListener('change', () => {
-      const key = el.dataset.rejectFilter as keyof RejectParetoFilter;
-      S!.rejectFilter = { ...S!.rejectFilter, [key]: el.value } as RejectParetoFilter;
+  app.querySelectorAll<HTMLButtonElement>('[data-chart-machine]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const mc = b.dataset.chartMachine ?? '';
+      S!.chartMachines = nextPick(S!.chartMachines, mc, chartMachinesPresent());
+      // Keep only the picked dies the presses now picked still ran.
+      if (!S!.chartMachines.size) S!.chartDies = new Set();
+      else {
+        const ran = new Set(chartDiesPresent());
+        S!.chartDies = new Set([...S!.chartDies].filter((d) => ran.has(d)));
+      }
       render();
+      app.querySelector<HTMLElement>(`[data-chart-machine="${CSS.escape(mc)}"]`)?.focus({ preventScroll: true });
     }),
   );
-  app.querySelector<HTMLButtonElement>('[data-reject-filter-clear]')?.addEventListener('click', () => {
-    S!.rejectFilter = { ...NO_REJECT_FILTER };
-    render();
-  });
+  app.querySelectorAll<HTMLButtonElement>('[data-chart-die]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const die = b.dataset.chartDie ?? '';
+      S!.chartDies = nextPick(S!.chartDies, die, chartDiesPresent());
+      render();
+      app.querySelector<HTMLElement>(`[data-chart-die="${CSS.escape(die)}"]`)?.focus({ preventScroll: true });
+    }),
+  );
   app.querySelector<HTMLSelectElement>('[data-shift-filter]')?.addEventListener('change', (e) => {
     const v = (e.currentTarget as HTMLSelectElement).value;
     S!.shiftFilter = SHIFT_ORDER.find((code) => code === v) ?? null;
@@ -4472,33 +4548,89 @@ export function applyRejectDescriptions(
 const rejectStatusName = (code: StatusCode | 'Unknown'): string =>
   code === 'Unknown' ? 'Unknown machine status' : code === 'S' ? 'Startup / Shutdown' : STATUS_MAP[code]?.label ?? code;
 
-/** The Machine / Die# / Machine Status filters at the Reject Pareto's right. */
-function renderRejectFilters(events: readonly RejectEvent[]): string {
-  const f = S!.rejectFilter;
-  const opts = rejectFilterOptions(events, f, S!.dieByJob, S!.machines.map((m) => m.machineCode));
-  const machineName = (code: string): string => {
-    const m = S!.machines.find((x) => x.machineCode.toUpperCase() === code.toUpperCase());
-    return m && m.displayName && m.displayName !== m.machineCode ? `${m.machineCode} · ${m.displayName}` : code;
-  };
-  const dieName = (no: string): string => {
-    if (no === NO_DIE) return 'No die on record';
-    const name = S!.dieNameByNumber.get(no);
-    return name ? `${no} · ${name}` : no;
-  };
-  const select = (key: keyof RejectParetoFilter, label: string, values: string[], text: (v: string) => string): string =>
-    `<label class="kpi-pareto-filter"><span>${label}</span><select data-reject-filter="${key}">
-      <option value="">All</option>
-      ${values
-        .map((v) => `<option value="${escapeHtml(v)}"${f[key] === v ? ' selected' : ''}>${escapeHtml(text(v))}</option>`)
+/** The presses that did work in the window, in the floor's order. */
+function chartMachinesPresent(): string[] {
+  const worked = new Set(S!.chartCells.map((c) => c.machine));
+  return S!.machines.map((m) => m.machineCode).filter((mc) => worked.has(mc));
+}
+
+/** The dies the picked presses ran in the window (every press's when none is picked). */
+function chartDiesPresent(): string[] {
+  const picked = S!.chartMachines;
+  const dies = new Set<string>();
+  for (const c of S!.chartCells) {
+    if (picked.size && !picked.has(c.machine)) continue;
+    dies.add(dieOfJob(c.job, S!.dieByJob));
+  }
+  return sortDies(dies);
+}
+
+const chartFilter = () => ({ machines: S!.chartMachines, dies: S!.chartDies });
+
+/** The chart days, summed over the presses and dies picked — or as loaded. */
+function chartBucketsInView(): ChartBucket[] {
+  const f = chartFilter();
+  if (!chartFilterOn(f)) return S!.chartBuckets;
+  const byDay = new Map<string, ChartBucket>(
+    S!.chartBuckets.map((b) => [
+      b.key,
+      { key: b.key, label: b.label, byShift: { Day: emptyChartShift(), Afternoon: emptyChartShift(), Night: emptyChartShift() } },
+    ]),
+  );
+  for (const c of S!.chartCells) {
+    if (!inChartFilter(c.machine, c.job, f, S!.dieByJob)) continue;
+    const b = byDay.get(c.day);
+    if (!b) continue;
+    const cell = b.byShift[c.shift];
+    for (const k of Object.keys(cell) as Array<keyof ChartShiftCell>) cell[k] += c.cell[k];
+  }
+  return [...byDay.values()];
+}
+
+/**
+ * The Machine chips over the Output chart — several can be picked, as in
+ * Operator performance — and, once a press is picked, the Die# chips of the
+ * dies it ran. Both narrow Output, Hours, Reject Pareto and Downtime Pareto.
+ */
+function renderChartFilter(): string {
+  const machines = chartMachinesPresent();
+  if (machines.length < 2) return '';
+  const order = S!.ops.machineOrder;
+  const allM = S!.chartMachines.size === 0;
+  const chip = (attr: string, key: string, on: boolean, title: string, body: string): string =>
+    `<button type="button" class="kpi-ops-chip${on ? ' is-on' : ''}" ${attr}="${escapeHtml(key)}" aria-pressed="${on}" title="${escapeHtml(title)}">${body}</button>`;
+  const machineRow = `<div class="kpi-ops-filter${allM ? '' : ' is-narrowed'}" role="group" aria-label="Machines">
+      <span class="kpi-ops-filter-label">Machine</span>
+      ${chip('data-chart-machine', '', allM, 'Every machine', 'All')}
+      ${machines
+        .map((mc) => {
+          const on = S!.chartMachines.has(mc);
+          const title = allM ? `Only ${mc}` : on ? `Leave out ${mc}` : `Add ${mc}`;
+          return chip('data-chart-machine', mc, on, title, `<i style="background:${pressColorOf(order, mc)}"></i>${escapeHtml(mc)}`);
+        })
         .join('')}
-    </select></label>`;
-  const any = Boolean(f.machine || f.die || f.status);
-  return `<aside class="kpi-pareto-filters" aria-label="Reject Pareto filters">
-    ${select('machine', 'Machine', opts.machines, machineName)}
-    ${select('die', 'Die#', opts.dies, dieName)}
-    ${select('status', 'Machine Status', opts.statuses, (v) => `${v} · ${rejectStatusName(v as StatusCode | 'Unknown')}`)}
-    ${any ? '<button type="button" class="kpi-pareto-clear" data-reject-filter-clear>✕ Clear filters</button>' : ''}
-  </aside>`;
+    </div>`;
+  let dieRow = '';
+  if (!allM) {
+    const dies = chartDiesPresent();
+    const allD = S!.chartDies.size === 0;
+    dieRow = `<div class="kpi-ops-filter kpi-die-filter${allD ? '' : ' is-narrowed'}" role="group" aria-label="Dies">
+      <span class="kpi-ops-filter-label">Die#</span>
+      ${chip('data-chart-die', '', allD, 'Every die these machines ran', 'All')}
+      ${dies
+        .map((d) => {
+          const on = S!.chartDies.has(d);
+          const name = d === NO_DIE ? '' : S!.dieNameByNumber.get(d) ?? '';
+          const text = d === NO_DIE ? 'No die on record' : d;
+          const title = `${d === NO_DIE ? 'Orders with no die on record' : name ? `${d} · ${name}` : d} — ${allD ? 'only this die' : on ? 'leave it out' : 'add it'}`;
+          return chip('data-chart-die', d, on, title, `${escapeHtml(text)}${name ? `<small>${escapeHtml(name)}</small>` : ''}`);
+        })
+        .join('')}
+    </div>`;
+  }
+  return `<div class="kpi-chart-filter">${machineRow}${dieRow}
+    <div class="kpi-chart-filter-note">Narrows the four charts below: Output, Run / Down / Setup hours, Reject Pareto and Downtime Pareto.</div>
+  </div>`;
 }
 
 const REJECT_STATUS_ORDER: Array<StatusCode | 'Unknown'> = [
@@ -4817,7 +4949,10 @@ export async function renderKpi(dal: PmdDataLayer, assemblyDal?: AssemblyDataLay
     dieByJob: new Map(),
     dieNameByNumber: new Map(),
     rejectEvents: null,
-    rejectFilter: { ...NO_REJECT_FILTER },
+    downtimeEvents: null,
+    chartCells: [],
+    chartMachines: new Set(),
+    chartDies: new Set(),
     impwSlices: [],
     impwFindings: [],
     ops: {

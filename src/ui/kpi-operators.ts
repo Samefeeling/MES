@@ -99,9 +99,13 @@ const yieldOf = (good: number, reject: number): number | null => (good + reject 
 /** One decimal always, so 98.0% does not sit under 98.4% as "98%". */
 const pct = (v: number | null): string => (v == null ? '—' : `${v.toFixed(1)}%`);
 
-function pressColor(v: OperatorView, mc: string): string {
-  const i = v.machineOrder.indexOf(mc);
+/** A press's colour by its place in the injection presses' order. */
+export function pressColorOf(order: readonly string[], mc: string): string {
+  const i = order.indexOf(mc);
   return i >= 0 && i < PRESS_COLORS.length ? PRESS_COLORS[i] : NEUTRAL;
+}
+function pressColor(v: OperatorView, mc: string): string {
+  return pressColorOf(v.machineOrder, mc);
 }
 const pressRank = (v: OperatorView, mc: string): number => {
   const i = v.machineOrder.indexOf(mc);

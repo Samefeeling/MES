@@ -36,6 +36,7 @@ import type {
   ProductionRecord,
   RejectCategory,
   RejectEvent,
+  DowntimeEvent,
   Supervisor,
   UserContext,
 } from '../types';
@@ -176,6 +177,9 @@ export interface PmdDataLayer {
    *  PMD_Rejects row — the KPI page filters them by press, die and machine
    *  status itself. Optional: without it the chart has no filters. */
   listRejectEvents?(filter: ParetoFilter): Promise<RejectEvent[]>;
+  /** The breakdowns behind the Downtime Pareto, every press, one per
+   *  PMD_BreakDownlog row with a BDCode and breakdown hours. Optional. */
+  listDowntimeEvents?(filter: ParetoFilter): Promise<DowntimeEvent[]>;
   /** Breakdown downtime hours per BDCode over a date range, for the KPI
    *  Downtime Pareto. SharePoint reads PMD_BreakDownlog (BDCode +
    *  B_BreakDown hours); `label` is the breakdown cause. Sorted

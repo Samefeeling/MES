@@ -560,6 +560,18 @@ export interface RejectEvent {
   status: RejectMachineStatus;
 }
 
+/** One breakdown (a PMD_BreakDownlog row with a BDCode and breakdown hours),
+ *  so the KPI Downtime Pareto can be narrowed by press and die on the page. */
+export interface DowntimeEvent {
+  machineCode: string;
+  /** Shift date, YYYY-MM-DD. */
+  day: string;
+  jobNumber: string;
+  /** BDCode. */
+  code: string;
+  hours: number;
+}
+
 export interface ParetoFilter {
   from: string;
   to: string;

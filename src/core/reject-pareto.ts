@@ -1,55 +1,57 @@
-// The KPI Reject Pareto, narrowed on the page by press, die and machine
-// status. Built from the reject entries (PMD_Rejects rows) rather than from
-// the server's per-code totals, so changing a filter needs no new read.
+// The KPI charts narrowed on the page to some presses and some dies: the
+// Reject and Downtime Paretos built from their entries (PMD_Rejects and
+// PMD_BreakDownlog rows) rather than the server's per-code totals, so
+// changing the filter needs no new read.
 
-import type { ParetoSlice, RejectEvent, RejectMachineStatus, ShiftCode } from '../types';
+import type { DowntimeEvent, ParetoSlice, RejectEvent, ShiftCode } from '../types';
 
-/** '' in a field means every one. */
-export interface RejectParetoFilter {
-  machine: string;
-  /** A DieNumber; NO_DIE for entries whose order has no die on record. */
-  die: string;
-  status: RejectMachineStatus | '';
+/** The presses and dies the charts are narrowed to; empty means every one. */
+export interface ChartFilter {
+  machines: ReadonlySet<string>;
+  /** DieNumbers; NO_DIE for orders that have no die on record. */
+  dies: ReadonlySet<string>;
 }
 
-export const NO_REJECT_FILTER: RejectParetoFilter = { machine: '', die: '', status: '' };
+export const NO_CHART_FILTER: ChartFilter = { machines: new Set(), dies: new Set() };
 
-/** The die choice for entries whose order resolves to no die. */
+/** The die choice for orders that resolve to no die. */
 export const NO_DIE = '(none)';
 
-const sameMachine = (a: string, b: string): boolean => a.trim().toUpperCase() === b.trim().toUpperCase();
+export const chartFilterOn = (f: ChartFilter): boolean => f.machines.size > 0 || f.dies.size > 0;
 
-/** The die an entry's order ran on, or NO_DIE. */
-export const dieOfEvent = (e: RejectEvent, dieByJob: ReadonlyMap<string, string>): string =>
-  dieByJob.get(e.jobNumber) || NO_DIE;
+const norm = (s: string): string => s.trim().toUpperCase();
 
-function passes(
-  e: RejectEvent,
-  f: RejectParetoFilter,
+/** The die an order ran on, or NO_DIE. */
+export const dieOfJob = (job: string, dieByJob: ReadonlyMap<string, string>): string =>
+  dieByJob.get(job) || NO_DIE;
+
+/** Whether work of this press and order is inside the filter. */
+export function inChartFilter(
+  machineCode: string,
+  jobNumber: string,
+  f: ChartFilter,
   dieByJob: ReadonlyMap<string, string>,
-  skip?: keyof RejectParetoFilter,
 ): boolean {
-  if (skip !== 'machine' && f.machine && !sameMachine(e.machineCode, f.machine)) return false;
-  if (skip !== 'die' && f.die && dieOfEvent(e, dieByJob) !== f.die) return false;
-  if (skip !== 'status' && f.status && e.status !== f.status) return false;
+  if (f.machines.size && ![...f.machines].some((m) => norm(m) === norm(machineCode))) return false;
+  if (f.dies.size && !f.dies.has(dieOfJob(jobNumber, dieByJob))) return false;
   return true;
 }
 
 /**
- * The Pareto of the entries that pass the filter: one slice per RejectCode,
- * value-descending, with the shift and status splits the chart and its
- * legend draw.
+ * The Reject Pareto of the entries inside the filter: one slice per
+ * RejectCode, value-descending, with the shift and status splits the chart
+ * and its legend draw.
  */
 export function rejectParetoOf(
   events: readonly RejectEvent[],
-  filter: RejectParetoFilter,
+  filter: ChartFilter,
   dieByJob: ReadonlyMap<string, string>,
   labelFor: (code: string) => string,
 ): ParetoSlice[] {
   const byCode = new Map<string, ParetoSlice>();
   let anyShift = false;
   for (const e of events) {
-    if (!passes(e, filter, dieByJob)) continue;
+    if (!inChartFilter(e.machineCode, e.jobNumber, filter, dieByJob)) continue;
     let s = byCode.get(e.code);
     if (!s) {
       s = { code: e.code, label: labelFor(e.code), value: 0, byShift: { Day: 0, Afternoon: 0, Night: 0 }, byStatus: {} };
@@ -72,46 +74,36 @@ export function rejectParetoOf(
     .sort((a, b) => b.value - a.value || a.code.localeCompare(b.code));
 }
 
-export interface RejectFilterOptions {
-  machines: string[];
-  dies: string[];
-  statuses: RejectMachineStatus[];
+/** The Downtime Pareto of the breakdowns inside the filter: hours per BDCode. */
+export function downtimeParetoOf(
+  events: readonly DowntimeEvent[],
+  filter: ChartFilter,
+  dieByJob: ReadonlyMap<string, string>,
+  labelFor: (code: string) => string,
+): ParetoSlice[] {
+  const hrs = new Map<string, number>();
+  for (const e of events) {
+    if (!inChartFilter(e.machineCode, e.jobNumber, filter, dieByJob)) continue;
+    hrs.set(e.code, (hrs.get(e.code) ?? 0) + e.hours);
+  }
+  return [...hrs.entries()]
+    .map(([code, h]): ParetoSlice => ({ code, label: labelFor(code), value: +h.toFixed(2) }))
+    .sort((a, b) => b.value - a.value || a.code.localeCompare(b.code));
 }
 
 /**
- * The choices each filter offers: what the entries hold under the OTHER two
- * filters, so a choice never leads to an empty chart. The current choice is
- * always kept, even when nothing matches it any more.
+ * The die pick after a die chip is pressed: the same rule as the machine
+ * chips — '' is All, a die adds or takes itself away, and every die picked
+ * (or the last one taken away) is All again.
  */
-export function rejectFilterOptions(
-  events: readonly RejectEvent[],
-  filter: RejectParetoFilter,
-  dieByJob: ReadonlyMap<string, string>,
-  machineOrder: readonly string[] = [],
-): RejectFilterOptions {
-  const machines = new Map<string, string>();
-  const dies = new Set<string>();
-  const statuses = new Set<RejectMachineStatus>();
-  for (const e of events) {
-    if (passes(e, filter, dieByJob, 'machine')) {
-      const key = e.machineCode.trim().toUpperCase();
-      if (key && !machines.has(key)) machines.set(key, e.machineCode.trim());
-    }
-    if (passes(e, filter, dieByJob, 'die')) dies.add(dieOfEvent(e, dieByJob));
-    if (passes(e, filter, dieByJob, 'status')) statuses.add(e.status);
-  }
-  if (filter.machine && !machines.has(filter.machine.trim().toUpperCase())) machines.set(filter.machine.trim().toUpperCase(), filter.machine);
-  if (filter.die) dies.add(filter.die);
-  if (filter.status) statuses.add(filter.status);
-  const rank = (m: string): number => {
-    const i = machineOrder.findIndex((o) => sameMachine(o, m));
-    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
-  };
-  return {
-    machines: [...machines.values()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, { numeric: true })),
-    // Dies by number, the entries with no die last.
-    dies: [...dies].sort((a, b) => (a === NO_DIE ? 1 : b === NO_DIE ? -1 : a.localeCompare(b, undefined, { numeric: true }))),
-    // Run first — the rejects that are an action signal — then the rest.
-    statuses: [...statuses].sort((a, b) => (a === 'R' ? -1 : b === 'R' ? 1 : a === 'Unknown' ? 1 : b === 'Unknown' ? -1 : a.localeCompare(b))),
-  };
+export function nextPick(picked: ReadonlySet<string>, key: string, present: readonly string[]): Set<string> {
+  if (!key) return new Set();
+  const next = new Set(picked);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return present.length > 0 && present.every((k) => next.has(k)) ? new Set() : next;
 }
+
+/** Dies by number, the orders with no die last. */
+export const sortDies = (dies: Iterable<string>): string[] =>
+  [...dies].sort((a, b) => (a === NO_DIE ? 1 : b === NO_DIE ? -1 : a.localeCompare(b, undefined, { numeric: true })));

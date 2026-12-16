@@ -19,6 +19,8 @@ import {
   onSite,
   openWork,
   orderOwner,
+  teamMemberOf,
+  MAINT_TEAM,
   pressCodeOf,
   reliability,
   unitFor,
@@ -518,6 +520,15 @@ describe('the team page: owners, cycle time and the week', () => {
     // On her own she is the owner; nobody at all is Unassigned.
     expect(owner('Avila Pushparaj')).toBe('Avila Pushparaj');
     expect(owner('  ')).toBe('Unassigned');
+  });
+
+  it('prefers a member of the team, written as the team list has it', () => {
+    const owner = (contact: string): string => orderOwner(wo({ contact }));
+    expect(owner('Chris Buckley, Karl Stevens')).toBe('Karl Stevens');
+    expect(owner('Avila Pushparaj, KOONERI Vijesh (AU)')).toBe('Vijesh Kooneri');
+    expect(teamMemberOf('manuel  taco')).toBe('Manuel Taco');
+    expect(teamMemberOf('Chris Buckley')).toBeNull();
+    expect(MAINT_TEAM).toEqual(['Eric Treuer', 'Karl Stevens', 'Manuel Taco', 'Vijesh Kooneri', 'Wisam Istefo', 'Aryan Apte']);
   });
 
   it('times each order from its Created Date to the day it closed', () => {

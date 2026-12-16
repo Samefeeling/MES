@@ -32,6 +32,7 @@ import type {
   ProductionRecord,
   RejectCategory,
   RejectEvent,
+  DowntimeEvent,
   StatusCode,
   Supervisor,
   UserContext,
@@ -581,6 +582,14 @@ export class MemoryDataLayer implements PmdDataLayer {
       }
     }
     return out;
+  }
+
+  /** The memory stand-in for PMD_BreakDownlog rows: each B slot with a
+   *  bdIssue is half an hour of that code. */
+  async listDowntimeEvents(filter: ParetoFilter): Promise<DowntimeEvent[]> {
+    return this.inWindow(filter)
+      .filter((r) => r.statusCode === 'B' && r.bdIssue)
+      .map((r) => ({ machineCode: r.machineCode, day: r.shiftId.slice(0, 10), jobNumber: r.jobNumber, code: r.bdIssue!, hours: 0.5 }));
   }
 
   /** Downtime Pareto derived from B-status slots' bdIssue — the mock

@@ -8,6 +8,7 @@ import type {
   ParetoFilter,
   ParetoSlice,
   RejectEvent,
+  DowntimeEvent,
   ShiftCode,
   StatusCode,
   ProductionFilter,
@@ -363,6 +364,27 @@ export class SharePointProduction extends SharePointPlanning {
         qty,
         status: rejectMachineStatus(str(r[F.rejectCategory])),
       });
+    }
+    return out;
+  }
+
+  /**
+   * PMD_BreakDownlog rows in the window with a BDCode and breakdown hours,
+   * as breakdowns: the same shared read as listDowntimePareto, for the KPI
+   * charts' press / die filter.
+   */
+  async listDowntimeEvents(filter: ParetoFilter): Promise<DowntimeEvent[]> {
+    const F = this.F.breakdown;
+    const rows = await this.paretoRows(LISTS.breakdown, F.date, filter);
+    const out: DowntimeEvent[] = [];
+    for (const r of rows) {
+      if (!onMachine(r[F.machine], filter.machineCode)) continue;
+      const day = dateOnly(r[F.date]);
+      if (day < filter.from || day > filter.to) continue;
+      const code = str(r[F.bdCode]).trim();
+      const hours = num(r[F.b]);
+      if (!code || hours <= 0) continue;
+      out.push({ machineCode: str(r[F.machine]).trim(), day, jobNumber: str(r[F.jobNum]).trim(), code, hours });
     }
     return out;
   }

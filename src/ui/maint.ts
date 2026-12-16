@@ -14,6 +14,7 @@ import type { DieMaintenanceRequest, MachineMaster, MachinePmEvent, ToolStatus }
 import { TOOL_STATUS_META } from '../core/die';
 import {
   MAINT_COORDINATOR,
+  MAINT_TEAM,
   UNASSIGNED,
   bucketDone,
   bucketEnd,
@@ -569,15 +570,19 @@ function teamData(ctx: MaintCtx) {
   // Minto only: the other sites' orders were left out at load.
   const orders = [...ctx.dieOrders, ...ctx.machineOrders];
   const st = teamState(ctx);
-  const done = doneOrders(orders);
-  const open = openWork(orders, ctx.pm, ctx.today);
-  const owners = [...new Set([...done.map((d) => d.owner), ...open.map((o) => o.owner)])].sort((a, b) =>
-    a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b),
-  );
+  // The team page is the maintenance team's: their orders only, and the
+  // Owner chips are the team whether or not each has an order in range.
+  const allDone = doneOrders(orders);
+  const allOpen = openWork(orders, ctx.pm, ctx.today);
+  const onTeam = (owner: string): boolean => (MAINT_TEAM as readonly string[]).includes(owner);
+  const done = allDone.filter((d) => onTeam(d.owner));
+  const open = allOpen.filter((o) => onTeam(o.owner));
+  const owners: string[] = [...MAINT_TEAM];
+  const others = { done: allDone.length - done.length, open: allOpen.length - open.length };
   // An owner picked before a reload may no longer have any orders.
   for (const o of [...st.owners]) if (!owners.includes(o)) st.owners.delete(o);
   const picked = (owner: string): boolean => st.owners.size === 0 || st.owners.has(owner);
-  return { st, owners, done, open, picked };
+  return { st, owners, done, open, picked, others };
 }
 
 /** Categorical slots, in their validated order (adjacent pairs stay apart
@@ -623,7 +628,7 @@ const ddmmyy = (iso: string): string => {
 const swatch = (colour: string): string => `<i class="tm-sw" style="background:${colour}"></i>`;
 
 export function renderTeam(ctx: MaintCtx): string {
-  const { st, owners, done, open, picked } = teamData(ctx);
+  const { st, owners, done, open, picked, others } = teamData(ctx);
   const f = ctx.filter.trim().toUpperCase();
   const match = (...v: string[]): boolean => !f || v.some((x) => x.toUpperCase().includes(f));
   const doneShown = done.filter(
@@ -692,6 +697,11 @@ export function renderTeam(ctx: MaintCtx): string {
       <div class="tm-owners"><span class="tm-lbl">Owner</span>
         <button type="button" class="die-chip tm-owner${st.owners.size === 0 ? ' on' : ''}" data-tm-owner="">Everyone</button>
         ${owners.map(ownerChip).join('')}
+        ${
+          others.done + others.open
+            ? `<span class="tm-others" title="Orders whose owner is not one of the team, or nobody: not on this page">${others.open} open and ${others.done} closed order${others.done === 1 ? '' : 's'} of other owners / unassigned not shown</span>`
+            : ''
+        }
       </div>
     </div>
 
