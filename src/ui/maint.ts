@@ -570,14 +570,15 @@ function teamData(ctx: MaintCtx) {
   // Minto only: the other sites' orders were left out at load.
   const orders = [...ctx.dieOrders, ...ctx.machineOrders];
   const st = teamState(ctx);
-  // The team page is the maintenance team's: their orders only, and the
-  // Owner chips are the team whether or not each has an order in range.
+  // The team page is the maintenance team's: their orders and the orders
+  // nobody owns yet, and the Owner chips are the team (and Unassigned)
+  // whether or not each has an order in range.
   const allDone = doneOrders(orders);
   const allOpen = openWork(orders, ctx.pm, ctx.today);
-  const onTeam = (owner: string): boolean => (MAINT_TEAM as readonly string[]).includes(owner);
+  const onTeam = (owner: string): boolean => owner === UNASSIGNED || (MAINT_TEAM as readonly string[]).includes(owner);
   const done = allDone.filter((d) => onTeam(d.owner));
   const open = allOpen.filter((o) => onTeam(o.owner));
-  const owners: string[] = [...MAINT_TEAM];
+  const owners: string[] = [...MAINT_TEAM, UNASSIGNED];
   const others = { done: allDone.length - done.length, open: allOpen.length - open.length };
   // An owner picked before a reload may no longer have any orders.
   for (const o of [...st.owners]) if (!owners.includes(o)) st.owners.delete(o);
@@ -699,7 +700,7 @@ export function renderTeam(ctx: MaintCtx): string {
         ${owners.map(ownerChip).join('')}
         ${
           others.done + others.open
-            ? `<span class="tm-others" title="Orders whose owner is not one of the team, or nobody: not on this page">${others.open} open and ${others.done} closed order${others.done === 1 ? '' : 's'} of other owners / unassigned not shown</span>`
+            ? `<span class="tm-others" title="Orders owned by somebody outside the team: not on this page">${others.open} open and ${others.done} closed order${others.done === 1 ? '' : 's'} of other owners not shown</span>`
             : ''
         }
       </div>
