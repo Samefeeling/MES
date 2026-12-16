@@ -3928,10 +3928,10 @@ function render(): void {
       }
           ${renderParetoLegend(rejectSlices)}`
     : `<div class="empty">No rejects on the picked machines / dies.</div>`;
-  const rejectChart = rejectNarrowed || S!.rejectPareto.floor.length
+  const rejectChart = rejectNarrowed || rejectSlices.length || S!.rejectPareto.floor.length
     ? `<div class="kpi-chart">
-          <h4>Reject Pareto — RejectCode${
-            rejectByDie ? ' by Die#' : rejectHasShiftSplit ? ' by shift' : ''
+          <h4>Reject Pareto — ${
+            rejectByDie ? 'Die#, split by defect (RejectCode)' : `RejectCode${rejectHasShiftSplit ? ' by shift' : ''}`
           } · MachineStatus context below (click a Reject number to drill)${notNarrowed(rejectNarrowed)}</h4>
           ${rejectBody}
         </div>`
@@ -4737,54 +4737,62 @@ function toParetoBuckets(
  *  and the orders with no die on record, are grey. */
 const DIE_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
 const OTHER_DIES = 'Other dies';
+const OTHER_DEFECTS = 'Other defects';
 const OTHER_DIE_COLOR = '#cbd5e1';
-const NO_DIE_COLOR = '#94a3b8';
+
+/** Most dies drawn as bars of their own; the rest share one "Other dies" bar. */
+const MAX_DIE_BARS = 15;
 
 /**
- * The Reject Pareto with each code's bar split by die: the dies with the
- * most rejects in the range keep a colour each (most at the bottom), the
- * rest are "Other dies". Under it, the dies ranked by rejects — which
- * product had the most this week or month.
+ * The Reject Pareto by die: one bar per Die#, most rejects first, each split
+ * by defect (RejectCode) — the eight defects with most rejects coloured, the
+ * rest "Other defects". Under it the dies with their names, ranked — which
+ * product had the most rejects this week or month — and the defect key.
  */
 function renderRejectByDie(slices: ParetoSlice[]): string {
   const ranked = dieRanking(slices);
-  const named = ranked.filter((r) => r.die !== NO_DIE).slice(0, DIE_COLORS.length).map((r) => r.die);
-  const series: Array<{ key: string; label: string; color: string }> = named.map((die, i) => ({ key: die, label: die, color: DIE_COLORS[i] }));
-  const rest = ranked.filter((r) => r.die !== NO_DIE && !named.includes(r.die));
-  if (rest.length) series.push({ key: OTHER_DIES, label: OTHER_DIES, color: OTHER_DIE_COLOR });
-  if (ranked.some((r) => r.die === NO_DIE)) series.push({ key: NO_DIE, label: 'No die on record', color: NO_DIE_COLOR });
-  const seriesOf = (die: string): string => (die === NO_DIE || named.includes(die) ? die : OTHER_DIES);
-  const items = slices.map((s) => {
-    const by = new Map<string, number>();
-    for (const [die, n] of Object.entries(s.byDie ?? {})) by.set(seriesOf(die), (by.get(seriesOf(die)) ?? 0) + n);
-    const dies = Object.entries(s.byDie ?? {})
-      .sort((x, y) => y[1] - x[1])
-      .map(([die, n]) => `${die === NO_DIE ? 'No die on record' : `${die} ${S!.dieNameByNumber.get(die) ?? ''}`.trim()}: ${+n.toFixed(2)}`);
-    return {
-      label: s.code,
-      segments: series.map((x) => +(by.get(x.key) ?? 0).toFixed(2)),
-      title: `${s.code} ${s.label} — ${+s.value.toFixed(2)} rejects\n${dies.join('\n')}`,
-    };
-  });
-  const total = ranked.reduce((a, r) => a + r.qty, 0) || 1;
+  const defects = [...slices].sort((a, b) => b.value - a.value);
+  const coloured = defects.slice(0, DIE_COLORS.length);
+  const restDefects = defects.slice(DIE_COLORS.length);
+  const series = coloured.map((d, i) => ({ label: d.code, color: DIE_COLORS[i] }));
+  if (restDefects.length) series.push({ label: OTHER_DEFECTS, color: OTHER_DIE_COLOR });
   const nameOf = (die: string): string => (die === NO_DIE ? 'No die on record' : S!.dieNameByNumber.get(die) ?? '');
-  const row = (color: string, die: string, name: string, qty: number, title: string): string =>
-    `<li title="${escapeHtml(title)}"><i style="background:${color}"></i><b>${escapeHtml(die)}</b><span>${escapeHtml(name)}</span><em>${+qty.toFixed(2)} <small>${Math.round((qty / total) * 100)}%</small></em></li>`;
-  const restQty = rest.reduce((a, r) => a + r.qty, 0);
-  const legend = [
-    ...ranked
-      .filter((r) => named.includes(r.die))
-      .map((r) => row(DIE_COLORS[named.indexOf(r.die)], r.die, nameOf(r.die), r.qty, `${r.die} ${nameOf(r.die)}: ${r.qty} rejects`)),
-    ...(rest.length
-      ? [row(OTHER_DIE_COLOR, OTHER_DIES, `${rest.length} more die${rest.length === 1 ? '' : 's'}`, restQty, rest.map((r) => `${r.die} ${nameOf(r.die)}: ${r.qty}`).join('\n'))]
-      : []),
-    ...ranked
-      .filter((r) => r.die === NO_DIE)
-      .map((r) => row(NO_DIE_COLOR, 'No die', 'orders with no die on record', r.qty, 'Rejects whose order has no die in PMD_ProductDieColor')),
-  ].join('');
+  const shown = ranked.length > MAX_DIE_BARS ? ranked.slice(0, MAX_DIE_BARS - 1) : ranked;
+  const folded = ranked.slice(shown.length);
+  const qtyOf = (die: string, d: ParetoSlice): number => d.byDie?.[die] ?? 0;
+  const bar = (label: string, dies: string[], title: string) => {
+    const segs = coloured.map((d) => +dies.reduce((a, die) => a + qtyOf(die, d), 0).toFixed(2));
+    if (restDefects.length) segs.push(+restDefects.reduce((a, d) => a + dies.reduce((x, die) => x + qtyOf(die, d), 0), 0).toFixed(2));
+    const byDefect = defects
+      .map((d) => [d, dies.reduce((a, die) => a + qtyOf(die, d), 0)] as const)
+      .filter(([, n]) => n > 0)
+      .map(([d, n]) => `${d.code} ${d.label}: ${+n.toFixed(2)}`);
+    return { label, segments: segs, title: `${title}\n${byDefect.join('\n')}` };
+  };
+  const items = shown.map((r) =>
+    bar(r.die === NO_DIE ? 'No die' : r.die, [r.die], `${r.die === NO_DIE ? 'No die on record' : `${r.die} ${nameOf(r.die)}`.trim()} — ${r.qty} rejects`),
+  );
+  if (folded.length) {
+    items.push(bar(OTHER_DIES, folded.map((r) => r.die), `${folded.length} more dies — ${+folded.reduce((a, r) => a + r.qty, 0).toFixed(2)} rejects`));
+  }
+  const total = ranked.reduce((a, r) => a + r.qty, 0) || 1;
+  const dieRows = ranked
+    .map(
+      (r, i) =>
+        `<li title="${escapeHtml(`${r.die === NO_DIE ? 'No die on record' : r.die} ${nameOf(r.die)}: ${r.qty} rejects`)}"><small class="kpi-die-rank-no">${i + 1}</small><b>${escapeHtml(r.die === NO_DIE ? 'No die' : r.die)}</b><span>${escapeHtml(nameOf(r.die))}</span><em>${r.qty} <small>${Math.round((r.qty / total) * 100)}%</small></em></li>`,
+    )
+    .join('');
+  const key = series
+    .map((x, i) => {
+      const d = coloured[i];
+      const text = d ? `${d.code} ${d.label}` : `${OTHER_DEFECTS} (${restDefects.length})`;
+      return `<span><i style="background:${x.color}"></i>${escapeHtml(text)}</span>`;
+    })
+    .join('');
   return `${renderParetoStackedChart(items, series)}
+    <div class="kpi-defect-key" aria-label="Defects">${key}</div>
     <div class="kpi-die-rank-head">Rejects by Die# — most first</div>
-    <ul class="kpi-die-rank">${legend}</ul>`;
+    <ul class="kpi-die-rank">${dieRows}</ul>`;
 }
 
 function toParetoShiftBuckets(
