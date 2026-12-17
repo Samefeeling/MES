@@ -220,6 +220,32 @@
   matching hex is the same colour; a part with no colour recorded is not
   told apart). **If a link is missing, check the two parts' colour and
   DieNumber in the list** — they are compared as text.
+- **Co-run orders start and sign off together** (2026-12-17). The floor
+  forgot the second order of a co-running die: never started, so its parts
+  were not recorded, or started and never signed off. Now:
+  - **✅ Confirm** on one order also starts, for each other part of the die,
+    its order planned nearest to it on this press and shift
+    (`coRunJoinTargets`; nothing for a part that already has an order running
+    or signed this shift). Same operator and supervisor, same machine status;
+    the toast names it (`+ co-run SFM…`). Not done for an order already live
+    on another press.
+  - **Count Start / End** typed on the order planned first carry onto the
+    others while they still hold its old number (`countFollows`); a number
+    typed on any order fills a partner's blank. A number typed on the second
+    order is its own and is never overwritten.
+  - **Sign off** lists the co-run orders under the summary, ticked, with
+    Count Start / End (defaulting to this order's, editable), each order's
+    own Reject and the Good. It also lists a partner never started on this
+    sheet: it takes this order's machine status. Untick one that did not
+    run. Each is locked with its own `lockShift`; one that fails says so.
+  Which orders co-run is unchanged (same die, `CoRun = Yes`, colours not
+  different; Order Quantity is not asked). Browser check:
+  `tests/e2e/corun.e2e.mjs`.
+  **Open:** Good is (End − Start) × cavities, and the cavities come from the
+  die (`PMD_DieMaster`). If that number is the die's total, a 2-cavity die
+  that makes one piece of each part per shot counts ×2 on each order (the
+  demo data does). Not checked against the real list: needs the toolroom to
+  say whether `Cavities` is per die or per part on co-run dies.
 - **🔒 Block a cavity** (2026-11-10). On the operator sheet, under the
   header row: shown when a part of the die has less than one full shift of
   its standard output left (8 h ÷ `JobOper_ProdStandard`) and another part

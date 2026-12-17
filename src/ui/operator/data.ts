@@ -16,6 +16,7 @@ import {
   dieRowForJob,
   selectedOrder,
   coRunDieJobs,
+  coRunLinks,
   orderForJob,
   partNumberForJob,
   blankRecordForJob,
@@ -40,7 +41,13 @@ import { sumOtherShiftGood, unsignedEarlierTuples } from '../../core/jobgood';
 import { orderFactsFromHistory } from '../../core/order-history';
 import { cavityGross } from '../../core/metrics';
 import { jobTotals } from './index';
-import { type CavityBlockReminder, cavityBlockReminders } from '../../core/corun';
+import {
+  type CavityBlockReminder,
+  type CoRunCandidate,
+  cavityBlockReminders,
+  coRunJoinTargets,
+  countFollows,
+} from '../../core/corun';
 
 export async function upsertSlot(
   slot: number,
@@ -298,7 +305,7 @@ function claimForSupervisorEdit(): void {
 
 /** Mirror of the DAL's hasMeaningfulProgress: real production evidence,
  *  not just a picked name. */
-function rowHasProgress(r: ProductionRecord): boolean {
+export function rowHasProgress(r: ProductionRecord): boolean {
   if (r.statusCode) return true;
   if (r.countStart != null || r.countEnd != null || r.purgeKg != null) return true;
   if (r.rejectCount > 0 || (r.rejects && r.rejects !== '{}')) return true;
@@ -471,8 +478,141 @@ export async function confirmCurrentTuple(): Promise<void> {
     r.operator = S!.selOperator;
     r.supervisor = S!.selSupervisor;
   });
-  toast(`Confirmed — ${S!.selJob} on ${S!.mc}, ${S!.selOperator}`, 'ok');
+  const joined = await joinCoRunners();
+  toast(
+    `Confirmed — ${S!.selJob}${joined.length ? ` + co-run ${joined.join(', ')}` : ''} on ${S!.mc}, ${S!.selOperator}`,
+    'ok',
+  );
   await reload();
+  // The selected order's Count Start was carried over by the reload; the
+  // co-runners read the same press counter.
+  for (const j of joined) await followCoRunCounts(j, { countStart: undefined, countEnd: undefined });
+  if (joined.length) render();
+}
+
+// ---------------------------------------------------------------------
+// Co-run orders run together from the ✅ Confirm to the sign-off.
+//
+// The floor forgot the second order of a co-running die: never added, so its
+// parts were never recorded, or added and never signed off. Confirming one
+// order now starts the die's other parts' orders with it (same operator and
+// supervisor, same machine status, same counter), and signing one off signs
+// them all — see openSaveSignoffModal. Which orders co-run is ordersCoRun's
+// rule (same die, CoRun = Yes, not different colours).
+// ---------------------------------------------------------------------
+
+/** The die's other orders on this press and shift, as candidates to run
+ *  with `job`, in plan order. */
+export function coRunCandidates(job: string = S!.selJob): CoRunCandidate[] {
+  // Nearest planned start to `job`'s first: the die's orders are planned
+  // side by side, and the shift's list also holds other days' orders.
+  const startOf = (j: string): number => {
+    const t = Date.parse(orderForJob(j)?.plannedStart ?? '');
+    return Number.isFinite(t) ? t : NaN;
+  };
+  const own = startOf(job);
+  const plan = new Map(
+    shiftOrders()
+      .slice()
+      .sort(compareOrdersByStart)
+      .map((o, i) => [o.jobNumber, i] as const),
+  );
+  const rank = (j: string): number => {
+    const t = startOf(j);
+    const gap = Number.isFinite(t) && Number.isFinite(own) ? Math.abs(t - own) : 1e15;
+    return gap + (plan.get(j) ?? 1e6);
+  };
+  return coRunLinks(job)
+    .map((j) => ({
+      jobNumber: j,
+      partNumber: partNumberForJob(j),
+      locked: S!.prod.some((r) => r.jobNumber === j && r.locked),
+      running:
+        isTupleConfirmed(S!.mc, sid(), j) ||
+        S!.prod.some((r) => r.jobNumber === j && !r.locked && rowHasProgress(r)),
+    }))
+    .sort((a, b) => rank(a.jobNumber) - rank(b.jobNumber));
+}
+
+/**
+ * Whether `job` leads its running co-run group: of the orders running
+ * together, the one planned first. A count typed on the lead carries onto
+ * the others while they still hold the number it had (countFollows); a count
+ * typed on any other order only fills a partner's blank. Without a lead, a
+ * number typed on the second order to make it differ pulled the first along
+ * with it, and the next change on the first overwrote it again.
+ */
+export function leadsCoRun(job: string = S!.selJob): boolean {
+  const startOf = (j: string): number => {
+    const t = Date.parse(orderForJob(j)?.plannedStart ?? '');
+    return Number.isFinite(t) ? t : Infinity;
+  };
+  const mine = startOf(job);
+  return runningCoRunners(job).every((j) => mine < startOf(j) || (mine === startOf(j) && job < j));
+}
+
+/** Orders running with `job` now and still to be signed this shift. */
+export function runningCoRunners(job: string = S!.selJob): string[] {
+  return coRunCandidates(job)
+    .filter((c) => c.running && !c.locked)
+    .map((c) => c.jobNumber);
+}
+
+/** Copy the selected order's machine status into the half-hours `job` has
+ *  none of its own — they are one press, so one timeline. */
+export async function copyStatusToCoRunner(job: string): Promise<void> {
+  for (const sr of S!.prod.filter((r) => r.jobNumber === S!.selJob && r.statusCode)) {
+    if (S!.prod.some((r) => r.jobNumber === job && r.slotIndex === sr.slotIndex && r.statusCode)) continue;
+    await upsertSlotForJob(job, sr.slotIndex, (r) => {
+      r.statusCode = sr.statusCode;
+      r.bdIssue = sr.bdIssue;
+      r.mangoTicket = sr.mangoTicket;
+    });
+  }
+}
+
+/**
+ * A Count Start / End typed on the selected order, carried onto a co-runner
+ * where the co-runner still follows it (countFollows): `before` holds the
+ * selected order's numbers before the change.
+ */
+export async function followCoRunCounts(
+  job: string,
+  before: { countStart?: number | null; countEnd?: number | null },
+): Promise<void> {
+  const c = canonical();
+  if (!c) return;
+  const p = S!.prod.find((r) => r.jobNumber === job && r.slotIndex === 0);
+  const start = c.countStart != null && countFollows(p?.countStart, before.countStart) && p?.countStart !== c.countStart;
+  const end = c.countEnd != null && countFollows(p?.countEnd, before.countEnd) && p?.countEnd !== c.countEnd;
+  if (!start && !end) return;
+  await upsertSlotForJob(job, 0, (r) => {
+    if (start) r.countStart = c.countStart;
+    if (end) r.countEnd = c.countEnd;
+  });
+}
+
+/** Start the die's other parts' orders with the order just confirmed. */
+async function joinCoRunners(): Promise<string[]> {
+  const job = S!.selJob;
+  const targets = coRunJoinTargets(partNumberForJob(job), coRunCandidates(job));
+  const joined: string[] = [];
+  for (const t of targets) {
+    // One die = one press: an order live on another press is not this die's.
+    const elsewhere = await jobRunningElsewhere(t);
+    if (elsewhere.length) {
+      toast(`Co-run ${t} is already running on ${elsewhere.join(', ')} — not started here`, 'warn');
+      continue;
+    }
+    confirmTuple(S!.mc, sid(), t);
+    await upsertSlotForJob(t, 0, (r) => {
+      r.operator = S!.selOperator;
+      r.supervisor = S!.selSupervisor;
+    });
+    await copyStatusToCoRunner(t);
+    joined.push(t);
+  }
+  return joined;
 }
 
 /**

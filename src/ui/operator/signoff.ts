@@ -1,5 +1,5 @@
 // Operator sheet — Sign off & Save, and the supervisor's Unlock.
-import { isFutureShift, slotGapsForSignoff, canonical, selectedOrder, sid } from './sheet';
+import { isFutureShift, slotGapsForSignoff, canonical, selectedOrder, sid, partNumberForJob } from './sheet';
 import { toast } from '../toast';
 import { S, dalRef } from './state';
 import {
@@ -9,7 +9,14 @@ import {
   isReadOnlyDevice,
   needsConfirm,
   reload,
+  coRunCandidates,
+  copyStatusToCoRunner,
+  cavitySourceForJob,
+  upsertSlotForJob,
 } from './data';
+import { coRunJoinTargets } from '../../core/corun';
+import { runningCavities } from '../../core/cavities';
+import { confirmTuple } from '../../core/confirm';
 import { isSupervisor, clearSupervisor } from '../supervisor-auth';
 import { reopenedForCorrection, isJobLocked, lockInfo } from './lock';
 import { jobTotals } from './index';
@@ -115,6 +122,7 @@ export async function openSaveSignoffModal(): Promise<void> {
   const good = Math.max(0, (ce - cs) * cav - totalRej);
   const outputWarning = shiftOutputWarning(good);
   const o = selectedOrder();
+  const coRun = coRunSignoffRows(cs, ce);
 
   const mc = openModal(`<div class="bd-modal">
     <h2 class="bd-title">✅ Sign off &amp; Save</h2>
@@ -135,6 +143,7 @@ export async function openSaveSignoffModal(): Promise<void> {
           )} Signing off records this output as it stands.</div>`
         : ''
     }
+    ${coRunSignoffHtml(coRun)}
     <p class="bd-sub">By signing off you confirm the above figures are correct and lock the shift records.</p>
     <div class="bd-actions">
       <button class="btn-ghost-big" data-cancel>Cancel</button>
@@ -142,8 +151,14 @@ export async function openSaveSignoffModal(): Promise<void> {
     </div>
   </div>`);
   mc.querySelector('[data-cancel]')?.addEventListener('click', closeModal);
+  wireCoRunRows(mc, coRun);
   const confirmBtn = mc.querySelector<HTMLButtonElement>('[data-confirm-save]');
   confirmBtn?.addEventListener('click', () => {
+    const partners = readCoRunRows(mc, coRun);
+    if (typeof partners === 'string') {
+      toast(partners, 'err');
+      return;
+    }
     // Disable immediately so a second tap on a laggy iPad can't fire a
     // second lockShift (the duplicate-row cause). doSignoffSave keeps the
     // modal open until the network round-trip resolves; on failure it
@@ -151,8 +166,117 @@ export async function openSaveSignoffModal(): Promise<void> {
     if (confirmBtn.disabled) return;
     confirmBtn.disabled = true;
     confirmBtn.textContent = 'Saving…';
-    void doSignoffSave(confirmBtn);
+    void doSignoffSave(confirmBtn, partners);
   });
+}
+
+// ---------------------------------------------------------------------
+// ⛓ Co-run orders signed off together. The orders running with this one on
+// the same die (and the ones of its other parts that were never started on
+// this sheet — the floor forgot them) are listed under the summary, ticked:
+// Count Start / End default to this order's (one shot, one piece per part)
+// and can be changed; Reject is what each order's own sheet holds.
+// ---------------------------------------------------------------------
+
+interface CoRunSignRow {
+  job: string;
+  part: string;
+  /** Already running on this sheet; false = never started, joins now. */
+  started: boolean;
+  cs: number | null;
+  ce: number | null;
+  cav: number;
+  rej: number;
+}
+
+/** What the sign-off writes for one co-runner. */
+export interface CoRunSignoff {
+  job: string;
+  cs: number;
+  ce: number;
+}
+
+function coRunSignoffRows(cs: number, ce: number): CoRunSignRow[] {
+  const cands = coRunCandidates();
+  const started = cands.filter((c) => c.running && !c.locked).map((c) => c.jobNumber);
+  const joining = coRunJoinTargets(partNumberForJob(S!.selJob), cands);
+  return [...started.map((j) => [j, true] as const), ...joining.map((j) => [j, false] as const)].map(([job, isStarted]) => {
+    const p = S!.prod.find((r) => r.jobNumber === job && r.slotIndex === 0);
+    return {
+      job,
+      part: partNumberForJob(job),
+      started: isStarted,
+      cs: p?.countStart ?? cs,
+      ce: p?.countEnd ?? ce,
+      cav: runningCavities(p?.cavities, cavitySourceForJob(job)),
+      rej: jobTotals(job),
+    };
+  });
+}
+
+const goodOf = (cs: number, ce: number, cav: number, rej: number): number => Math.max(0, (ce - cs) * cav - rej);
+
+function coRunSignoffHtml(rows: CoRunSignRow[]): string {
+  if (!rows.length) return '';
+  const tr = rows
+    .map((r) => {
+      const good = r.cs != null && r.ce != null ? goodOf(r.cs, r.ce, r.cav, r.rej) : '—';
+      return `<tr data-corun-row="${escapeHtml(r.job)}">
+        <td><input type="checkbox" data-corun-on checked aria-label="Sign off ${escapeHtml(r.job)} too"></td>
+        <td><b>${escapeHtml(r.job)}</b><div class="corun-so-part">${escapeHtml(r.part || '—')}${
+          r.started ? '' : ' · <span class="corun-so-new">not started on this sheet — takes this order\'s machine status</span>'
+        }</div></td>
+        <td><input type="text" inputmode="numeric" pattern="[0-9]*" data-corun-cs value="${r.cs ?? ''}" aria-label="Count Start ${escapeHtml(r.job)}"></td>
+        <td><input type="text" inputmode="numeric" pattern="[0-9]*" data-corun-ce value="${r.ce ?? ''}" aria-label="Count End ${escapeHtml(r.job)}">${
+          r.cav > 1 ? ` <span class="cavity-tag">×${r.cav}</span>` : ''
+        }</td>
+        <td class="r">${r.rej}</td>
+        <td class="g" data-corun-good>${good}</td>
+      </tr>`;
+    })
+    .join('');
+  return `<div class="corun-signoff">
+    <div class="corun-so-h">⛓ Co-run on this die — signed off together</div>
+    <table class="corun-so-tab"><tr><th></th><th>Job</th><th>Count Start</th><th>Count End</th><th>Reject</th><th>Good</th></tr>${tr}</table>
+    <p class="bd-sub">Counts are this order's by default (same shots); change them if this part ran differently, or untick an order that did not run.</p>
+  </div>`;
+}
+
+const numOf = (v: string | undefined): number | null => {
+  const t = (v ?? '').trim();
+  if (t === '' || !/^\d+$/.test(t)) return null;
+  return Number(t);
+};
+
+function wireCoRunRows(mc: HTMLElement, rows: CoRunSignRow[]): void {
+  for (const r of rows) {
+    const tr = mc.querySelector<HTMLElement>(`[data-corun-row="${CSS.escape(r.job)}"]`);
+    if (!tr) continue;
+    const paint = (): void => {
+      const cs = numOf(tr.querySelector<HTMLInputElement>('[data-corun-cs]')?.value);
+      const ce = numOf(tr.querySelector<HTMLInputElement>('[data-corun-ce]')?.value);
+      const on = !!tr.querySelector<HTMLInputElement>('[data-corun-on]')?.checked;
+      tr.classList.toggle('off', !on);
+      const g = tr.querySelector<HTMLElement>('[data-corun-good]');
+      if (g) g.textContent = cs != null && ce != null && ce >= cs ? String(goodOf(cs, ce, r.cav, r.rej)) : '—';
+    };
+    tr.querySelectorAll('input').forEach((i) => i.addEventListener('input', paint));
+  }
+}
+
+/** The ticked co-runners and their counts, or what is wrong with them. */
+function readCoRunRows(mc: HTMLElement, rows: CoRunSignRow[]): CoRunSignoff[] | string {
+  const out: CoRunSignoff[] = [];
+  for (const r of rows) {
+    const tr = mc.querySelector<HTMLElement>(`[data-corun-row="${CSS.escape(r.job)}"]`);
+    if (!tr?.querySelector<HTMLInputElement>('[data-corun-on]')?.checked) continue;
+    const cs = numOf(tr.querySelector<HTMLInputElement>('[data-corun-cs]')?.value);
+    const ce = numOf(tr.querySelector<HTMLInputElement>('[data-corun-ce]')?.value);
+    if (cs == null || ce == null) return `${r.job}: Count Start and Count End are required — enter 0 if no parts were counted, or untick it`;
+    if (ce < cs) return `${r.job}: Count End must be ≥ Count Start`;
+    out.push({ job: r.job, cs, ce });
+  }
+  return out;
 }
 
 /**
@@ -191,7 +315,7 @@ export async function endOrderAndSignoff(): Promise<void> {
   await openSaveSignoffModal();
 }
 
-async function doSignoffSave(confirmBtn?: HTMLButtonElement): Promise<void> {
+async function doSignoffSave(confirmBtn?: HTMLButtonElement, partners: CoRunSignoff[] = []): Promise<void> {
   if (isReadOnlyDevice()) {
     toast('Read only — sign in as supervisor to sign off here', 'warn');
     return;
@@ -207,6 +331,18 @@ async function doSignoffSave(confirmBtn?: HTMLButtonElement): Promise<void> {
     // The JobLeft column is recomputed inside lockShift from signed
     // rows; the canonical row's value (legacy frozen data, if any) rides
     // along only as a deep fallback for when that read fails.
+    // ⛓ Co-runners first get what they sign with: their counts, the crew,
+    // and this order's machine status in any half-hour they have none of.
+    for (const p of partners) {
+      confirmTuple(S!.mc, sid(), p.job);
+      await upsertSlotForJob(p.job, 0, (r) => {
+        r.countStart = p.cs;
+        r.countEnd = p.ce;
+        if (!r.operator) r.operator = S!.selOperator;
+        if (!r.supervisor) r.supervisor = S!.selSupervisor;
+      });
+      await copyStatusToCoRunner(p.job);
+    }
     await dalRef.lockShift(
       S!.mc,
       sid(),
@@ -215,8 +351,21 @@ async function doSignoffSave(confirmBtn?: HTMLButtonElement): Promise<void> {
       S!.selJob || undefined,
       canonical()?.jobLeft ?? null,
     );
+    const signed = [S!.selJob];
+    const failed: string[] = [];
+    for (const p of partners) {
+      try {
+        const pc = S!.prod.find((r) => r.jobNumber === p.job && r.slotIndex === 0);
+        await dalRef.lockShift(S!.mc, sid(), S!.selSupervisor, S!.selOperator, p.job, pc?.jobLeft ?? null);
+        signed.push(p.job);
+      } catch (e) {
+        console.error(`[signoff] co-run ${p.job} lockShift failed:`, e);
+        failed.push(`${p.job}: ${((e as Error)?.message ?? String(e)).slice(0, 80)}`);
+      }
+    }
     closeModal();
-    toast(`Signed off · ${S!.selJob || 'shift'} saved to Master`, 'ok');
+    toast(`Signed off · ${signed.filter(Boolean).join(' + ') || 'shift'} saved to Master`, 'ok');
+    if (failed.length) toast(`Co-run not signed off — open it and sign it off: ${failed.join('; ')}`, 'err');
     // What the list would not take. The shift is signed without it, and
     // nobody would know from the toast above.
     const notSaved = dalRef.takeWriteWarnings?.() ?? [];

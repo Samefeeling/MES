@@ -269,7 +269,7 @@ export function buildMeta(): string {
   // CoRun flag — not the die alone — marks a genuine simultaneous pair.
   const coRunLinkJobs = coRunLinks(S!.selJob);
   const coRunBadge = coRunLinkJobs.length
-    ? `<span class="m-corun" title="Co-running on the same die — enter each order's counts; machine status is mirrored. Tap a linked job to switch.">⛓ Co-Run${coRunLinkJobs
+    ? `<span class="m-corun" title="Co-running on the same die — started together at ✅ Confirm and signed off together. Machine status and Count Start / End follow this order (change a count on the linked order if it differs); rejects are per order. Tap a linked job to switch.">⛓ Co-Run${coRunLinkJobs
         .map(
           (j) =>
             `<button type="button" class="corun-chip" data-corun-jump="${escapeHtml(j)}" title="Switch to co-running order ${escapeHtml(j)}">${escapeHtml(j)}</button>`,

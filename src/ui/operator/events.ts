@@ -9,8 +9,11 @@ import {
   needsConfirm,
   confirmCurrentTuple,
   upsertSlot,
+  runningCoRunners,
+  followCoRunCounts,
+  leadsCoRun,
 } from './data';
-import { sid, parseRejects, slotRec, shiftOrders, isPastShift, selectedOrder } from './sheet';
+import { sid, parseRejects, slotRec, shiftOrders, isPastShift, selectedOrder, canonical } from './sheet';
 import { dropSummaryCache } from './summary';
 import { openAddOrderModal } from './add-order';
 import { setDieNoteContext, setSocContext } from '../nav-context';
@@ -402,6 +405,8 @@ export function onMetaChange(el: HTMLElement): void {
       // re-rendered. upsertSlotNoReload keeps S!.prod in sync without
       // triggering render().
       const field = key as 'purge' | 'cstart' | 'cend';
+      const was = canonical();
+      const before = { countStart: was?.countStart, countEnd: was?.countEnd };
       void upsertSlotNoReload(0, (r) => {
         // Force integer storage to match the digits-only keyboard /
         // sanitiser — Purge had been accepting decimals; the rest were
@@ -410,6 +415,12 @@ export function onMetaChange(el: HTMLElement): void {
         if (field === 'purge') r.purgeKg = v;
         else if (field === 'cstart') r.countStart = v;
         else r.countEnd = v;
+      }).then(async () => {
+        // ⛓ Co-run: one shot, one piece per part — the partner reads the
+        // same counter unless a different number was typed on it.
+        if (field === 'purge') return;
+        const from = leadsCoRun() ? before : { countStart: undefined, countEnd: undefined };
+        for (const j of runningCoRunners()) await followCoRunCounts(j, from);
       });
       // Job Left / Total Good in the side panel depend on these numbers
       // but won't refresh without a render. Recompute the job total and

@@ -383,6 +383,32 @@ shift, **Sign off** opens a list with one line per order.
 
 ---
 
+## Trick 5 — Co-run: two parts from one die
+
+**SHOW**: A press with a ⛓ Co-Run chip next to the Job#. Trainer confirms
+one order; the toast says **+ co-run SFM…**. At the end of the shift,
+**Sign off** shows a purple box with the co-run order, ticked.
+
+**NARRATION**
+> Some dies make two parts in one shot. Each part has its own order. You
+> only start one of them: tap **Confirm** as usual and the other order is
+> started with it. The status row and the counter are copied across.
+>
+> If one part ran differently — its cavity was blocked part-way — open that
+> order with the purple chip and type its own Count End.
+>
+> At the end, tap **Sign off**. The purple box shows the other order with
+> the same counter. Check it, change it if it is different, and tap the
+> green button. Both orders are signed off.
+
+**ON-SCREEN TEXT**
+> ⛓ Co-Run: **Confirm** one order → both start
+> Sign off: check the purple box → green button → both signed
+
+**PAUSE 5 seconds**
+
+---
+
 # Part 3 — Supervisors: Unlocking a Signed-off Shift
 
 > Goal: a supervisor can re-open a shift that was already saved so the

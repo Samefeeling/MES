@@ -196,3 +196,54 @@ export function cavityBlockReminders(
   }
   return out.sort((a, b) => a.left - b.left);
 }
+
+/** An order of the die's other parts, as the sheet sees it on one shift. */
+export interface CoRunCandidate {
+  jobNumber: string;
+  partNumber: string;
+  /** Running on this shift: confirmed, or holding production of its own. */
+  running: boolean;
+  /** Signed off on this shift. */
+  locked: boolean;
+}
+
+/**
+ * The co-run orders to start together with an order the floor has just
+ * confirmed: for each OTHER part of the die, the first of its orders (in the
+ * order given — plan order) that is neither running nor signed. A part that
+ * already has an order running or signed on this shift gets nothing: it is
+ * already on the sheet, or its run ended (an uneven pair whose cavity was
+ * blocked), and a second order for one cavity runs after it, not beside it.
+ * The confirmed order's own part never gets one (one cavity makes its orders
+ * one after another).
+ *
+ * Why it exists: the floor forgot to add the second order of a co-running
+ * die, so its counts were never recorded, or added it and never signed it.
+ */
+export function coRunJoinTargets(ownPart: string, candidates: ReadonlyArray<CoRunCandidate>): string[] {
+  const key = (p: string): string => p.trim().toUpperCase();
+  const own = key(ownPart);
+  const covered = new Set<string>();
+  for (const c of candidates) if (c.running || c.locked) covered.add(key(c.partNumber) || `job:${c.jobNumber}`);
+  const out: string[] = [];
+  for (const c of candidates) {
+    const p = key(c.partNumber) || `job:${c.jobNumber}`;
+    if ((own && p === own) || covered.has(p)) continue;
+    covered.add(p);
+    out.push(c.jobNumber);
+  }
+  return out;
+}
+
+/**
+ * Whether a co-runner's Count Start / End follows a change typed on the other
+ * order. One shot makes one piece in each part's cavity, so both orders read
+ * the same press counter: the partner takes the new number while it is blank
+ * or still holds the number it was given before — never once someone has
+ * typed a different number on it (a cavity blocked part-way, a counter read
+ * apart).
+ */
+export function countFollows(partner: number | null | undefined, before: number | null | undefined): boolean {
+  if (partner == null) return true;
+  return before != null && Number(partner) === Number(before);
+}
