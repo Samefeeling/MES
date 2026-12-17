@@ -938,6 +938,8 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .kpi-die-rank-head{margin:6px 0 4px;font-size:12px;font-weight:700;color:var(--theme-dark)}
 .kpi-die-rank{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:3px 14px;font-size:12px}
 .kpi-die-rank li{display:flex;align-items:center;gap:6px;min-width:0}
+.kpi-die-rank li[data-die-drill]{cursor:pointer;border-radius:6px}
+.kpi-die-rank li[data-die-drill]:hover,.kpi-die-rank li[data-die-drill]:focus-visible{background:#eff6ff;outline:none}
 .kpi-die-rank i{width:10px;height:10px;border-radius:2px;flex:none}
 .kpi-die-rank b{flex:none}
 .kpi-die-rank span{color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
@@ -1099,7 +1101,7 @@ td.kpi-ops-of{color:#94a3b8}
 .mdl:has(.kpi-reject-drill-modal){max-width:min(1080px,96vw)}
 .kpi-reject-drill-modal{max-width:none}
 .kpi-reject-drill-modal .kpi-drill-table{min-width:900px}
-.kpi-reject-drill-modal .kpi-reject-statuses{margin-left:0;flex-wrap:wrap}
+.kpi-reject-drill-modal .kpi-reject-statuses{margin:4px 0 0;flex-wrap:wrap;display:flex}
 .kpi-reject-drill-modal .die-bar-track{display:block;min-width:220px}
 /* Handover history modal: one flat row per handover, newest shift first,
    then natural Job # order. Stamp (date / shift / job) down a small rail on

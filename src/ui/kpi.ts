@@ -3926,13 +3926,17 @@ function render(): void {
             ? renderParetoByShiftChart(toParetoShiftBuckets(rejectSlices))
             : renderParetoChart(toParetoBuckets(rejectSlices))
       }
-          ${renderParetoLegend(rejectSlices)}`
+          ${rejectByDie ? '' : renderParetoLegend(rejectSlices)}`
     : `<div class="empty">No rejects on the picked machines / dies.</div>`;
   const rejectChart = rejectNarrowed || rejectSlices.length || S!.rejectPareto.floor.length
     ? `<div class="kpi-chart">
           <h4>Reject Pareto — ${
             rejectByDie ? 'Die#, split by defect (RejectCode)' : `RejectCode${rejectHasShiftSplit ? ' by shift' : ''}`
-          } · MachineStatus context below (click a Reject number to drill)${notNarrowed(rejectNarrowed)}</h4>
+          } · ${
+            rejectByDie
+              ? 'click a bar for its defects by MachineStatus'
+              : 'MachineStatus context below (click a Reject number to drill)'
+          }${notNarrowed(rejectNarrowed)}</h4>
           ${rejectBody}
         </div>`
     : '';
@@ -4388,12 +4392,25 @@ function render(): void {
     render();
   };
   // The operator charts are outside this grid and wire their own bars.
+  // A Reject Pareto die bar opens that die's defects by MachineStatus.
+  const onBar = (key: string): void => {
+    if (key.startsWith(DIE_KEY)) openDieRejectDrill(key);
+    else toggleMonth(key);
+  };
   app.querySelectorAll<SVGElement>('.kpi-charts .chart-hit[data-bucket]').forEach((hit) => {
-    hit.addEventListener('click', () => toggleMonth(hit.dataset.bucket ?? ''));
+    hit.addEventListener('click', () => onBar(hit.dataset.bucket ?? ''));
     hit.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      toggleMonth(hit.dataset.bucket ?? '');
+      onBar(hit.dataset.bucket ?? '');
+    });
+  });
+  app.querySelectorAll<HTMLElement>('[data-die-drill]').forEach((li) => {
+    li.addEventListener('click', () => openDieRejectDrill(li.dataset.dieDrill!));
+    li.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      openDieRejectDrill(li.dataset.dieDrill!);
     });
   });
   app
@@ -4749,6 +4766,55 @@ const MAX_DIE_BARS = 15;
  * rest "Other defects". Under it the dies with their names, ranked — which
  * product had the most rejects this week or month — and the defect key.
  */
+/** The dies behind the "Other dies" bar on the last draw. */
+let otherDies: string[] = [];
+const DIE_KEY = 'die:';
+const OTHER_DIES_KEY = `${DIE_KEY}*`;
+
+/** A die's (or a group of dies') Reject Pareto under the page's chart filter,
+ *  each defect split by MachineStatus. */
+function rejectSlicesForDies(dies: readonly string[]): ParetoSlice[] {
+  if (!S!.rejectEvents) return [];
+  const f = chartFilter();
+  return applyRejectDescriptions(
+    rejectParetoOf(S!.rejectEvents, { machines: f.machines, dies: new Set(dies) }, S!.dieByJob, (c) => c),
+    S!.rejectDescByCode,
+  );
+}
+
+/** "R 80 · S 30 · C 18": a defect's rejects by MachineStatus, most first. */
+function statusSplitText(s: ParetoSlice): string {
+  return REJECT_STATUS_ORDER.map((code) => [code, s.byStatus?.[code] ?? 0] as const)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([code, n]) => `${code} ${+n.toFixed(2)}`)
+    .join(' · ');
+}
+
+/** Click on a die's bar (or its row): its defects, each with the
+ *  MachineStatus the rejects were made in. */
+function openDieRejectDrill(key: string): void {
+  const dies = key === OTHER_DIES_KEY ? otherDies : [key.slice(DIE_KEY.length)];
+  if (!dies.length) return;
+  const die = dies[0];
+  const scopeLabel =
+    key === OTHER_DIES_KEY
+      ? `${OTHER_DIES} (${dies.length})`
+      : die === NO_DIE
+        ? 'No die on record'
+        : `Die# ${die} ${S!.dieNameByNumber.get(die) ?? ''}`.trim();
+  openParetoDrill({
+    title: 'Reject breakdown',
+    unit: '',
+    valueLabel: 'Reject description',
+    source: { floor: rejectSlicesForDies(dies), byMachine: new Map() },
+    scopeKey: 'FLOOR',
+    scopeLabel,
+    showRejectStatus: true,
+    showChart: false,
+  });
+}
+
 function renderRejectByDie(slices: ParetoSlice[]): string {
   const ranked = dieRanking(slices);
   const defects = [...slices].sort((a, b) => b.value - a.value);
@@ -4763,23 +4829,35 @@ function renderRejectByDie(slices: ParetoSlice[]): string {
   const bar = (label: string, dies: string[], title: string) => {
     const segs = coloured.map((d) => +dies.reduce((a, die) => a + qtyOf(die, d), 0).toFixed(2));
     if (restDefects.length) segs.push(+restDefects.reduce((a, d) => a + dies.reduce((x, die) => x + qtyOf(die, d), 0), 0).toFixed(2));
-    const byDefect = defects
-      .map((d) => [d, dies.reduce((a, die) => a + qtyOf(die, d), 0)] as const)
-      .filter(([, n]) => n > 0)
-      .map(([d, n]) => `${d.code} ${d.label}: ${+n.toFixed(2)}`);
-    return { label, segments: segs, title: `${title}\n${byDefect.join('\n')}` };
+    // Hover: each defect of the bar with the MachineStatus its rejects were
+    // made in — what the floor-wide badges under the chart used to show.
+    const byDefect = rejectSlicesForDies(dies).map((d) => {
+      const split = statusSplitText(d);
+      return `${d.code} ${d.label}: ${d.value}${split ? `  (${split})` : ''}`;
+    });
+    return {
+      label,
+      segments: segs,
+      title: `${title}\n${byDefect.join('\n')}\nClick for the breakdown`,
+    };
   };
-  const items = shown.map((r) =>
-    bar(r.die === NO_DIE ? 'No die' : r.die, [r.die], `${r.die === NO_DIE ? 'No die on record' : `${r.die} ${nameOf(r.die)}`.trim()} — ${r.qty} rejects`),
-  );
+  const items: Array<ReturnType<typeof bar> & { clickKey: string; last?: boolean }> = shown.map((r) => ({
+    ...bar(r.die === NO_DIE ? 'No die' : r.die, [r.die], `${r.die === NO_DIE ? 'No die on record' : `${r.die} ${nameOf(r.die)}`.trim()} — ${r.qty} rejects`),
+    clickKey: DIE_KEY + r.die,
+  }));
+  otherDies = folded.map((r) => r.die);
   if (folded.length) {
-    items.push(bar(OTHER_DIES, folded.map((r) => r.die), `${folded.length} more dies — ${+folded.reduce((a, r) => a + r.qty, 0).toFixed(2)} rejects`));
+    items.push({
+      ...bar(OTHER_DIES, otherDies, `${folded.length} more dies — ${+folded.reduce((a, r) => a + r.qty, 0).toFixed(2)} rejects`),
+      clickKey: OTHER_DIES_KEY,
+      last: true,
+    });
   }
   const total = ranked.reduce((a, r) => a + r.qty, 0) || 1;
   const dieRows = ranked
     .map(
       (r, i) =>
-        `<li title="${escapeHtml(`${r.die === NO_DIE ? 'No die on record' : r.die} ${nameOf(r.die)}: ${r.qty} rejects`)}"><small class="kpi-die-rank-no">${i + 1}</small><b>${escapeHtml(r.die === NO_DIE ? 'No die' : r.die)}</b><span>${escapeHtml(nameOf(r.die))}</span><em>${r.qty} <small>${Math.round((r.qty / total) * 100)}%</small></em></li>`,
+        `<li data-die-drill="${escapeHtml(DIE_KEY + r.die)}" role="button" tabindex="0" title="${escapeHtml(`${r.die === NO_DIE ? 'No die on record' : r.die} ${nameOf(r.die)}: ${r.qty} rejects — click for the breakdown`)}"><small class="kpi-die-rank-no">${i + 1}</small><b>${escapeHtml(r.die === NO_DIE ? 'No die' : r.die)}</b><span>${escapeHtml(nameOf(r.die))}</span><em>${r.qty} <small>${Math.round((r.qty / total) * 100)}%</small></em></li>`,
     )
     .join('');
   const key = series
@@ -4820,6 +4898,8 @@ function openParetoDrill(opts: {
   valueLabel: string;
   source: { floor: ParetoSlice[]; byMachine: Map<string, ParetoSlice[]> };
   scopeKey: string;
+  /** Heading for the scope, in place of the press / "All machines". */
+  scopeLabel?: string;
   showRejectStatus?: boolean;
   showChart?: boolean;
 }): void {
@@ -4827,7 +4907,7 @@ function openParetoDrill(opts: {
     opts.scopeKey === 'FLOOR'
       ? opts.source.floor
       : opts.source.byMachine.get(opts.scopeKey) ?? [];
-  const scopeLabel = opts.scopeKey === 'FLOOR' ? 'All machines' : opts.scopeKey;
+  const scopeLabel = opts.scopeLabel ?? (opts.scopeKey === 'FLOOR' ? 'All machines' : opts.scopeKey);
   const total = slices.reduce((a, s) => a + s.value, 0);
   if (total === 0) return;
   const topValue = Math.max(...slices.map((s) => s.value));
@@ -4842,7 +4922,7 @@ function openParetoDrill(opts: {
         ? `<td>${
             renderRejectStatusBar(s, paretoRelativeBarWidth(s.value, topValue), pctValue) ||
             '<span class="muted">—</span>'
-          }</td>`
+          }${renderRejectStatusBadges(s)}</td>`
         : '';
       return `<tr>
         <td class="num">${i + 1}</td>

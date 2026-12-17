@@ -452,18 +452,26 @@ export function renderParetoByShiftChart(
  * carries names too long for the SVG's own.
  */
 export function renderParetoStackedChart(
-  items: Array<{ label: string; segments: number[]; title?: string }>,
+  items: Array<{ label: string; segments: number[]; title?: string; clickKey?: string; last?: boolean }>,
   series: Array<{ label: string; color: string }>,
 ): string {
+  // Most first; a bar marked `last` (a catch-all such as "Other dies") goes
+  // after every ranked bar whatever its size, as a Pareto draws "Other".
   const sorted = items
     .map((i) => ({ ...i, total: i.segments.reduce((a, v) => a + (v || 0), 0) }))
     .filter((i) => i.total > 0)
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => Number(!!a.last) - Number(!!b.last) || b.total - a.total);
   const grand = sorted.reduce((a, i) => a + i.total, 0);
   let cum = 0;
   const data: StackBucket[] = sorted.map((i) => {
     cum += i.total;
-    return { label: i.label, segments: i.segments, title: i.title, overlay: grand > 0 ? +((cum / grand) * 100).toFixed(1) : 0 };
+    return {
+      label: i.label,
+      segments: i.segments,
+      title: i.title,
+      clickKey: i.clickKey,
+      overlay: grand > 0 ? +((cum / grand) * 100).toFixed(1) : 0,
+    };
   });
   return renderDualAxis(data, {
     segmentColors: series.map((s) => s.color),

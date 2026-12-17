@@ -220,6 +220,13 @@
   matching hex is the same colour; a part with no colour recorded is not
   told apart). **If a link is missing, check the two parts' colour and
   DieNumber in the list** — they are compared as text.
+- **Reject Pareto by Die#** (2026-12-17). "Other dies" (the dies past the
+  first 14) is drawn last, after every ranked die, as a Pareto draws
+  "Other". The floor-wide defect × MachineStatus badges under the chart are
+  gone from the die view: hovering a die's bar lists its defects with their
+  MachineStatus split, and clicking the bar (or the die's row in the list)
+  opens that die's breakdown — each defect's MachineStatus bar and counts,
+  under the page's machine / die filter.
 - **Co-run orders start and sign off together** (2026-12-17). The floor
   forgot the second order of a co-running die: never started, so its parts
   were not recorded, or started and never signed off. Now:
@@ -241,11 +248,10 @@
   Which orders co-run is unchanged (same die, `CoRun = Yes`, colours not
   different; Order Quantity is not asked). Browser check:
   `tests/e2e/corun.e2e.mjs`.
-  **Open:** Good is (End − Start) × cavities, and the cavities come from the
-  die (`PMD_DieMaster`). If that number is the die's total, a 2-cavity die
-  that makes one piece of each part per shot counts ×2 on each order (the
-  demo data does). Not checked against the real list: needs the toolroom to
-  say whether `Cavities` is per die or per part on co-run dies.
+  **Cavities are per part** (confirmed by the site, 2026-12-17):
+  `PMD_DieMaster.Cavities` counts the cavities of ONE part, so a die making
+  two parts, two of each, is ×2, and each co-run order counts its own part
+  ×2 — Good = (End − Start) × cavities is right on both orders.
 - **🔒 Block a cavity** (2026-11-10). On the operator sheet, under the
   header row: shown when a part of the die has less than one full shift of
   its standard output left (8 h ÷ `JobOper_ProdStandard`) and another part

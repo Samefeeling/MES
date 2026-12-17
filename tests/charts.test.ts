@@ -4,6 +4,7 @@ import {
   renderOutputRejectChart,
   renderParetoByShiftChart,
   renderParetoChart,
+  renderParetoStackedChart,
   renderStackedBarsH,
   renderStackedLineChart,
   renderEfficiencyTrend,
@@ -211,5 +212,22 @@ describe('efficiency trend with stacked hour bars', () => {
     expect(g.svg).toContain('>Total 75%</text>');
     expect(g.svg).not.toContain('Assembly 133%');
     expect(g.svg).toContain('>23/11 – 29/11</text>');
+  });
+});
+
+describe('stacked Pareto: a catch-all bar goes last', () => {
+  it('draws "Other dies" after every ranked die whatever its size, and makes the bars clickable', () => {
+    const svg = renderParetoStackedChart(
+      [
+        { label: '280', segments: [298], clickKey: 'die:280' },
+        { label: 'Other dies', segments: [119], clickKey: 'die:*', last: true },
+        { label: '174', segments: [113], clickKey: 'die:174' },
+        { label: '211', segments: [27], clickKey: 'die:211' },
+      ],
+      [{ label: 'D10', color: '#2a78d6' }],
+    );
+    const labels = [...svg.matchAll(/text-anchor="middle">([^<]+)<\/text>/g)].map((m) => m[1]).filter((t) => /^(280|174|211|Other dies)$/.test(t));
+    expect(labels).toEqual(['280', '174', '211', 'Other dies']);
+    expect([...svg.matchAll(/data-bucket="([^"]+)"/g)].map((m) => m[1])).toEqual(['die:280', 'die:174', 'die:211', 'die:*']);
   });
 });
