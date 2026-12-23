@@ -254,11 +254,11 @@
   ×2 — Good = (End − Start) × cavities is right on both orders.
 - **Yield% is by weight** (2026-12-23). The KPI table, its totals, the Yield
   tile and the Mango yield finding: Σ good kg ÷ Σ (good + reject) kg, each
-  order's pieces × `PMD_DieMaster.PartWeight` of its part's die. One order on
+  order's pieces × `PMD_DieMaster.PartWeight` (kg) of its part's die. One order on
   its own reads the same as by pieces; rows that mix parts do not. No weight
   on the die → a power curve through the site's two figures (1600T 4.5 kg,
-  320T 0.5 kg); Batt1 / Batt2 are taken as 1,000 T from their clamp force
-  settings, the hot stamp at 0.5 kg — assumptions, not confirmed by the site.
+  320T 0.5 kg); Batt1 / Batt2 are 1,000 T and an Hstamp piece is 4.0 kg
+  (all confirmed by the site).
   The cell's tooltip gives the kilograms, the yield by pieces and the share
   estimated. The operator table's yield is still by pieces.
 - **Output's tooltip lists the planned orders**, not the plan's definition

@@ -26,24 +26,15 @@ describe('estimatedPieceKg', () => {
     expect(pressTonnes('850 T')).toBe(850);
     expect(pressTonnes('Batt-2')).toBe(1000);
     expect(pressTonnes('Hstamp')).toBeNull();
-    expect(estimatedPieceKg('Hstamp')).toBe(0.5);
+    expect(estimatedPieceKg('Hstamp')).toBe(4);
+    expect(estimatedPieceKg('Batt1')).toBeCloseTo(2.37, 2);
   });
 });
 
 describe('pieceKgByDie', () => {
-  it('takes a column of kilograms as it stands', () => {
-    const kg = pieceKgByDie([{ dieNumber: ' 269 ', partWeight: 4.1 }, { dieNumber: '309', partWeight: 0.03 }]);
-    expect(kg.get('269')).toBe(4.1);
-    expect(kg.get('309')).toBe(0.03);
-  });
-
-  it('reads a column of grams as grams, a 15 g clip in it included', () => {
-    const kg = pieceKgByDie([
-      { dieNumber: '269', partWeight: 4100 },
-      { dieNumber: '280', partWeight: 620 },
-      { dieNumber: '309', partWeight: 15 },
-    ]);
-    expect([kg.get('269'), kg.get('280'), kg.get('309')]).toEqual([4.1, 0.62, 0.015]);
+  it('reads kilograms, a 15 g clip included', () => {
+    const kg = pieceKgByDie([{ dieNumber: ' 269 ', partWeight: 4.1 }, { dieNumber: '309', partWeight: 0.015 }]);
+    expect([kg.get('269'), kg.get('309')]).toEqual([4.1, 0.015]);
   });
 
   it('leaves out blanks, zeros and impossible weights, and averages a die on two rows', () => {

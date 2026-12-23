@@ -398,7 +398,7 @@ export const DEFAULT_FIELDS = {
     cavities: 'Cavities',
     cycleTime: 'CycleTime',
     dieWeightKg: 'DieWeightKG',
-    // Average weight of one piece off the die, for Yield by weight. Optional:
+    // Average weight of one piece off the die in kg, for Yield by weight. Optional:
     // a die without it is estimated from its press's tonnage.
     partWeight: 'PartWeight',
     leanReady: 'LeanReady',

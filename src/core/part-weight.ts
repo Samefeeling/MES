@@ -1,4 +1,5 @@
 import { dieKey } from './cavities';
+import { isHotStampPress } from './die-match';
 
 // What a piece weighs, for Yield by weight. A 4.5 kg shell scrapped on the
 // 1600T and a 30 g clip scrapped on the 150T are one reject each, and nothing
@@ -10,10 +11,6 @@ import { dieKey } from './cavities';
  *  PartWeight is a typing slip, and the estimate is used instead. */
 const MAX_PIECE_KG = 30;
 
-/** A column whose middle value is above this is kept in grams: no plant whose
- *  biggest press makes 4.5 kg pieces has a typical part of 20 kg. */
-const GRAMS_ABOVE = 20;
-
 /**
  * The plant's two reference points: a 1600T piece is about 4.5 kg, a 320T
  * piece about 0.5 kg. The presses between and below them are read off the
@@ -24,9 +21,12 @@ const HEAVY = { tonnes: 1600, kg: 4.5 };
 const LIGHT = { tonnes: 320, kg: 0.5 };
 const EXPONENT = Math.log(HEAVY.kg / LIGHT.kg) / Math.log(HEAVY.tonnes / LIGHT.tonnes);
 
-/** Presses whose name does not carry their tonnage. Both Battenfelds are set
- *  to clamp forces of up to 9,990 kN on their settings sheets: 1,000 t. */
+/** Presses whose name does not carry their tonnage: both Battenfelds are
+ *  1,000 t (confirmed by the site). */
 const TONNES_BY_NAME: Readonly<Record<string, number>> = { BATT1: 1000, BATT2: 1000 };
+
+/** The hot-stamp press has no tonnage: 4 kg a piece (the site's figure). */
+const HOT_STAMP_KG = 4;
 
 /** The press's tonnage off its code ("1600T", "850 T"); null when the code
  *  does not say (the hot-stamp press has none). */
@@ -37,33 +37,27 @@ export function pressTonnes(machineCode: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** A piece's weight estimated from the press it is made on (kg). A press with
- *  no tonnage is taken at the 320T's 0.5 kg. */
+/** A piece's weight estimated from the press it is made on (kg). An unknown
+ *  press with no tonnage is taken at the 320T's 0.5 kg. */
 export function estimatedPieceKg(machineCode: string): number {
+  if (isHotStampPress(machineCode)) return HOT_STAMP_KG;
   const tonnes = pressTonnes(machineCode);
   return tonnes == null ? LIGHT.kg : LIGHT.kg * (tonnes / LIGHT.tonnes) ** EXPONENT;
 }
 
 /**
- * Die (`dieKey`) → what one of its pieces weighs, in kg.
- *
- * The column says neither grams nor kilograms, so the whole of it is read as
- * one or the other from its middle value (GRAMS_ABOVE) — never cell by cell,
- * where a 15 g clip would read as 15 kg. A die on several rows weighs their
- * mean. Blank, zero and impossible weights are left out.
+ * Die (`dieKey`) → what one of its pieces weighs, in kg. PartWeight is in
+ * kilograms. A die on several rows weighs their mean; blank, zero and impossible
+ * weights are left out.
  */
 export function pieceKgByDie(
   dies: ReadonlyArray<{ dieNumber: string; partWeight?: number | null }>,
 ): Map<string, number> {
-  const known = dies.filter(
-    (d) => d.dieNumber.trim() && Number.isFinite(d.partWeight) && (d.partWeight ?? 0) > 0,
-  );
-  const sorted = known.map((d) => d.partWeight!).sort((a, b) => a - b);
-  const perKg = (sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) > GRAMS_ABOVE ? 1000 : 1;
   const rows = new Map<string, number[]>();
-  for (const d of known) {
-    const kg = d.partWeight! / perKg;
-    if (kg <= MAX_PIECE_KG) rows.set(dieKey(d.dieNumber), [...(rows.get(dieKey(d.dieNumber)) ?? []), kg]);
+  for (const d of dies) {
+    const kg = d.partWeight ?? 0;
+    const die = dieKey(d.dieNumber);
+    if (die && kg > 0 && kg <= MAX_PIECE_KG) rows.set(die, [...(rows.get(die) ?? []), kg]);
   }
   return new Map([...rows].map(([die, kgs]) => [die, kgs.reduce((a, b) => a + b, 0) / kgs.length]));
 }
