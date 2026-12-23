@@ -139,6 +139,9 @@ interface State {
 
 let S: State | null = null;
 
+/** Is a SOC being edited, with changes not saved yet? */
+export const socHasDraft = (): boolean => !!S?.draft;
+
 const freshPending = (): Pending => ({ type: 'Adjust', crossPress: null, photosFolder: '', sourceRecord: '', readBatch: '' });
 
 /** Is the SOC module there on this backend? (The SOC button hides if not.) */

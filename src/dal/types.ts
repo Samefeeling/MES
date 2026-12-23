@@ -1,3 +1,4 @@
+import type { AuditEntry } from '../core/audit';
 import type { SavedShiftPlan } from '../core/kpi-attainment';
 import type { DieComponent } from '../core/die';
 import type { CalendarDay } from '../core/utilization';
@@ -303,6 +304,15 @@ export interface PmdDataLayer {
    *  last failure's message. Optional — in-process backends omit it. */
   mirrorHealth?(): { writable: boolean; okAt: number | null; failAt: number | null; error: string };
 
+  /** Add one line to the correction log (PMD_AuditLog). Rejects when it
+   *  could not be written: whoever asked says so, and carries on. */
+  addAudit?(entry: AuditEntry): Promise<void>;
+  /** The correction log between two ISO times, oldest first. */
+  listAudit?(filter: { from: string; to: string }): Promise<AuditEntry[]>;
+  /** Size of the lists the app reads by date, and whether that column is
+   *  indexed (SharePoint refuses the read past 5,000 items when it is not). */
+  listHealth?(): Promise<ListHealth[]>;
+
   /** This client's stable device id. Stamped onto PMD_LiveStatus's
    *  OwnerDevice column for after-the-fact diagnostics ("which iPad
    *  last touched this press?"). Optional — single-device backends
@@ -380,6 +390,15 @@ export interface PmdDataLayer {
 
   // Identity
   whoAmI(): Promise<UserContext>;
+}
+
+export interface ListHealth {
+  title: string;
+  items: number;
+  /** The column the app filters it by. */
+  column: string;
+  /** null when it could not be read. */
+  indexed: boolean | null;
 }
 
 /** What a list of photo batches is narrowed to. */

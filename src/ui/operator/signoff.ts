@@ -16,11 +16,13 @@ import {
 } from './data';
 import { coRunJoinTargets } from '../../core/corun';
 import { runningCavities } from '../../core/cavities';
+import { UNLOCK_REASONS, auditFigures, type AuditEntry, type AuditFigures } from '../../core/audit';
+import { otherShiftNames, rosterNames } from './view';
 import { confirmTuple } from '../../core/confirm';
 import { isSupervisor, clearSupervisor } from '../supervisor-auth';
 import { reopenedForCorrection, isJobLocked, lockInfo } from './lock';
 import { jobTotals } from './index';
-import { openModal, escapeHtml, closeModal } from '../modal';
+import { openModal, escapeHtml, closeModal, markModalEdited } from '../modal';
 import { multiFillApply } from './status-picker';
 import type { StatusCode } from '../../types';
 import { flushPhotoQueue } from './photos';
@@ -343,6 +345,9 @@ async function doSignoffSave(confirmBtn?: HTMLButtonElement, partners: CoRunSign
       });
       await copyStatusToCoRunner(p.job);
     }
+    // Signing a reopened order closes its correction: its figures go into the
+    // log beside the ones it was unlocked with.
+    const closeCorrection = correctionToClose(S!.selJob);
     await dalRef.lockShift(
       S!.mc,
       sid(),
@@ -351,12 +356,15 @@ async function doSignoffSave(confirmBtn?: HTMLButtonElement, partners: CoRunSign
       S!.selJob || undefined,
       canonical()?.jobLeft ?? null,
     );
+    closeCorrection();
     const signed = [S!.selJob];
     const failed: string[] = [];
     for (const p of partners) {
       try {
         const pc = S!.prod.find((r) => r.jobNumber === p.job && r.slotIndex === 0);
+        const closePartner = correctionToClose(p.job);
         await dalRef.lockShift(S!.mc, sid(), S!.selSupervisor, S!.selOperator, p.job, pc?.jobLeft ?? null);
+        closePartner();
         signed.push(p.job);
       } catch (e) {
         console.error(`[signoff] co-run ${p.job} lockShift failed:`, e);
@@ -425,7 +433,9 @@ export function openUnlockModal(): void {
         timeStyle: 'short',
       })
     : '';
-  openModal(`<div class="bd-modal">
+  const names = rosterNames(S!.supervisors, S!.shiftCode, '');
+  const opt = (n: string): string => `<option>${escapeHtml(n)}</option>`;
+  const mc = openModal(`<div class="bd-modal">
     <h3 class="bd-title">🔓 Unlock this shift?</h3>
     <p class="bd-sub">
       Signed off by <b>${escapeHtml(info.lockedBy || '—')}</b>${when ? ' at ' + escapeHtml(when) : ''}.
@@ -433,21 +443,96 @@ export function openUnlockModal(): void {
       a second time once the changes are done — otherwise the master roll-up
       won't include the new numbers.
     </p>
+    <label class="unlock-who">Unlocked by
+      <select data-unlock-who>
+        <option value="">— who are you? —</option>
+        ${names.map(opt).join('')}
+        ${otherShiftNames(S!.supervisors, names).map(opt).join('')}
+      </select>
+    </label>
+    <div class="unlock-why" role="group" aria-label="What is wrong">
+      ${UNLOCK_REASONS.map((r) => `<button type="button" class="unlock-reason" data-reason="${escapeHtml(r)}" aria-pressed="false">${escapeHtml(r)}</button>`).join('')}
+    </div>
+    <input type="text" class="unlock-note" data-unlock-note maxlength="200" placeholder="Anything to add (needed when none of the above fits)" aria-label="Reason in your own words">
     <div class="bd-actions">
       <button type="button" class="btn-ghost-big" data-mod="cancel">Cancel</button>
       <button type="button" class="btn-primary-big" data-mod="confirm">🔓 Unlock</button>
     </div>
   </div>`);
-  document.querySelector('[data-mod="cancel"]')?.addEventListener('click', () => closeModal());
-  document.querySelector('[data-mod="confirm"]')?.addEventListener('click', () => void doUnlock());
+  mc.querySelector('[data-mod="cancel"]')?.addEventListener('click', () => closeModal());
+  mc.querySelectorAll<HTMLButtonElement>('[data-reason]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const on = b.classList.toggle('on');
+      b.setAttribute('aria-pressed', String(on));
+      markModalEdited();
+    }),
+  );
+  const btn = mc.querySelector<HTMLButtonElement>('[data-mod="confirm"]');
+  btn?.addEventListener('click', () => {
+    const who = mc.querySelector<HTMLSelectElement>('[data-unlock-who]')?.value ?? '';
+    const note = (mc.querySelector<HTMLInputElement>('[data-unlock-note]')?.value ?? '').trim();
+    const reasons = [...mc.querySelectorAll<HTMLElement>('[data-reason].on')].map((b) => b.dataset.reason!);
+    if (!who && S!.supervisors.length) {
+      toast('Pick who is unlocking it', 'warn');
+      return;
+    }
+    if (!reasons.length && !note) {
+      toast('Tap what is wrong, or type it', 'warn');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Unlocking…';
+    void doUnlock(who, [reasons.join(', '), note].filter(Boolean).join(' — ')).then((ok) => {
+      if (ok) return;
+      btn.disabled = false;
+      btn.textContent = '🔓 Unlock';
+    });
+  });
 }
 
-async function doUnlock(): Promise<void> {
+/** One line of the correction log for an order on this press and shift. Never
+ *  in the way of the work: when it cannot be kept, that is said and no more. */
+async function logCorrection(entry: Pick<AuditEntry, 'action' | 'who' | 'reason' | 'jobNumber' | 'figures'>): Promise<void> {
+  if (!dalRef.addAudit) return;
+  try {
+    await dalRef.addAudit({
+      at: new Date().toISOString(),
+      machineCode: S!.mc,
+      shiftId: sid(),
+      device: dalRef.getDeviceId?.() ?? '',
+      ...entry,
+    });
+  } catch (e) {
+    console.warn('[pmd] PMD_AuditLog not written:', e);
+    toast(`${entry.action === 'Unlock' ? 'Unlocked' : 'Signed off'}, but the correction log (PMD_AuditLog) could not be written`, 'warn');
+  }
+}
+
+/** The figures of one order as they stand on this sheet. */
+function figuresOf(job: string): AuditFigures {
+  const rows = S!.prod.filter((r) => r.jobNumber === job);
+  const head = rows.find((r) => r.slotIndex === 0);
+  return auditFigures(rows, runningCavities(head?.cavities, cavitySourceForJob(job)));
+}
+
+/** Taken before an order is signed: what to call once it is, so a reopened
+ *  one gets its Re-sign line. Does nothing for an order that was not. */
+export function correctionToClose(job: string): () => void {
+  if (!S!.prod.some((r) => r.jobNumber === job && r.reopened)) return () => {};
+  const figures = figuresOf(job);
+  const who = S!.selSupervisor;
+  return () => void logCorrection({ action: 'Re-sign', who, reason: '', jobNumber: job, figures });
+}
+
+async function doUnlock(who: string, reason: string): Promise<boolean> {
+  const job = S!.selJob;
+  const figures = figuresOf(job);
   try {
     // Scope the unlock to the currently-viewed job so other signed-off
     // orders on the same shift stay locked — supervisor is unlocking
     // the order they're looking at, not the whole press.
     await dalRef.unlockShift(S!.mc, sid(), S!.selJob || undefined);
+    void logCorrection({ action: 'Unlock', who, reason, jobNumber: job, figures });
     closeModal();
     toast(
       S!.selJob
@@ -456,9 +541,11 @@ async function doUnlock(): Promise<void> {
       'ok',
     );
     await reload();
+    return true;
   } catch (e) {
     console.error('[unlock] failed', e);
     const msg = (e as Error)?.message ?? String(e);
     toast(`Unlock failed: ${msg.slice(0, 140)}`, 'err');
+    return false;
   }
 }

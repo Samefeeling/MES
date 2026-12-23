@@ -1,3 +1,5 @@
+import { breakdownStops, isSafetyCode, pressRunHours, reliabilityOf, type BreakdownStop } from '../core/stops';
+import { correctionsOf, figureChanges, type Correction } from '../core/audit';
 import { PRODUCTIVE_HOURS_PER_PERSON as ASSEMBLY_DAY_H } from '../core/assembly-metrics';
 import type { AssemblyDataLayer } from '../types/assembly';
 import { assemblyFloorTotals, renderAssemblyKpi, type AssemblyFloorTotals } from './assembly-kpi';
@@ -471,6 +473,12 @@ interface KpiState {
    *  non-hot-stamp events, see hstampCodes — and the die-median import,
    *  which still wants the lot. */
   changeoverEvents: ChangeoverEvent[];
+  /** Breakdown stops of the window, signed off or not (core/stops). */
+  stops: BreakdownStop[];
+  /** Hours each press ran in the window, signed off or not. */
+  pressRunHrs: Map<string, number>;
+  /** Signed shifts reopened in the window (PMD_AuditLog); null when unread. */
+  corrections: Correction[] | null;
   /** Machine codes of the hot-stamping press(es). Their stoppages are
    *  drawn on their own chart instead of the floor-wide one. */
   hstampCodes: Set<string>;
@@ -1258,6 +1266,74 @@ function efficiencyOf(parts: {
     : null;
 }
 
+/** The first tile of the meeting: safety stops recorded in the period. */
+function safetyTile(): string {
+  const n = S!.stops.filter((s) => isSafetyCode(s.code)).length;
+  const title = `Stops recorded with a Safety (SAF) breakdown code — guard, light curtain, E-stop, interlock — in the period, signed off or not. ${
+    n ? 'Tap for the list.' : 'None recorded.'
+  } Injuries and near misses are not recorded in the MES.`;
+  return `<button type="button" class="kpi-stat kpi-stat-safety is-${n ? 'red' : 'green'}" data-safety-list title="${escapeHtml(
+    title,
+  )}"${n ? '' : ' disabled'}><span class="kpi-stat-label">Safety stops</span><b class="kpi-stat-value">${n}</b></button>`;
+}
+
+/** Every safety stop of the period: press, when, what, how long, whose order. */
+function openSafetyList(): void {
+  const stops = S!.stops.filter((s) => isSafetyCode(s.code)).sort((a, b) => b.start.getTime() - a.start.getTime());
+  const mc = openModal(`<div class="bd-modal kpi-safety-modal">
+    <h2 class="bd-title">🛑 Safety stops</h2>
+    <p class="bd-sub">${escapeHtml(periodRange(S!.period, new Date()).label)} · ${stops.length} stop${stops.length === 1 ? '' : 's'}, newest first</p>
+    <div class="kpi-safety-scroll"><table class="summary-table kpi-safety-table">
+      <thead><tr><th>When</th><th>Machine</th><th>What</th><th>Hours</th><th>Order</th></tr></thead>
+      <tbody>${stops
+        .map(
+          (s) => `<tr><td>${escapeHtml(
+            s.start.toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }),
+          )}</td><td><b>${escapeHtml(s.machineCode)}</b></td><td><span class="bd-code">${escapeHtml(s.code)}</span> ${escapeHtml(
+            s.cause || bdLabelFor(s.code) || '',
+          )}</td><td class="num">${s.hours.toFixed(1)}</td><td>${escapeHtml(s.jobNumber)}</td></tr>`,
+        )
+        .join('')}</tbody>
+    </table></div>
+    <div class="bd-actions"><button type="button" class="btn-primary-big" data-close>Close</button></div>
+  </div>`);
+  mc.querySelector('[data-close]')?.addEventListener('click', closeModal);
+}
+
+/** Under the Downtime Pareto: how often the presses fail and how long each
+ *  failure takes, over the presses picked above. The two pull apart what
+ *  hours alone hide — many short stops, or a few long ones. */
+function reliabilityLine(): string {
+  const { machines, dies } = chartFilter();
+  const on = (mc: string): boolean => !machines.size || machines.has(mc);
+  const ran = [...S!.pressRunHrs].filter(([mc]) => on(mc)).reduce((a, [, h]) => a + h, 0);
+  const r = reliabilityOf(S!.stops.filter((s) => on(s.machineCode)), ran);
+  if (!r.stops) return '';
+  return `<div class="kpi-reliability" title="A stop is an unbroken run of B half-hours with one code. MTTR = breakdown hours ÷ stops. MTBF = hours run ÷ stops. Shifts not signed off yet are included. Safety stops are left out: a guard doing its job is not a failure of the press.">
+    <span><b>${r.stops}</b> stops</span><span>MTTR <b>${r.mttrHrs!.toFixed(1)} h</b> each</span><span>MTBF <b>${
+      r.mtbfHrs == null ? '—' : r.mtbfHrs.toFixed(1) + ' h'
+    }</b> of running between stops</span>${dies.size ? '<small>whole press — not narrowed to the picked dies</small>' : ''}</div>`;
+}
+
+/** Supervisors: the signed shifts reopened in the period, who, why, and what moved. */
+function correctionsSection(): string {
+  if (!isSupervisor() || S!.loading || !S!.corrections?.length) return '';
+  const when = (iso: string): string =>
+    new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  const rows = S!.corrections
+    .map(
+      ({ unlock, resign }) => `<tr${resign ? '' : ' class="is-open"'}>
+        <td>${escapeHtml(when(unlock.at))}</td><td><b>${escapeHtml(unlock.machineCode)}</b> ${escapeHtml(unlock.shiftId)}<br>${escapeHtml(unlock.jobNumber)}</td>
+        <td>${escapeHtml(unlock.who || '—')}</td><td>${escapeHtml(unlock.reason || '—')}</td>
+        <td>${resign ? escapeHtml(figureChanges(unlock.figures, resign.figures) || 'No figure changed') : '⚠ Not signed again yet'}</td>
+        <td>${resign ? `${escapeHtml(resign.who)}<br>${escapeHtml(when(resign.at))}` : '—'}</td></tr>`,
+    )
+    .join('');
+  const open = S!.corrections.filter((c) => !c.resign).length;
+  return `<section class="kpi-corrections"><h3>Reopened shifts 🔒 <b>${S!.corrections.length}</b>${open ? ` <em>${open} not signed again</em>` : ''}</h3>
+    <div class="kpi-safety-scroll"><table class="summary-table kpi-safety-table"><thead><tr><th>Unlocked</th><th>Shift / order</th><th>By</th><th>Why</th><th>What changed</th><th>Signed again</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+
 /**
  * The factory's Efficiency: PMD and Assembly together, as the ratio of their
  * sums — Σ standard hours earned ÷ Σ hours — so each weighs by its hours.
@@ -1515,7 +1591,7 @@ async function compute(now = new Date()): Promise<void> {
   // inRange below still trims to the exact window (or the 3 shifts).
   const shiftRange = { shiftIdFrom: `${fromKey}-`, shiftIdTo: `${toKey}-￿` };
   const paretoMachines = ['', ...S!.machines.map((m) => m.machineCode)];
-  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents, downtimeEvents] =
+  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents, downtimeEvents, corrections] =
     await Promise.all([
       dalRef.listPlanning({}).catch((err) => {
         recordError('Planning', err);
@@ -1582,6 +1658,17 @@ async function compute(now = new Date()): Promise<void> {
             recordError('Breakdown entries', err);
             return null;
           })
+        : Promise.resolve(null),
+      // Shown to supervisors only, and not worth an error banner. By the day
+      // the shift was unlocked, which is when its figures moved.
+      dalRef.listAudit && isSupervisor()
+        ? dalRef
+            .listAudit({ from: from.toISOString(), to: now.toISOString() })
+            .then((entries) => correctionsOf(entries).filter((c) => dateKey(new Date(c.unlock.at)) <= toKey))
+            .catch((err) => {
+              console.warn('[kpi] PMD_AuditLog read failed:', err);
+              return null;
+            })
         : Promise.resolve(null),
     ]);
   // Ignore a response for a range that is no longer active. All mutations
@@ -2008,6 +2095,11 @@ async function compute(now = new Date()): Promise<void> {
   // "on this one machine" — but each event keeps its press and order so
   // an outlier can be named.
   S!.changeoverEvents = collectChangeoverEvents(perMachineProd.flat());
+  // Every stop as it was recorded, signed off or not: a safety stop does not
+  // wait for a signature to have happened.
+  S!.stops = breakdownStops(perMachineRead.flat());
+  S!.pressRunHrs = pressRunHours(perMachineRead.flat());
+  S!.corrections = corrections;
   // The hot-stamping press is a different process and its stoppages are
   // drawn separately (see hstampSetupBoxSeries): its setup codes mean one
   // thing between them, and mixed into the floor-wide boxes they widened
@@ -3945,7 +4037,8 @@ function render(): void {
           <h4>Downtime Pareto — BDCode (click a Down h number in the table to drill)${notNarrowed(downtimeNarrowed)}</h4>
           ${
             downtimeSlices.length
-              ? `${renderParetoChart(toParetoBuckets(downtimeSlices, 'h'))}
+              ? `${renderParetoChart(toParetoBuckets(downtimeSlices, 'h'), 'Down hours')}
+          ${reliabilityLine()}
           ${renderParetoLegend(downtimeSlices, 'h')}`
               : '<div class="empty">No breakdowns on the picked machines / dies.</div>'
           }
@@ -4070,6 +4163,7 @@ function render(): void {
   const stats = S!.loading
     ? ''
     : `<div class="kpi-stats">
+        ${safetyTile()}
         ${stat(
           'Output',
           tot.output ? String(tot.output) : '—',
@@ -4141,7 +4235,9 @@ function render(): void {
             <col class="kpi-col-machine">
             <col class="kpi-col-operator">
             <col class="kpi-col-color">
-            <col span="11" class="kpi-col-metric">
+            <col class="kpi-col-output">
+            <col span="8" class="kpi-col-metric">
+            <col span="2" class="kpi-col-pct">
             <col class="kpi-col-handover">
           </colgroup>
           <thead><tr>
@@ -4195,6 +4291,7 @@ function render(): void {
       ${buildImpwPanel()}
       ${charts}
       ${renderUtilizationSection()}
+      ${correctionsSection()}
       ${isSupervisor() && !S!.loading ? renderOperatorSection({ ...S!.ops, thresholds: S!.thresholds }) : ''}
       ${foldNote('pmd.notes', 'How these figures are worked out', `
         <div>Every metric uses one traffic-light language: <b>🟢 met · 🟡 close · 🔴 short</b>.</div>
@@ -4211,6 +4308,7 @@ function render(): void {
     </div>`;
 
   wireKpiNavigation(app);
+  app.querySelector('[data-safety-list]')?.addEventListener('click', openSafetyList);
   app.querySelectorAll<HTMLButtonElement>('[data-impw-yes]').forEach((b) =>
     b.addEventListener('click', () => {
       const f = findingByKey(b.dataset.impwYes!);
@@ -4938,7 +5036,7 @@ function openParetoDrill(opts: {
   const chart =
     opts.showChart === false
       ? ''
-      : `<div class="kpi-drill-chart">${renderParetoChart(toParetoBuckets(slices))}</div>`;
+      : `<div class="kpi-drill-chart">${renderParetoChart(toParetoBuckets(slices), opts.valueLabel)}</div>`;
   const totalDisplay = formatValue(+total.toFixed(2), opts.unit);
   const statusHeads = opts.showRejectStatus ? '<th>MachineStatus at defect</th>' : '';
   const contextNote = opts.showRejectStatus
@@ -5094,6 +5192,9 @@ export async function renderKpi(dal: PmdDataLayer, assemblyDal?: AssemblyDataLay
     downtimePareto: { floor: [], byMachine: new Map() },
     rejectDescByCode: new Map(),
     changeoverEvents: [],
+    stops: [],
+    pressRunHrs: new Map(),
+    corrections: null,
     hstampCodes: new Set(),
     hstampSetupEvents: [],
     dieByJob: new Map(),

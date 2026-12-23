@@ -48,6 +48,7 @@ import { cavityGross } from '../../core/metrics';
 import { jobTotals } from './index';
 import { jobLeftPiecesFor } from '../../core/targets';
 import { parseHandover } from './events';
+import { lastShiftLink } from './last-shift';
 import { MANGO_HOME_URL } from './photos';
 import { batchBadge, batchCompanions, batchPrimaryFor } from './batch';
 
@@ -616,7 +617,7 @@ export function buildSide(): string {
       <input type="file" accept="image/*" capture="environment" data-photo-file hidden>
     </div>
     <div class="handover">
-      <div class="handover-title">Handover</div>
+      <div class="handover-title">Handover${lastShiftLink()}</div>
       <div class="handover-grid">
         ${handoverBox('🛠 Machine', 'hand-machine', 'Press state, robot, hot runner, breakdown follow-ups…', h.machine, rdo, rdoTitle)}
         ${handoverBox('🧩 Mold', 'hand-mold', 'Mould condition, slides, ejector, water lines, maintenance due…', h.mold, rdo, rdoTitle)}

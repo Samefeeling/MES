@@ -51,7 +51,7 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
    diagnostics pinned to the bottom-right corner — visible only while
    supervisor mode is on (display toggled from JS). Deliberately dim so
    it never competes with the sheet. */
-#mirrorBadge{position:fixed;right:8px;bottom:8px;z-index:60;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:rgba(15,23,42,.75);color:#e2e8f0;pointer-events:auto;cursor:default}
+#mirrorBadge{position:fixed;right:8px;bottom:8px;z-index:60;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:rgba(15,23,42,.75);color:#e2e8f0;pointer-events:auto;cursor:pointer;border:0;min-height:32px}
 #mirrorBadge.mb-ok{opacity:.85}
 #mirrorBadge.mb-idle{opacity:.6}
 #mirrorBadge.mb-bad{background:#c62828;color:#fff;opacity:1}
@@ -60,6 +60,15 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 #backendBanner{position:sticky;top:var(--topbar-h,52px);margin-top:var(--topbar-h,52px);z-index:45;background:#c62828;color:#fff;font-size:14px;font-weight:700;line-height:1.3;padding:8px 12px;text-align:center}
 /* It sits under the fixed top bar and takes over the gap #app leaves for that bar. */
 #backendBanner + .vw{margin-top:0}
+/* This device's own trouble: no link to SharePoint, or a clock that is out. */
+#deviceBanner{margin-top:var(--topbar-h,52px);background:#fef2f2;border-bottom:3px solid #b91c1c;color:#7f1d1d;font-size:15px;line-height:1.35}
+#deviceBanner>div{display:flex;align-items:center;gap:14px;padding:8px 16px}
+#deviceBanner>div+div{border-top:1px solid #fecaca}
+#deviceBanner span{flex:1}
+#deviceBanner button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#b91c1c;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+#deviceBanner button:disabled{opacity:.6}
+#backendBanner + #deviceBanner{margin-top:0}
+#deviceBanner + .vw{margin-top:0}
 .brand-logo{height:36px;width:auto;background:rgba(255,255,255,.96);padding:4px 10px;border-radius:8px}
 /* min-width:0 + overflow-x lets the nav shrink inside the fixed bar and
    swipe sideways on a phone instead of the last buttons being clipped. */
@@ -124,7 +133,9 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
    viewport so "276.5" survives an iPad-width column. */
 .kpi-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .kpi-stat{background:#fff;border:1px solid var(--bd);border-top:4px solid var(--theme-dark);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
-.kpi-stat-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-stat-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;line-height:1.15;color:var(--mu);min-height:2.3em;overflow:hidden;overflow-wrap:break-word}
+.kpi-stat-safety{font:inherit;text-align:left;cursor:pointer}
+.kpi-stat-safety:disabled{cursor:default}
 .kpi-stat-value{font-size:clamp(16px,2.2vw,28px);font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
 /* The factory's Efficiency (PMD + Assembly): set apart from PMD's own tiles. */
 .kpi-stat-factory{position:relative;margin-left:10px;border-style:dashed;border-top-style:solid}
@@ -244,13 +255,15 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 /* min-width = the colgroup's own widths (250 + 100 + 11×72 + 230), so the
    fixed layout never has to squeeze a metric column. Bump it when a
    column is added or removed. */
-.kpi-table{background:#fff;font-variant-numeric:tabular-nums;border:0;border-radius:0;overflow:visible;min-width:1492px;table-layout:fixed}
+.kpi-table{background:#fff;font-variant-numeric:tabular-nums;border:0;border-radius:0;overflow:visible;min-width:1632px;table-layout:fixed}
 .kpi-col-machine{width:250px}
 .kpi-col-operator{width:120px}
 .kpi-table td.kpi-op-cell{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .kpi-table td.kpi-op-count{font-weight:800;cursor:help}
 .kpi-col-color{width:100px}
-.kpi-col-metric{width:72px}
+.kpi-col-metric{width:80px}
+.kpi-col-output{width:118px}
+.kpi-col-pct{width:104px}
 .kpi-col-handover{width:230px}
 .kpi-table td.num,.kpi-table th{white-space:nowrap}
 .kpi-table td.green{color:#15803d;font-weight:800}
@@ -319,6 +332,37 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .trace-scope{font-size:11px;color:var(--mu);font-weight:600;padding:0 2px}
 .trace-empty{padding:30px;background:#fff;border:1px dashed var(--bd);border-radius:10px;text-align:center;color:var(--mu);font-weight:600}
 /* Live Status andon header: per-activity counts + shift + refresh heartbeat. */
+/* Presses to act on, above the cards that keep the floor's order. */
+.stopped-now{background:#fff;border:1px solid var(--bd);border-left:6px solid #dc2626;border-radius:12px;padding:12px 16px}
+.stopped-now.is-clear{border-left-color:var(--gn);color:#166534;font-weight:700;font-size:15px}
+.stopped-now h3{margin:0 0 8px;font-size:16px;color:var(--tx)}
+.stopped-now h3 b{color:#b91c1c}
+.stopped-now ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.stopped-now button{width:100%;min-height:52px;display:grid;grid-template-columns:110px 130px 1fr;grid-template-areas:'mc time what' 'mc time meta';column-gap:12px;align-items:center;text-align:left;font:inherit;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;padding:6px 12px;cursor:pointer;color:var(--tx)}
+.stopped-now .is-safety button{background:#7f1d1d;border-color:#7f1d1d;color:#fff}
+.stopped-now .is-change button{background:#fff7ed;border-color:#fed7aa}
+.sn-mc{grid-area:mc;font-size:20px;font-weight:800}
+.sn-time{grid-area:time;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;color:#b91c1c}
+.is-safety .sn-time{color:#fff}.is-change .sn-time{color:#9a3412}
+.sn-what{grid-area:what;font-size:15px;font-weight:700}
+.sn-meta{grid-area:meta;font-size:13px;opacity:.85}
+.sn-meta em{font-style:normal;font-weight:700}
+@media (max-width:700px){.stopped-now button{grid-template-columns:90px 1fr;grid-template-areas:'mc time' 'what what' 'meta meta'}}
+.kpi-reliability{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--bd);font-size:13px;color:var(--tx)}
+.kpi-reliability b{font-variant-numeric:tabular-nums}
+.kpi-reliability small{flex-basis:100%;color:var(--mu)}
+.kpi-corrections{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin-top:14px}
+.kpi-corrections h3{margin:0 0 10px;font-size:16px;color:var(--theme-dark)}
+.kpi-corrections h3 em{font-style:normal;font-size:13px;color:#b45309;margin-left:8px}
+.kpi-corrections tr.is-open td{background:#fffbeb}
+.kpi-safety-scroll{overflow:auto;max-height:55vh}
+.kpi-safety-table{width:100%;font-size:14px}
+.kpi-safety-table th,.kpi-safety-table td{padding:8px 10px;text-align:left;vertical-align:top}
+.sys-check h4{margin:4px 0 0;font-size:15px}
+.sys-check-tab{width:100%;border-collapse:collapse;font-size:14px}
+.sys-check-tab th,.sys-check-tab td{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.sys-check-tab th{white-space:nowrap}
+.sys-check-tab tr.bad td,.sys-check-tab tr.bad th{color:#b91c1c;font-weight:700}
 .live-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 16px}
 .live-chips{display:flex;gap:10px;flex-wrap:wrap}
 .live-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:#f8fafc;border:1px solid var(--bd);font-size:14px;font-weight:700;color:var(--tx)}
@@ -500,6 +544,32 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .reopened-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f5f3ff;border:2px solid #7c3aed;border-radius:10px;padding:10px 14px}
 .reopened-banner>b{color:#5b21b6;font-size:15px;white-space:nowrap}
 .reopened-banner>span{color:#4c1d95;font-size:13px;line-height:1.4}
+/* 📋 What the last shift left, until this crew has read it. One line, so the
+   sheet under it keeps its size; the button opens the whole of it. */
+.last-shift-bar{display:flex;align-items:center;gap:14px;background:#fefce8;border:2px solid #ca8a04;border-radius:10px;padding:8px 10px 8px 14px;font-size:18px;color:#422006}
+.last-shift-bar.is-safety{background:#fef2f2;border-color:#b91c1c}
+.last-shift-bar>b{white-space:nowrap}
+.last-shift-bar>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.last-shift-open{min-height:56px;min-width:120px;border:0;border-radius:10px;background:#a16207;color:#fff;font-size:20px;font-weight:800;cursor:pointer}
+.is-safety .last-shift-open{background:#b91c1c}
+.last-shift-link{margin-left:10px;min-height:44px;padding:0 12px;border:2px solid var(--theme-dark);border-radius:8px;background:#fff;color:var(--theme-dark);font-size:15px;font-weight:800;cursor:pointer}
+.last-shift-body{max-height:55vh;overflow:auto;font-size:17px;line-height:1.45}
+.last-shift-body h4{margin:12px 0 4px;font-size:17px}
+.last-shift-body h4 small{font-weight:500;color:var(--mu);font-size:14px}
+.last-shift-body dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;margin:0}
+.last-shift-body dt{font-weight:700;color:var(--mu)}
+.last-shift-body dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.last-shift-body ul{margin:0;padding-left:20px}
+.last-shift-body li.is-safety{color:#b91c1c;font-weight:800}
+.safety-notice .bd-title{color:#b91c1c}
+.safety-cause{margin:0;font-size:20px;font-weight:800}
+.unlock-who{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700}
+.unlock-who select{flex:1;min-height:52px;font-size:17px;padding:0 10px;border:2px solid var(--bd);border-radius:10px;background:#fff}
+.unlock-why{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.unlock-reason{min-height:52px;border:2px solid var(--bd);border-radius:10px;background:#fff;font-size:15px;font-weight:700;cursor:pointer;color:var(--tx)}
+.unlock-reason.on{border-color:var(--theme-dark);background:#e0f2fe}
+.unlock-note{min-height:48px;font-size:16px;padding:0 12px;border:2px solid var(--bd);border-radius:10px}
+@media (max-width:600px){.unlock-why{grid-template-columns:repeat(2,1fr)}}
 .btn-load{padding:12px 18px;background:#fff;border:2px solid var(--theme-dark);color:var(--theme-dark);border-radius:10px;font-weight:700;font-size:16px;cursor:pointer;min-height:52px}
 .btn-load:hover{background:rgba(255,255,255,.85)}
 .btn-save{padding:12px 20px;background:var(--rd);color:#fff;border:0;border-radius:10px;font-weight:800;font-size:16px;cursor:pointer;min-height:52px;box-shadow:0 2px 0 #991b1b}
@@ -824,6 +894,9 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .mbg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;display:none;align-items:center;justify-content:center;padding:18px}
 .mbg.open{display:flex}
 .mdl{background:var(--sf);border-radius:16px;padding:22px;max-width:760px;width:100%;max-height:92vh;overflow:auto}
+.mdl:focus{outline:none}
+.mdl.nudge{animation:mdl-nudge .28s}
+@keyframes mdl-nudge{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 
 /* ===== breakdown cascade modal ===== */
 .bd-modal{display:flex;flex-direction:column;gap:14px}
@@ -1666,9 +1739,13 @@ button.die-maint-badge.wo-ok:hover{background:#dcfce7;border-color:#4ade80}
 .data-error-banner b{color:#991b1b}
 
 /* ===== toast ===== */
-.toast{position:fixed;top:18px;right:18px;background:#1e293b;color:#fff;padding:14px 22px;border-radius:10px;font-size:17px;font-weight:700;z-index:300;opacity:0;transform:translateY(-10px);transition:.2s;pointer-events:none;max-width:80vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}
-.toast.show{opacity:1;transform:translateY(0)}
-.toast.ok{background:var(--gn)}.toast.err{background:var(--rd)}.toast.warn{background:var(--am)}
+.toast-stack{position:fixed;top:18px;right:18px;z-index:300;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(80vw,640px);pointer-events:none}
+.toast-stack .toast{background:#1e293b;color:#fff;padding:14px 22px;border-radius:10px;font-size:17px;font-weight:700;line-height:1.35;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer;pointer-events:auto;animation:toast-in .2s ease-out;overflow-wrap:anywhere}
+.toast-stack .toast.err::after,.toast-stack .toast.warn::after{content:' ✕';opacity:.75;font-weight:800}
+.toast-stack .toast.ok{background:var(--gn)}.toast-stack .toast.err{background:var(--rd)}.toast-stack .toast.warn{background:#b45309}
+@keyframes toast-in{from{opacity:0;transform:translateY(-10px)}}
+/* The bare element baked into the SharePoint shell, before its first message. */
+#toast.toast{display:none}
 
 /* ===== iPad-narrow tweaks ===== */
 @media (max-width:900px){

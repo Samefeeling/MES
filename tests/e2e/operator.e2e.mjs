@@ -19,11 +19,11 @@ const { browser, page, errors } = await openPage(app.url, `#/op/${PRESS}`);
 const sheet = () =>
   page.evaluate(() => {
     const text = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-    const toastEl = document.getElementById('toast');
+    const toastEl = document.querySelector('#toast .toast:last-child');
     const modalOpen = document.getElementById('modal').classList.contains('open');
     const value = (name) => document.querySelector(`[data-meta="${name}"]`)?.value ?? null;
     return {
-      toast: toastEl.className.includes('show') ? toastEl.textContent : null,
+      toast: toastEl ? toastEl.textContent : null,
       modalTitle: modalOpen ? text(document.querySelector('#mc .bd-title, #mc h2')) : null,
       status: [...document.querySelectorAll('[data-row="status"]')].map((b) => text(b)).join(''),
       qc: [...document.querySelectorAll('[data-qc-slot]')].map((b) => text(b)),
@@ -48,9 +48,7 @@ async function step(name, action) {
     modal: document.getElementById('modal').classList.contains('open')
       ? document.getElementById('mc').innerHTML
       : null,
-    toast: document.getElementById('toast').className.includes('show')
-      ? document.getElementById('toast').textContent
-      : null,
+    toast: document.querySelector('#toast .toast:last-child')?.textContent ?? null,
   }));
   return sheet();
 }

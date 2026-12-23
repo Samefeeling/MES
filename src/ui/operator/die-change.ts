@@ -12,7 +12,7 @@ import {
 import { S, dalRef } from './state';
 import type { StatusCode, DieChangeLog, DieComponentCondition } from '../../types';
 import { toast } from '../toast';
-import { escapeHtml, openModal, closeModal } from '../modal';
+import { escapeHtml, openModal, closeModal, markModalEdited } from '../modal';
 
 // ---------------------------------------------------------------------
 // Die Change Log (PMD_DieChangeLog) — one row per continuous D/I block.
@@ -163,6 +163,16 @@ async function openDieChangeLogModal(trigger: StatusCode, event: DieChangeEventR
     const norm = saved.trim().toUpperCase();
     return dies.find((d) => d.dieNumber.trim().toUpperCase() === norm)?.dieNumber ?? fallback;
   };
+  let resolveModal!: () => void;
+  const completed = new Promise<void>((resolve) => {
+    resolveModal = resolve;
+  });
+  let finished = false;
+  const finish = (): void => {
+    if (finished) return;
+    finished = true;
+    resolveModal();
+  };
   const mc = openModal(`<div class="bd-modal dcl-modal">
     <h2 class="bd-title dcl-title">🔁 Die Change Log${existing ? ' — edit' : ''}</h2>
     <p class="bd-sub dcl-editnote"><i>Timeline slots ${event.start + 1}–${event.end + 1} · one SharePoint row for this continuous event${existing ? ' · editing the saved row' : ''}.</i></p>
@@ -192,26 +202,7 @@ async function openDieChangeLogModal(trigger: StatusCode, event: DieChangeEventR
       <button class="btn-primary-big" data-dcl-save>${existing ? 'Update' : 'Save'} Die Change Log</button>
       <button class="btn-ghost-big" data-dcl-skip>Skip</button>
     </div>
-  </div>`);
-  let resolveModal!: () => void;
-  const completed = new Promise<void>((resolve) => {
-    resolveModal = resolve;
-  });
-  let finished = false;
-  const finish = (): void => {
-    if (finished) return;
-    finished = true;
-    resolveModal();
-  };
-  // Backdrop dismissal is equivalent to Skip for queue progression.
-  const backdrop = document.getElementById('modal');
-  if (backdrop) {
-    backdrop.onclick = (e) => {
-      if (e.target !== backdrop) return;
-      closeModal();
-      finish();
-    };
-  }
+  </div>`, { onDismiss: () => finish() }); // a tap outside is Skip: the next one opens
   /*
    * The single number this inspection is signed off on — the worst rating
    * anywhere on it, which is what goes into PMD_DieChangeLog.SignOffStatus.
@@ -244,6 +235,7 @@ async function openDieChangeLogModal(trigger: StatusCode, event: DieChangeEventR
     b.addEventListener('click', () => {
       b.parentElement!.querySelectorAll('.dcl-opt').forEach((x) => x.classList.remove('a'));
       b.classList.add('a');
+      markModalEdited();
       paintSignOff();
     }),
   );

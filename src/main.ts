@@ -10,19 +10,25 @@ import { createAssemblyDataLayer } from './dal/assembly';
 import { showAssembly } from './ui/assembly';
 import { renderKpi, unmountKpi } from './ui/kpi';
 import { mountDieTab, type MaintTab } from './ui/die';
-import { parseSocRoute, renderSoc, socTick, unmountSoc, type SocRoute } from './ui/soc';
+import { parseSocRoute, socHasDraft, renderSoc, socTick, unmountSoc, type SocRoute } from './ui/soc';
 import { socIntakeTick } from './ui/soc-intake';
 import { LIVE_TICK_MS } from './core/cadence';
 import { renderSocReview } from './ui/soc-review';
 import { closeModal, openModal } from './ui/modal';
 import {
+  IPAD_IDLE_MS,
+  PC_IDLE_MS,
   clearSupervisor,
+  noteSupervisorActivity,
+  supervisorIdle,
+  supervisorWaitSec,
   isSupervisor,
   isSupervisorConfigured,
   onSupervisorChange,
   tryEnterSupervisor,
 } from './ui/supervisor-auth';
 import { toast } from './ui/toast';
+import { openSystemCheck, paintDeviceBanner, trackMirror } from './ui/device-status';
 import { currentBuildId, replacedStaleBuild, replaceIfStale, startAutoUpdate } from './ui/auto-update';
 import { isTupleConfirmed } from './core/confirm';
 import { isIpadDevice } from './core/device';
@@ -109,8 +115,22 @@ function mirrorTick(): void {
   if (!dal.pushLiveSnapshot) return;
   void dal.pushLiveSnapshot()
     .catch(() => {})
-    .finally(updateMirrorBadge);
+    .finally(() => {
+      updateMirrorBadge();
+      trackMirror(dal.mirrorHealth?.() ?? null, mirrorPush);
+    });
 }
+/** The push alone, for a retry: none of the SOC work of a full tick. */
+function mirrorPush(): void {
+  void dal.pushLiveSnapshot?.()
+    .catch(() => {})
+    .finally(() => {
+      updateMirrorBadge();
+      trackMirror(dal.mirrorHealth?.() ?? null, mirrorPush);
+    });
+}
+// The clock is held against SharePoint's as soon as it has answered.
+setTimeout(() => paintDeviceBanner(dal.mirrorHealth?.() ?? null, mirrorPush), 8000);
 setInterval(mirrorTick, MIRROR_MS);
 // Immediate catch-up push when the iPad wakes / the tab regains focus —
 // Safari throttles or suspends interval timers in the background, so the
@@ -139,9 +159,14 @@ window.addEventListener('pageshow', pushMirrorOnWake);
 function updateMirrorBadge(): void {
   let el = document.getElementById('mirrorBadge');
   if (!el) {
-    el = document.createElement('span');
+    el = document.createElement('button');
+    el.setAttribute('type', 'button');
     el.id = 'mirrorBadge';
-    document.body.appendChild(el);
+    el.addEventListener('click', () => openSystemCheck(dal, currentBuildId()));
+    // Beside #app: the SharePoint page's full-screen layer hides the body.
+    const app = document.getElementById('app');
+    if (app) app.after(el);
+    else document.body.appendChild(el);
   }
   el.style.display = isSupervisor() ? '' : 'none';
   if (!isSupervisor()) return;
@@ -303,19 +328,22 @@ function onSupervisorClick(): void {
     );
     return;
   }
+  const waiting = (): boolean => {
+    const sec = supervisorWaitSec();
+    if (sec) toast(`Too many wrong passwords — try again in ${sec < 60 ? `${sec} s` : `${Math.ceil(sec / 60)} min`}`, 'err');
+    return sec > 0;
+  };
+  if (waiting()) return;
   promptSupervisorPassword((pwd) => {
-    if (tryEnterSupervisor(pwd)) {
-      toast('Supervisor mode on', 'ok');
-    } else {
-      toast('Wrong password', 'err');
-    }
+    if (tryEnterSupervisor(pwd)) toast('Supervisor mode on', 'ok');
+    else if (!waiting()) toast('Wrong password', 'err');
   });
 }
 
 function promptSupervisorPassword(cb: (password: string) => void): void {
   openModal(`<div class="bd-modal sv-login">
     <h3 class="bd-title">🔒 Supervisor sign-in</h3>
-    <p class="bd-sub">Enter the supervisor password to enable Unlock and other supervisor actions for this session. You will be signed out automatically after the next Sign Off &amp; Save.</p>
+    <p class="bd-sub">Enter the supervisor password to enable Unlock and other supervisor actions for this session. You are signed out after the next Sign Off &amp; Save, or when the device is not used for ${(isIpadDevice() ? IPAD_IDLE_MS : PC_IDLE_MS) / 60_000} minutes.</p>
     <input type="password" data-pwd class="sv-pwd-input" placeholder="Password" autofocus autocomplete="off">
     <div class="bd-actions">
       <button type="button" class="btn-ghost-big" data-mod="cancel">Cancel</button>
@@ -338,6 +366,33 @@ function promptSupervisorPassword(cb: (password: string) => void): void {
     if (e.key === 'Enter') submit();
   });
 }
+
+// Supervisor mode ends by itself on a device nobody has touched for a while
+// (15 min on an iPad, 60 on a PC). The time runs on while the iPad sleeps, so
+// it is checked on waking and before the first touch counts as activity.
+// Signing out redraws the page: an open dialog or a SOC being edited holds it.
+function endIdleSupervisor(): boolean {
+  const limit = isIpadDevice() ? IPAD_IDLE_MS : PC_IDLE_MS;
+  if (!supervisorIdle(limit)) return false;
+  if (socHasDraft() || document.getElementById('modal')?.classList.contains('open')) return false;
+  clearSupervisor();
+  toast(`Supervisor mode ended — not used for ${limit / 60_000} min`, 'warn');
+  return true;
+}
+for (const ev of ['pointerdown', 'keydown'] as const) {
+  document.addEventListener(
+    ev,
+    () => {
+      if (!endIdleSupervisor()) noteSupervisorActivity();
+    },
+    { capture: true, passive: true },
+  );
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') endIdleSupervisor();
+});
+setInterval(endIdleSupervisor, 60_000);
+endIdleSupervisor();
 
 // Re-render the nav (and any operator-view chrome that depends on the
 // mode flag) whenever supervisor mode toggles, so the button label and

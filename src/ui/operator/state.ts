@@ -13,6 +13,7 @@ import type {
 } from '../../types';
 import type { OrderFacts } from '../../core/order-history';
 import type { PmdDataLayer } from '../../dal';
+import type { LastShift } from '../../core/shift-handover';
 
 /**
  * Device-class write rule (replaces the old per-device OwnerDevice claim
@@ -81,8 +82,9 @@ interface OpState {
   /** Orders this press ran in the previous shift that Planning.csv no longer
    *  holds — an order overrun past its quantity is complete in Epicor while
    *  the press is still on it. Offered in the Job# list as carried over,
-   *  never picked for the worker. `key` is the press and shift they are for. */
-  carried: { key: string; jobs: string[] } | null;
+   *  never picked for the worker. `key` is the press and that previous shift;
+   *  `last` what it left for the crew of `forShift` (./last-shift), read `at`. */
+  carried: { key: string; jobs: string[]; forShift: string; last: LastShift; at: number } | null;
   /** Slots currently highlighted for status entry (tap or hold-and-drag). */
   selSet: Set<number>;
   /** Part # → die / paint hex colour + physical die number, read from

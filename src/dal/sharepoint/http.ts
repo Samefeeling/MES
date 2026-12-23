@@ -1,6 +1,7 @@
 // SharePoint data layer — the wire: throttled fetch, undoing a half-made
 // write, and server-relative paths.
 
+import { noteServerDate } from '../../core/clock';
 
 export type RollbackAction = () => Promise<void>;
 
@@ -49,6 +50,8 @@ export async function fetchThroughThrottle(
 ): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, init);
+    // The server's own time, to hold this device's clock against.
+    noteServerDate(res?.headers?.get?.('Date'));
     const retryAfter = res?.headers?.get?.('Retry-After') ?? null;
     const throttled = res?.status === 429 || (res?.status === 503 && retryAfter != null);
     if (!throttled || attempt >= THROTTLE_RETRIES) return res;

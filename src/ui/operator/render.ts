@@ -26,6 +26,7 @@ import {
 import { buildSummary } from './summary';
 import { applyDispZoom, dispZoom } from './zoom';
 import { wire } from './events';
+import { buildLastShiftBar } from './last-shift';
 
 /** Notice shown while a signed order is re-opened for correction. The text
  *  states the rule that applies RIGHT NOW on this device: a running shift
@@ -201,6 +202,7 @@ export function render(): void {
     ${buildSignoffReminderBanner()}
     ${buildReopenedBanner()}
     ${buildLockBanner()}
+    ${buildLastShiftBar()}
     ${buildMeta()}
     ${buildCavityBlockBanner()}
     ${buildConfirmBar()}

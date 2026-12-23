@@ -10,14 +10,14 @@ const log = (...a) => { if (process.env.E2E_VERBOSE) console.log(...a); };
 async function sheet(page) {
   return page.evaluate(() => {
     const text = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-    const t = document.getElementById('toast');
+    const t = document.querySelector('#toast .toast:last-child');
     const open = document.getElementById('modal').classList.contains('open');
     return {
       job: document.querySelector('[data-meta="job"]')?.value,
       corun: [...document.querySelectorAll('[data-corun-jump]')].map((b) => b.dataset.corunJump),
       status: [...document.querySelectorAll('[data-row="status"]')].map((b) => text(b)).join(''),
       cs: document.querySelector('[data-meta="cstart"]')?.value, ce: document.querySelector('[data-meta="cend"]')?.value,
-      toast: t.className.includes('show') ? t.textContent : null,
+      toast: t ? t.textContent : null,
       modal: open ? text(document.getElementById('mc')) : null,
       locked: !!document.querySelector('.lock-banner'),
     };

@@ -1,6 +1,6 @@
 import { LIVE_TICK_MS } from '../core/cadence';
 import type { PmdDataLayer } from '../dal';
-import type { BdCode, Machine, PlanningOrder, ProductDieColor, ProductionRecord } from '../types';
+import type { StatusCode, BdCode, Machine, PlanningOrder, ProductDieColor, ProductionRecord } from '../types';
 import { dieJobNumbers, diePartNumbers, dieRecords, knownDieNumbers } from '../core/die';
 import { STATUS_MAP } from '../core/status';
 import {
@@ -15,6 +15,8 @@ import {
 } from '../core/shifts';
 import { breakdownDetailFor } from '../core/breakdown';
 import { cavityGross } from '../core/metrics';
+import { currentStop, durationText, isSafetyCode } from '../core/stops';
+import { COLOR_CHANGE_STD_HRS, DIE_CHANGE_STD_HRS, INSERT_CHANGE_STD_HRS } from '../core/standards';
 import { ordersCoRun, type DieCoRun } from '../core/corun';
 import {
   dieLookup,
@@ -465,7 +467,59 @@ function renderLiveBody(): string {
     <div class="live-chips">${chip('running')}${chip('changeover')}${chip('breakdown')}${chip('idle')}</div>
     <div class="live-meta">${escapeHtml(live.shiftId)} · updated ${escapeHtml(updated)} · auto-refresh ${LIVE_POLL_MS / 60_000} min</div>
   </div>`;
-  return `${head}<div class="trace-results">${S!.liveRows.map(renderCard).join('')}</div>`;
+  return `${head}${renderStoppedNow(S!.liveRows, new Date())}<div class="trace-results">${S!.liveRows.map(renderCard).join('')}</div>`;
+}
+
+/** Standard changeover hours, for "over standard": die 4, colour / insert 0.5. */
+const CHANGE_STD_HRS: Record<string, number> = { D: DIE_CHANGE_STD_HRS, C: COLOR_CHANGE_STD_HRS, I: INSERT_CHANGE_STD_HRS };
+
+/**
+ * Which presses are stopped, for how long, on what, and whose it is to fix:
+ * safety stops first, then the longest breakdown, then changeovers past their
+ * standard time. The cards below keep the floor's order; this is the list to
+ * act on. The minutes count from the half-hour the stop was first recorded in.
+ */
+export function renderStoppedNow(rows: readonly TraceRow[], now: Date): string {
+  const seen = new Set<string>();
+  const stops = rows
+    .flatMap((r) => {
+      if (!r.jobNumber || seen.has(r.machineCode)) return [];
+      const stop = currentStop(r.timeline, r.shiftId, now);
+      if (!stop) return [];
+      seen.add(r.machineCode);
+      const std = CHANGE_STD_HRS[stop.status];
+      if (std != null && stop.minutes <= std * 60) return [];
+      const rec = r.records.find((x) => x.slotIndex === stop.lastSlot && x.statusCode === stop.status);
+      const code = stop.status === 'B' ? (rec?.bdIssue ?? '').trim() : '';
+      const detail = code ? displayedBreakdownDetail(code) : null;
+      return [{ r, stop, std, code, safety: isSafetyCode(code), cause: rec?.bdCause?.trim() || detail?.cause || '', owner: detail?.owner ?? '' }];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.safety) - Number(a.safety) ||
+        Number(b.stop.status === 'B') - Number(a.stop.status === 'B') ||
+        b.stop.minutes - a.stop.minutes,
+    );
+  if (!stops.length) return '<div class="stopped-now is-clear">✅ No press stopped on a breakdown or past its changeover standard</div>';
+  const items = stops
+    .map(({ r, stop, std, code, safety, cause, owner }) => {
+      const since = `since ${stop.start.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false })}${stop.atLeast ? ' or before' : ''}`;
+      const what =
+        stop.status === 'B'
+          ? `${code ? `<span class="bd-code">${escapeHtml(code)}</span> ` : ''}${escapeHtml(cause || 'no cause recorded')}`
+          : `${escapeHtml(STATUS_MAP[stop.status as StatusCode].label)} — standard ${std} h`;
+      return `<li class="${safety ? 'is-safety' : stop.status === 'B' ? 'is-down' : 'is-change'}">
+        <button type="button" data-stopped="${escapeHtml(r.machineCode)}" title="Go to its card">
+          <b class="sn-mc">${safety ? '🛑 ' : ''}${escapeHtml(r.machineCode)}</b>
+          <span class="sn-time">${stop.atLeast ? '≥ ' : ''}${durationText(stop.minutes)}</span>
+          <span class="sn-what">${what}</span>
+          <span class="sn-meta">${escapeHtml([since, owner, r.operator].filter(Boolean).join(' · '))}${
+            stop.stale ? ` · <em>last entry ${escapeHtml(slotClock(r.shiftId, stop.lastSlot).split('–')[0])}</em>` : ''
+          }</span>
+        </button></li>`;
+    })
+    .join('');
+  return `<section class="stopped-now" aria-label="Presses stopped now"><h3>Stopped now <b>${stops.length}</b></h3><ul>${items}</ul></section>`;
 }
 
 /**
@@ -917,7 +971,7 @@ export function renderCard(r: TraceRow): string {
     ? `<span class="trace-corun" title="Co-running with another order on the same die">⛓ Co-run</span>`
     : '';
 
-  return `<div class="trace-card is-live act-${activity}" style="--mc:${activityCol}">
+  return `<div class="trace-card is-live act-${activity}" data-press="${escapeHtml(r.machineCode)}" style="--mc:${activityCol}">
     <div class="trace-card-head">
       ${machineName}<span class="trace-job">${escapeHtml(r.jobNumber)}</span>${activityBadge}${coRunBadge}<span class="trace-meta">${escapeHtml(dateLabel)} · ${escapeHtml(shiftLabel)}</span>
       <span class="trace-meta">${escapeHtml(r.partNumber)}${r.partDescription ? ' — ' + escapeHtml(r.partDescription) : ''}</span>
@@ -1037,6 +1091,13 @@ function wire(): void {
       const k = el.dataset.q as keyof TraceState['query'];
       (S!.query as Record<string, string>)[k] = (el as HTMLInputElement).value;
     }),
+  );
+  host.querySelectorAll<HTMLButtonElement>('[data-stopped]').forEach((b) =>
+    b.addEventListener('click', () =>
+      host
+        .querySelector(`[data-press="${CSS.escape(b.dataset.stopped!)}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    ),
   );
   host.querySelector('[data-search]')?.addEventListener('click', () => void doSearch());
   host.querySelectorAll<HTMLInputElement>('input[data-q="jobNumber"], input[data-q="die"]').forEach((el) =>

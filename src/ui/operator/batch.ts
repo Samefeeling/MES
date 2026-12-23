@@ -6,6 +6,7 @@
 // device that opens HS knows about them. The other orders have no records of
 // their own until sign-off, when each gets its block of the timeline, its
 // Good and Reject, and is signed like any order.
+import { correctionToClose } from './signoff';
 import { S, dalRef } from './state';
 import { canonical, orderForJob, parseRejects, shiftOrders, sid, isPastShift, isFutureShift } from './sheet';
 import {
@@ -425,6 +426,7 @@ async function applyBatchSignoff(
     }
     // 3. Sign each, in plan order.
     for (const job of recorded) {
+      const closeCorrection = correctionToClose(job);
       await dalRef.lockShift(
         S!.mc,
         sid(),
@@ -433,6 +435,7 @@ async function applyBatchSignoff(
         job,
         job === primary ? (canonical()?.jobLeft ?? null) : null,
       );
+      closeCorrection();
       signed.push(job);
     }
     closeModal();

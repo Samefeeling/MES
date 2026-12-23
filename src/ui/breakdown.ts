@@ -15,6 +15,7 @@ export function openBreakdownCascade(
   slotLabel: string,
   initialCode: string,
   onPick: (pick: BdPick) => void,
+  onCancel: () => void = () => {},
 ): void {
   type Phase = 'cat' | 'causes' | 'free';
   let phase: Phase = 'cat';
@@ -84,7 +85,7 @@ export function openBreakdownCascade(
   function paint(): void {
     const html =
       phase === 'cat' ? renderCats() : phase === 'causes' ? renderCauses() : renderFree();
-    const mc = openModal(`<div class="bd-modal">${html}</div>`);
+    const mc = openModal(`<div class="bd-modal">${html}</div>`, { onDismiss: onCancel });
     wire(mc);
   }
 
@@ -112,7 +113,10 @@ export function openBreakdownCascade(
       phase = phase === 'free' ? 'causes' : 'cat';
       paint();
     });
-    mc.querySelector('[data-cancel]')?.addEventListener('click', closeModal);
+    mc.querySelector('[data-cancel]')?.addEventListener('click', () => {
+      closeModal();
+      onCancel();
+    });
     mc.querySelector('[data-confirm]')?.addEventListener('click', () => {
       const ta = mc.querySelector<HTMLTextAreaElement>('.bd-note');
       const n = (ta?.value ?? '').trim();

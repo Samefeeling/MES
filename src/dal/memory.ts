@@ -12,6 +12,7 @@ import {
 } from '../core/kpi-attainment';
 import { leftAtShiftStart } from '../core/jobgood';
 import { appendHandoverLine } from '../core/handover';
+import type { AuditEntry } from '../core/audit';
 import type {
   BdCode,
   BreakdownLogDetail,
@@ -793,6 +794,16 @@ export class MemoryDataLayer implements PmdDataLayer {
       r.updatedAt = now;
       this.unlockedTuples.add(`${r.machineCode}|${r.shiftId}|${r.jobNumber}`);
     }
+  }
+
+  private audit: AuditEntry[] = [];
+
+  async addAudit(entry: AuditEntry): Promise<void> {
+    this.audit.push(structuredClone(entry));
+  }
+
+  async listAudit(filter: { from: string; to: string }): Promise<AuditEntry[]> {
+    return this.audit.filter((e) => e.at >= filter.from && e.at <= filter.to).map((e) => structuredClone(e));
   }
 
   isUnlockedTuple(machineCode: string, shiftId: string, jobNumber: string): boolean {

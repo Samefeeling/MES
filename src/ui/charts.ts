@@ -392,6 +392,7 @@ export function renderOutputByShiftChart(
  */
 export function renderParetoChart(
   items: Array<{ label: string; value: number }>,
+  valueLabel = 'Reject qty',
 ): string {
   const sorted = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
   const total = sorted.reduce((a, i) => a + i.value, 0);
@@ -406,7 +407,7 @@ export function renderParetoChart(
   });
   return renderDualAxis(data, {
     segmentColors: ['#dc2626'],
-    segmentLabels: ['Reject qty'],
+    segmentLabels: [valueLabel],
     overlayLabel: 'Cumulative %',
     overlayColor: '#1d4ed8',
     overlayAsPercent: true,

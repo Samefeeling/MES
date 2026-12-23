@@ -1,4 +1,5 @@
 // Operator sheet — what each control on the drawn sheet does.
+import { openLastShift } from './last-shift';
 import type { ShiftCode, ProductionRecord } from '../../types';
 import { S, saveView, dalRef } from './state';
 import {
@@ -33,6 +34,8 @@ import { batchPrimaryFor, openBatchPicker, removeFromBatch } from './batch';
 
 export function wire(): void {
   const app = document.getElementById('app')!;
+
+  app.querySelectorAll<HTMLButtonElement>('[data-last-shift]').forEach((b) => b.addEventListener('click', openLastShift));
 
   // Shift tabs — keep selJob across shift moves: operators commonly
   // carry the same job from Day → Afternoon → Night and shouldn't have to

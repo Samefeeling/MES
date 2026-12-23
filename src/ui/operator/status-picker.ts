@@ -14,6 +14,8 @@ import { endOrderAndSignoff } from './signoff';
 import { openBreakdownCascade } from '../breakdown';
 import { parseHandover } from './events';
 import { breakdownDetailFor } from '../../core/breakdown';
+import { appendHandoverLine } from '../../core/handover';
+import { isSafetyCode } from '../../core/stops';
 import { render } from './render';
 import { dieChangeEventsTouching, maybeOpenDieChangeLog } from './die-change';
 
@@ -196,6 +198,11 @@ function openStatusPicker(isRange: boolean): void {
     ? `<p class="bd-sub">Slots: ${slots.map((s) => `${s + 1}`).join(', ')}</p>`
     : '';
 
+  const cancel = (): void => {
+    closeModal();
+    S!.selSet.clear();
+    paintSelection();
+  };
   const mc = openModal(`<div class="bd-modal">
     <h2 class="bd-title">${title}</h2>
     ${slotsLine}
@@ -207,12 +214,7 @@ function openStatusPicker(isRange: boolean): void {
       <button class="btn-ghost-big" data-clear>↺ Clear (back to blank)</button>
       <button class="btn-ghost-big" data-cancel>Cancel</button>
     </div>
-  </div>`);
-  const cancel = (): void => {
-    closeModal();
-    S!.selSet.clear();
-    paintSelection();
-  };
+  </div>`, { onDismiss: cancel });
   mc.querySelector('[data-cancel]')?.addEventListener('click', cancel);
   mc.querySelector('[data-clear]')?.addEventListener('click', () => {
     closeModal();
@@ -248,9 +250,16 @@ function openStatusPicker(isRange: boolean): void {
     b.addEventListener('click', () => {
       const code = b.dataset.pick as StatusCode;
       if (code === 'B') {
-        openBreakdownCascade(`${slots.length} slot${slots.length === 1 ? '' : 's'}`, '', (pick) => {
-          void multiFillApply(slots, 'B', pick.code, pick.note);
-        });
+        openBreakdownCascade(
+          `${slots.length} slot${slots.length === 1 ? '' : 's'}`,
+          '',
+          (pick) => {
+            void multiFillApply(slots, 'B', pick.code, pick.note).then(() => {
+              if (isSafetyCode(pick.code)) openSafetyNotice(pick.code);
+            });
+          },
+          cancel,
+        );
         return;
       }
       closeModal();
@@ -275,6 +284,11 @@ function openStatusPicker(isRange: boolean): void {
  * destroy any in-flight focus in the side panel).
  */
 function openCommentsModal(): void {
+  const close = (): void => {
+    closeModal();
+    S!.selSet.clear();
+    paintSelection();
+  };
   const mc = openModal(`<div class="bd-modal">
     <h2 class="bd-title">💬 Add comment</h2>
     <p class="bd-sub">Appended to Handover · 📦 Material with the current time.</p>
@@ -283,14 +297,9 @@ function openCommentsModal(): void {
       <button class="btn-primary-big" data-save>Save</button>
       <button class="btn-ghost-big" data-cancel>Cancel</button>
     </div>
-  </div>`);
+  </div>`, { onDismiss: close });
   const ta = mc.querySelector<HTMLTextAreaElement>('.comments-input');
   ta?.focus();
-  const close = (): void => {
-    closeModal();
-    S!.selSet.clear();
-    paintSelection();
-  };
   mc.querySelector('[data-cancel]')?.addEventListener('click', close);
   mc.querySelector('[data-save]')?.addEventListener('click', () => {
     const txt = (ta?.value ?? '').trim();
@@ -317,6 +326,48 @@ function openCommentsModal(): void {
     toast('Comment added to Handover · Material', 'ok');
     close();
   });
+}
+
+/**
+ * A guard, light curtain, E-stop or interlock stopped the press. Recorded
+ * like any other cause it was one more red square; it is asked about here,
+ * and the answer goes into the Handover, where the next crew reads it.
+ */
+function openSafetyNotice(code: string): void {
+  const cause = breakdownDetailFor(code, S!.bdCodes).cause;
+  const record = (told: boolean): void => {
+    const now = new Date();
+    const at = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    let machine = '';
+    void upsertSlotNoReload(0, (r) => {
+      r.handoverNote = appendHandoverLine(
+        r.handoverNote,
+        'machine',
+        `[${at}] 🛑 ${code} ${cause} — supervisor ${told ? 'told' : 'NOT told yet'}`,
+      );
+      machine = parseHandover(r).machine;
+    });
+    const live = document.querySelector<HTMLTextAreaElement>('textarea[data-meta="hand-machine"]');
+    if (live && machine) live.value = machine;
+  };
+  const mc = openModal(
+    `<div class="bd-modal safety-notice">
+    <h2 class="bd-title">🛑 Safety stop — ${escapeHtml(code)}</h2>
+    <p class="safety-cause">${escapeHtml(cause)}</p>
+    <p class="bd-sub">Keep the press stopped. Tell your supervisor before anyone restarts it, and follow the site's isolation and restart rules.</p>
+    <div class="bd-actions">
+      <button type="button" class="btn-ghost-big" data-told="no">Not yet — telling them now</button>
+      <button type="button" class="btn-primary-big" data-told="yes">✅ Supervisor told</button>
+    </div>
+  </div>`,
+    { onDismiss: () => record(false) },
+  );
+  mc.querySelectorAll<HTMLButtonElement>('[data-told]').forEach((b) =>
+    b.addEventListener('click', () => {
+      closeModal();
+      record(b.dataset.told === 'yes');
+    }),
+  );
 }
 
 export async function multiFillApply(

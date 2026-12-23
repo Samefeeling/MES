@@ -54,6 +54,10 @@ export const LISTS = {
    *  two months; plus one `PlanningChecked` row. Auto-provisioned
    *  on the first keep (see ensureShiftPlanList). */
   shiftPlan: 'PMD_ShiftPlan',
+  /** Who unlocked a signed-off shift, why, and its figures before and after
+   *  (core/audit). Rows are only added. Auto-provisioned on the first
+   *  unlock (see ensureAuditList). */
+  auditLog: 'PMD_AuditLog',
   /** The days the factory is shut — public holidays and RDOs — kept by the
    *  Assembly board (assembly/src/data/sharepoint/factoryCalendar.list.ts):
    *  Date, and Name ("RDO" or the holiday's name). Read-only here. */

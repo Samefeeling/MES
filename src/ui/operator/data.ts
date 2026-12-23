@@ -1,5 +1,7 @@
 // Operator sheet — loading the press's shift and writing to it: slots, the
 // Confirm of who runs what, counts carried over, and the job's running totals.
+import { lastShiftOf } from '../../core/shift-handover';
+import { lastShiftStale } from './last-shift';
 import type { ProductionRecord } from '../../types';
 import { S, canWriteThisDevice, dalRef, saveView } from './state';
 import { toast } from '../toast';
@@ -345,8 +347,9 @@ export function discardIfUnconfirmed(): void {
 }
 
 /**
- * The orders this press ran last shift that Planning.csv has since dropped.
- * Read once per press and shift; live shifts only — a past shift lists what
+ * What this press did last shift: its orders that Planning.csv has since
+ * dropped, and what its crew left for this one (./last-shift).
+ * Read once per press and shift (again while that crew may still be writing); live shifts only — a past shift lists what
  * it recorded, and a future one has nothing to carry yet.
  */
 async function loadCarriedJobs(): Promise<void> {
@@ -354,7 +357,7 @@ async function loadCarriedJobs(): Promise<void> {
   const prevSid = previousShift(sid());
   if (!prevSid) return;
   const key = `${S!.mc}|${prevSid}`;
-  if (S!.carried?.key === key) return;
+  if (S!.carried?.key === key && !lastShiftStale(S!.carried.at)) return;
   try {
     const rows = await dalRef.listProduction({ machineCode: S!.mc, shiftId: prevSid });
     const jobs = [
@@ -364,7 +367,7 @@ async function loadCarriedJobs(): Promise<void> {
           .map((r) => r.jobNumber),
       ),
     ].filter((j) => !jobInPlanning(j));
-    S!.carried = { key, jobs };
+    S!.carried = { key, jobs, forShift: sid(), last: lastShiftOf(rows, prevSid), at: Date.now() };
   } catch (e) {
     console.warn('[pmd] carried-over orders lookup failed', e);
   }
@@ -446,7 +449,7 @@ function confirmDuplicateOrder(job: string, machines: string[]): Promise<boolean
         <button type="button" class="btn-primary-big" data-dup="change">← Change order</button>
         <button type="button" class="btn-ghost-big" data-dup="anyway">Confirm anyway</button>
       </div>
-    </div>`);
+    </div>`, { onDismiss: () => resolve(false) });
     const done = (v: boolean): void => {
       closeModal();
       resolve(v);
