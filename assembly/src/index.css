@@ -1454,9 +1454,10 @@ body.col-resizing {
 }
 .arow.found .acell.order { box-shadow: inset 4px 0 var(--warn-fill); }
 .arow.found .bar { outline: 2px solid var(--warn-fill); outline-offset: 1px; }
-.arow.context {
-  opacity: 0.72;
-}
+/* A PMD row is shown, not scheduled: quieter ink, and never opacity — its bar
+   is the product's colour, and a faded colour is a different colour. */
+.arow.context { color: var(--muted); }
+.arow.context.completed-today { filter: none; opacity: 1; }
 /* A press changeover, on the end of the order before it (see OrderBar): its
    own length after the bar and what changes beside it, in the PMD dashboard's
    status colours — die change red, insert orange, colour amber. The arrow
@@ -2493,10 +2494,7 @@ body.col-resizing {
 .bar.green { color: #14532d; }
 .bar.red { color: #7f1d1d; }
 .bar.grey { color: var(--muted); }
-.bar.readonly {
-  cursor: default;
-  opacity: 0.75;
-}
+.bar.readonly { cursor: default; }
 /* Nobody is signed in, so the board reads rather than plans. The bar keeps its
    colour — the schedule is still the thing being read — and only stops
    offering to be picked up. */
@@ -4219,9 +4217,11 @@ textarea.production-input { min-height: 38px; resize: vertical; margin: 4px 0; }
 
 /*
  * A press order in its product's colour (PMD_ProductDieColor.ColorHex), the
- * way the moulding floor knows it, instead of the status grey. The schedule
- * status still shows: a late order keeps a red edge. A label pushed outside a
- * short bar sits on the grid, so it goes back to the grid's ink.
+ * way the moulding floor knows it, instead of the status grey. Two of these
+ * bars side by side decide a colour change, so nothing is laid over the
+ * colour: a late order's red edge runs round the outside, and what is already
+ * made is a line along the foot. A label pushed outside a short bar sits on
+ * the grid, so it goes back to the grid's ink.
  */
 .bar.product .bar-piece {
   background: var(--product);
@@ -4229,8 +4229,13 @@ textarea.production-input { min-height: 38px; resize: vertical; margin: 4px 0; }
 }
 .bar.product { color: var(--product-ink); }
 .bar.product.tagged { color: var(--text); }
-.bar.product .bar-progress { background: rgba(0, 0, 0, 0.22); }
-.bar.product.red .bar-piece { box-shadow: inset 0 0 0 2px #dc2626; }
+.bar.product .bar-progress { top: auto; height: 3px; background: var(--product-ink); }
+.bar.product.red:not(.selected):not(.dependency-related) .bar-piece { box-shadow: 0 0 0 2px #dc2626; }
+/* No ColorHex on the part: an empty dashed box, because the status green or
+   pink it would fall back to reads as the product's colour. */
+.bar.no-colour .bar-piece { background: #fff; border: 1px dashed #64748b; }
+.bar.no-colour .bar-progress { top: auto; height: 3px; background: #64748b; }
+.bar.no-colour { color: var(--text); }
 
 /* ---- touch: an iPad on the floor --------------------------------------- */
 /*

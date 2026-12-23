@@ -761,13 +761,18 @@ toolroom maintains the asset facts in SharePoint. The app writes Status
 and Supervisor maintenance-policy changes.
 
 - Columns: `DieNumber` (may live in `Title` — both are probed),
-  `DieDescription`, `Cavities`, `CycleTime`, `DieWeightKG`, `LeanReady`
+  `DieDescription`, `Cavities`, `CycleTime`, `DieWeightKG`, `PartWeight`, `LeanReady`
   (Yes/No), `ToolInjectorPlate`, `ChangeOverIn`, `ChangeOverOut`,
   `LifeCycle`, `DateStamp`, `LastServiceDate`, `Available`, `ToolStatus`,
   `MaintenanceLevel` (multi-line text). Internal column names are
   resolved at read time from the list's own field map (display title →
   internal name), so renamed / re-created columns keep working — the
   resolution is logged to the console (`PMD_DieMaster field resolution`).
+- `PartWeight` (Number) is the average weight of **one piece** off the die,
+  for Yield% on the KPI page. Use one unit for the whole column: grams or
+  kilograms is worked out from the column's middle value (above 20 = grams),
+  not cell by cell. Blank, zero, or over 30 kg = the piece is estimated from
+  the press's tonnage (`src/core/part-weight.ts`).
 - `ToolStatus` values (free text, tolerantly parsed): **Serviced**
   (green), **In service** (blue), **To be Serviced** (orange),
   **Problems** (red). Anything else / empty shows as "—". Sorting the

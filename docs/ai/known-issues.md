@@ -252,6 +252,22 @@
   `PMD_DieMaster.Cavities` counts the cavities of ONE part, so a die making
   two parts, two of each, is ×2, and each co-run order counts its own part
   ×2 — Good = (End − Start) × cavities is right on both orders.
+- **Yield% is by weight** (2026-12-23). The KPI table, its totals, the Yield
+  tile and the Mango yield finding: Σ good kg ÷ Σ (good + reject) kg, each
+  order's pieces × `PMD_DieMaster.PartWeight` of its part's die. One order on
+  its own reads the same as by pieces; rows that mix parts do not. No weight
+  on the die → a power curve through the site's two figures (1600T 4.5 kg,
+  320T 0.5 kg); Batt1 / Batt2 are taken as 1,000 T from their clamp force
+  settings, the hot stamp at 0.5 kg — assumptions, not confirmed by the site.
+  The cell's tooltip gives the kilograms, the yield by pieces and the share
+  estimated. The operator table's yield is still by pieces.
+- **Output's tooltip lists the planned orders**, not the plan's definition
+  (that is on Schedule Adherence). It reads the kept plan (`PMD_ShiftPlan`);
+  without one, Planning.csv (Last 24h) or what the sign-off saved, where a
+  planned order that never ran has no row and shows as "other orders".
+- **Assembly board, PMD bars: no opacity, nothing over the colour**
+  (2026-12-23). They are compared to decide colour changes. A bar with no
+  `ColorHex` on its part is an empty dashed box, not status green / pink.
 - **🔒 Block a cavity** (2026-11-10). On the operator sheet, under the
   header row: shown when a part of the die has less than one full shift of
   its standard output left (8 h ÷ `JobOper_ProdStandard`) and another part

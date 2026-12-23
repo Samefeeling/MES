@@ -349,6 +349,7 @@ export function OrderBar({
   // A press order is drawn in its product's colour, the way the moulding
   // floor knows it.
   const product = row.job.press?.hex ?? null;
+  const noColour = Boolean(row.job.press) && !product;
 
   // A couple of hours of work is a few pixels of bar; where the label cannot
   // fit inside it, the tag goes in the empty grid beside the block.
@@ -406,7 +407,7 @@ export function OrderBar({
         tag.outside ? 'tagged' : ''
       } ${tag.flip ? 'tag-left' : ''} ${marked ? 'marked' : ''} ${
         row.actualStart ? 'started' : ''
-      } ${overdue ? 'overdue' : ''} ${product ? 'product' : ''}`}
+      } ${overdue ? 'overdue' : ''} ${product ? 'product' : ''} ${noColour ? 'no-colour' : ''}`}
       style={{
         left,
         width,
@@ -430,6 +431,8 @@ export function OrderBar({
       onMouseLeave={() => onDependencyHover(null)}
       title={
         `${jobNumOf(String(row.job.id))} · ${row.days.toFixed(1)} d worked with ${row.workers.length}` +
+        (row.job.press?.color ? ` · ${row.job.press.color}` : '') +
+        (noColour ? ' · no ColorHex for this part in PMD_ProductDieColor' : '') +
         (after ? `\n${changeTitle}` : '') +
         (readOnly ? '' : ` · position ${row.slot + 1} of ${row.line.parallelOrders}`) +
         (idleDays > 0

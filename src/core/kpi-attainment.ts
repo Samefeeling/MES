@@ -845,6 +845,22 @@ export function savedScheduleTuples(
 }
 
 /**
+ * The orders behind one signed machine-shift with no kept plan, for a list of
+ * what was planned: each order's ShiftTarget as saved when it ran, and what
+ * the shift's saved plan (SchedulePlan) asked for on top of them — orders
+ * planned and never run left no row to name them.
+ */
+export function savedPlanLines(records: ReadonlyArray<ProductionRecord>): AttainmentTuple[] {
+  if (savedScheduleSnapshot(records)?.plan === 0) return [];
+  const whole = savedScheduleTuples(records).filter((l) => l.source !== 'unscheduled');
+  const orders = targetTuplesForRecords(records, true).filter((l) => (l.planned ?? 0) > 0);
+  if (!orders.length) return whole;
+  const total = whole.length && whole.every((l) => l.source === 'saved') ? whole[0] : null;
+  const rest = (total?.planned ?? 0) - orders.reduce((sum, l) => sum + (l.planned ?? 0), 0);
+  return total && rest > 0 ? [...orders, { ...total, leadJob: '', planned: rest }] : orders;
+}
+
+/**
  * PMD_ShiftPlan: the plan of record of one press in one shift — what the
  * shift is judged by.
  *

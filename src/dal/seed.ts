@@ -180,12 +180,14 @@ export function seedDieMaster(now: Date): DieMaster[] {
     daysAgo: number,
     lastServiceDaysAgo: number | null,
     availableInDays: number | null = null,
+    partWeight: number | null = null,
   ): DieMaster => ({
     dieNumber,
     description,
     cavities,
     cycleTime,
     dieWeightKg,
+    partWeight,
     leanReady: cavities <= 2,
     toolInjectorPlate: cavities >= 4 ? 'Yes' : 'No',
     // Changeover is recorded in HOURS on PMD_DieMaster.
@@ -202,7 +204,7 @@ export function seedDieMaster(now: Date): DieMaster[] {
     notes: '',
   });
   const custom = row(
-    'DIE-3597', 'Viva Backrest/Armrest 2-cav', 2, 28.5, 780, 1_000_000, 'problems', 1, 45,
+    'DIE-3597', 'Viva Backrest/Armrest 2-cav', 2, 28.5, 780, 1_000_000, 'problems', 1, 45, null, 0.62,
   );
   // One die carries a CUSTOMISED plan so the demo shows the per-die
   // override path (the others fall back to the default template).
@@ -217,8 +219,9 @@ export function seedDieMaster(now: Date): DieMaster[] {
     // exercises the Available column's date path. The DieDescription
     // deliberately differs from PMD_ProductDieColor's Die text so the
     // demo shows the board preferring the toolroom's own name.
-    row('DIE-0689', 'INTEGRA CHAIR SHELL 1-CAV', 1, 41.0, 1450, 800_000, 'in-service', 3, 60, 5),
-    row('DIE-1422', 'Battery Tray Lid 4-cav', 4, 19.8, 260, 1_200_000, 'serviced', 4, 4),
+    row('DIE-0689', 'INTEGRA CHAIR SHELL 1-CAV', 1, 41.0, 1450, 800_000, 'in-service', 3, 60, 5, 4.35),
+    row('DIE-1422', 'Battery Tray Lid 4-cav', 4, 19.8, 260, 1_200_000, 'serviced', 4, 4, null, 0.48),
+    // No PartWeight: its pieces are weighed by the press's estimate.
     row('DIE-0091', 'HS Pallet Insert 8-cav', 8, 7.4, 190, 2_000_000, 'to-be-serviced', 9, null),
   ];
 }

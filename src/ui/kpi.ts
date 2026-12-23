@@ -7,6 +7,7 @@ import { departmentTabs } from './kpi-nav';
 import { foldNote } from './kpi-fold';
 import type { PmdDataLayer } from '../dal';
 import type {
+  DieMaster,
   Machine,
   ParetoSlice,
   PlanningOrder,
@@ -27,6 +28,8 @@ import {
   dieRanking,
   sortDies,
 } from '../core/reject-pareto';
+import { pieceKgByDie, pieceWeight, type PieceWeight } from '../core/part-weight';
+import { planListText, type PlanLine, type PlanProduct } from '../core/plan-list';
 import { dieLookup, planningOrderMatchesMachine } from '../core/schedule';
 import { aggregate, countSetupEvents, type Kpi } from '../core/metrics';
 import { repairFromHistory } from '../core/order-history';
@@ -50,6 +53,7 @@ import {
   keptShiftTuples,
   scheduleTuplesForShift,
   savedPlanMissing,
+  savedPlanLines,
   savedScheduleTuples,
   type AttainmentTuple,
   type KpiAttainment,
@@ -226,7 +230,16 @@ export interface HandoverEntry {
 interface ShiftAgg {
   output: number;
   reject: number;
+  /** Good ÷ (Good + Reject) in kilograms: `goodKg` / `rejectKg` below. */
   yieldPct: number;
+  /** Each order's pieces × what one weighs (core/part-weight), so parts of
+   *  different sizes add up; `estimatedKg` is how much of the two rests on
+   *  a press-tonnage estimate, the die having no PartWeight. */
+  goodKg: number;
+  rejectKg: number;
+  estimatedKg: number;
+  /** What the plan asked for in this slice — the Output tooltip. */
+  plan: PlanLine[];
   runHrs: number;
   downHrs: number;
   setupHrs: number;
@@ -488,6 +501,9 @@ interface KpiState {
   /** jobNumber → DieNumber, resolved order → part → PMD_ProductDieColor.
    *  Lets a die change be attributed to the tool it fitted. */
   dieByJob: Map<string, string>;
+  /** Order (trimmed, upper-cased) → its part and description, for the
+   *  Output tooltip. */
+  productByJob: Map<string, PlanProduct>;
   /** DieNumber → the die's name (PMD_ProductDieColor.Die), for the Reject
    *  Pareto's Die# filter. */
   dieNameByNumber: Map<string, string>;
@@ -767,6 +783,10 @@ function sumAggs(list: ReadonlyArray<ShiftAgg>) {
     (a, r) => {
       a.output += r.output;
       a.reject += r.reject;
+      a.goodKg += r.goodKg;
+      a.rejectKg += r.rejectKg;
+      a.estimatedKg += r.estimatedKg;
+      a.plan.push(...r.plan);
       a.runHrs += r.runHrs;
       a.downHrs += r.downHrs;
       a.setupHrs += r.setupHrs;
@@ -805,6 +825,10 @@ function sumAggs(list: ReadonlyArray<ShiftAgg>) {
     {
       output: 0,
       reject: 0,
+      goodKg: 0,
+      rejectKg: 0,
+      estimatedKg: 0,
+      plan: [] as PlanLine[],
       runHrs: 0,
       downHrs: 0,
       setupHrs: 0,
@@ -1097,11 +1121,14 @@ export function sortHandoversNewest(
 function toAgg(k: Kpi): ShiftAgg {
   const good = k.output;
   const reject = k.scrap;
-  const yieldPct = good + reject > 0 ? (good / (good + reject)) * 100 : 100;
   return {
     output: good,
     reject,
-    yieldPct: +yieldPct.toFixed(1),
+    yieldPct: yieldPctOf(k.goodKg, k.rejectKg),
+    goodKg: k.goodKg,
+    rejectKg: k.rejectKg,
+    estimatedKg: k.estimatedKg,
+    plan: [],
     runHrs: k.runHrs,
     downHrs: k.downtimeHrs,
     setupHrs: k.setupHrs,
@@ -1140,6 +1167,10 @@ function emptyAgg(): ShiftAgg {
     output: 0,
     reject: 0,
     yieldPct: 100,
+    goodKg: 0,
+    rejectKg: 0,
+    estimatedKg: 0,
+    plan: [],
     runHrs: 0,
     downHrs: 0,
     setupHrs: 0,
@@ -1612,7 +1643,7 @@ async function compute(now = new Date()): Promise<void> {
   // inRange below still trims to the exact window (or the 3 shifts).
   const shiftRange = { shiftIdFrom: `${fromKey}-`, shiftIdTo: `${toKey}-￿` };
   const paretoMachines = ['', ...S!.machines.map((m) => m.machineCode)];
-  const [planning, perMachineRead, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents, downtimeEvents, corrections] =
+  const [planning, perMachineRead, dieMaster, dieColorList, rejectParetoBy, downtimeParetoBy, shiftPlans, rejectEvents, downtimeEvents, corrections] =
     await Promise.all([
       dalRef.listPlanning({}).catch((err) => {
         recordError('Planning', err);
@@ -1629,6 +1660,13 @@ async function compute(now = new Date()): Promise<void> {
             }),
         ),
       ),
+      // PartWeight, for Yield by weight (cached: read once a visit).
+      dalRef.listDieMaster
+        ? dalRef.listDieMaster().catch((err) => {
+            recordError('Die master (part weights)', err);
+            return [] as DieMaster[];
+          })
+        : Promise.resolve([] as DieMaster[]),
       dalRef.listProductDieColors
         ? dalRef.listProductDieColors().catch((err) => {
             recordError('Part/die colours', err);
@@ -1793,12 +1831,18 @@ async function compute(now = new Date()): Promise<void> {
     }
   }
 
+  // What a piece of an order weighs: its part's die, else the press's estimate.
+  const kgByDie = pieceKgByDie(dieMaster);
+  const weigh = (machineCode: string, jobNumber: string): PieceWeight =>
+    pieceWeight(machineCode, planCtx.dieOf(partNumByJob.get(jobNumber) ?? ''), kgByDie);
+
   // One row per order: its signed records and its plan lines. An order the
   // plan asked for that nobody ran still gets its row — 0 made against what
   // it was asked for is the answer to "why is this press red".
   const jobRollup = (
     recsByJob: ReadonlyMap<string, ProductionRecord[]>,
     lines: ReadonlyArray<AttainmentTuple>,
+    planned: ReadonlyArray<PlanLine>,
   ): JobAgg[] => {
     const jobs = new Map<string, { jobNumber: string; recs: ProductionRecord[]; lines: AttainmentTuple[] }>();
     const entry = (jobNumber: string) => {
@@ -1817,8 +1861,10 @@ async function compute(now = new Date()): Promise<void> {
     return [...jobs.values()]
       .map(({ jobNumber, recs, lines: own }) => {
         const desc = partDescByJob.get(jobNumber) ?? '';
-        const agg = recs.length ? toAgg(aggregate(recs, ctByJob)) : emptyAgg();
+        const agg = recs.length ? toAgg(aggregate(recs, ctByJob, weigh)) : emptyAgg();
         addTuples(agg, own);
+        const key = jobNumber.trim().toUpperCase();
+        agg.plan = planned.filter((l) => l.jobNumber.trim().toUpperCase() === key);
         return {
           jobNumber,
           partDescShort: firstTwoWords(desc),
@@ -1908,6 +1954,39 @@ async function compute(now = new Date()): Promise<void> {
     return perPress.map((own) => judged.slice(at, (at += own.length)));
   })();
 
+  // The orders behind those figures, for the Output tooltip. The lines above
+  // can be a whole shift in one (a sign-off's saved total, an idle press, an
+  // equal-weight share), so the orders are read from the plan itself: the
+  // plan kept for the shift, else what each figure falls back to.
+  const startOf = (sid: string): number => shiftBounds(sid)?.start.getTime() ?? 0;
+  const planByMachine: PlanLine[][] = S!.machines.map((m, i) => {
+    const all = perMachineProd[i];
+    const press = m.machineCode.trim().toUpperCase();
+    const kept = new Map(
+      shiftPlans.filter((p) => p.machineCode.trim().toUpperCase() === press).map((p) => [p.shiftId, p] as const),
+    );
+    const signed = new Set(all.map((r) => r.shiftId));
+    const standby = new Set(linesByMachine[i].filter((l) => l.standby).map((l) => l.shiftId));
+    return [...new Set([...periodShifts, ...signed])].sort((a, b) => startOf(a) - startOf(b)).flatMap((sid) => {
+      const plan = kept.get(sid);
+      const lines = plan
+        ? keptPlanTuples(plan, all)
+        : comparisonMode === 'saved' && signed.has(sid)
+          ? savedPlanLines(all.filter((r) => r.shiftId === sid))
+          : scheduleTuplesForShift(all, planning, m.machineCode, sid, now, false, planCtx);
+      return lines
+        .filter((l) => l.source !== 'unscheduled' && l.planned !== 0)
+        .map((l): PlanLine => ({
+          machineCode: m.machineCode,
+          shiftId: sid,
+          jobNumber: l.jobNumber,
+          ...(l.leadJob ? { leadJob: l.leadJob } : {}),
+          pieces: l.planned,
+          ...(standby.has(sid) ? { standby: true } : {}),
+        }));
+    });
+  });
+
   const charts = new Map<string, ChartBucket>();
   const chartCells: ChartCell[] = [];
   // Every (machine, shift instance) in the window, for the Mango IMPW
@@ -1932,6 +2011,8 @@ async function compute(now = new Date()): Promise<void> {
     const lines = linesByMachine[i];
     const linesFor = (code: ShiftCode): AttainmentTuple[] =>
       lines.filter((line) => parseShiftId(line.shiftId)?.code === code);
+    const planFor = (code: ShiftCode): PlanLine[] =>
+      planByMachine[i].filter((line) => parseShiftId(line.shiftId)?.code === code);
     // A saved plan is the press's for the shift, not any one order's: it
     // cannot be shared out between the orders after the fact, so the order
     // rows of a wider period show what they made and no plan.
@@ -1970,7 +2051,7 @@ async function compute(now = new Date()): Promise<void> {
       const stdAcc: Array<{ dieStdHrs: number; colorStdHrs: number; insertStdHrs: number }> = [];
       for (const [dateKey, recs] of shiftBuckets) {
         flat.push(...recs);
-        const k = aggregate(recs, ctByJob);
+        const k = aggregate(recs, ctByJob, weigh);
         // Standards use signed status blocks. Every comparison uses the
         // saved tuple targets; Last 24h caps over-production per job.
         const bShiftId = `${dateKey}-${code}`;
@@ -1983,7 +2064,7 @@ async function compute(now = new Date()): Promise<void> {
           shiftId: bShiftId,
           output: k.output,
           reject: k.scrap,
-          yieldPct: yieldPctOf(k.output, k.scrap),
+          yieldPct: yieldPctOf(k.goodKg, k.rejectKg),
           breakdownHrs: +bdFolded.reduce((a, b) => a + b.hours, 0).toFixed(2),
           breakdowns: bdFolded,
           // Part # / description come from the maps above, not from the row
@@ -2039,10 +2120,11 @@ async function compute(now = new Date()): Promise<void> {
           });
         }
       }
-      byShift[code] = toAgg(aggregate(flat, ctByJob));
+      byShift[code] = toAgg(aggregate(flat, ctByJob, weigh));
       operatorsByShift[code] = operatorsOf(flat);
       for (const std of stdAcc) addStd(byShift[code], null, std);
       addTuples(byShift[code], linesFor(code));
+      byShift[code].plan = planFor(code);
 
       // 3rd-level breakdown: group this shift's records by JobNum,
       // aggregate each, attach the part description (first two words).
@@ -2052,9 +2134,9 @@ async function compute(now = new Date()): Promise<void> {
         arr.push(r);
         byJob.set(r.jobNumber, arr);
       }
-      jobsByShift[code] = jobRollup(byJob, orderLines(linesFor(code)));
+      jobsByShift[code] = jobRollup(byJob, orderLines(linesFor(code)), planFor(code));
     }
-    const total = toAgg(aggregate(all, ctByJob));
+    const total = toAgg(aggregate(all, ctByJob, weigh));
     // Machine total = Σ of its shift standards, and every plan line it has.
     for (const code of SHIFT_ORDER) {
       const s = byShift[code];
@@ -2065,6 +2147,7 @@ async function compute(now = new Date()): Promise<void> {
       });
     }
     addTuples(total, lines);
+    total.plan = planByMachine[i];
 
     // Per-Job# rollup across every shift in the period. The supervisor
     // uses this to answer "how is each order doing on 1600T over the
@@ -2078,7 +2161,7 @@ async function compute(now = new Date()): Promise<void> {
       arr.push(r);
       allByJob.set(r.jobNumber, arr);
     }
-    const byJobTotal: JobAgg[] = jobRollup(allByJob, orderLines(lines));
+    const byJobTotal: JobAgg[] = jobRollup(allByJob, orderLines(lines), planByMachine[i]);
 
     return {
       machineCode: m.machineCode,
@@ -2209,14 +2292,29 @@ async function compute(now = new Date()): Promise<void> {
       if (!byCategory.has(cat)) byCategory.set(cat, []);
     }
   });
+  const planByCategory = new Map<string, PlanLine[]>();
+  S!.machines.forEach((machine, i) => {
+    for (const line of planByMachine[i]) {
+      const cat = categoryFor(machine, partByJobKey.get((line.jobNumber || line.leadJob || '').trim().toUpperCase()) ?? '');
+      planByCategory.set(cat, [...(planByCategory.get(cat) ?? []), line]);
+    }
+  });
+  S!.productByJob = new Map(
+    [...partByJobKey].map(([job, partNumber]) => [job, { partNumber, description: '' }] as const),
+  );
+  for (const [job, description] of partDescByJob) {
+    const key = job.trim().toUpperCase();
+    S!.productByJob.set(key, { partNumber: S!.productByJob.get(key)?.partNumber ?? '', description });
+  }
   const catTotalsOf = (code: ShiftCode | null): Array<{ category: string; agg: ShiftAgg }> => {
     const onShift = (x: { shiftId: string }): boolean => !code || parseShiftId(x.shiftId)?.code === code;
     return Array.from(byCategory.entries())
       .map(([category, allRecs]) => {
         const recs = allRecs.filter(onShift);
         const catLines = (linesByCategory.get(category) ?? []).filter(onShift);
-        const agg = recs.length ? toAgg(aggregate(recs, ctByJob)) : emptyAgg();
+        const agg = recs.length ? toAgg(aggregate(recs, ctByJob, weigh)) : emptyAgg();
         addTuples(agg, catLines);
+        agg.plan = (planByCategory.get(category) ?? []).filter(onShift);
         return { category, agg, blank: !recs.length && !catLines.length };
       })
       // The period's list keeps every category it found; one shift's list
@@ -2401,7 +2499,10 @@ function comparisonTitle(a: ComparisonSlice): string {
 }
 
 /** Output and plan come from the same signed machine-shift-job tuples. */
-function outputCell(a: ComparisonSlice & { output: number }): string {
+function outputCell(a: ComparisonSlice & { output: number; plan: ReadonlyArray<PlanLine> }): string {
+  // The orders that were planned, not how the plan is worked out: that is
+  // the Schedule Adherence column's tooltip.
+  const title = escapeHtml(planListText(a.plan, (job) => S!.productByJob.get(job)));
   const hasData = a.comparisonTotal > 0 || a.output > 0;
   if (!hasData) return '<td class="num">—</td>';
   // Wider periods: an order row has no share of its shift's saved plan, and
@@ -2409,16 +2510,13 @@ function outputCell(a: ComparisonSlice & { output: number }): string {
   if (kpiComparisonMode(S!.period) === 'saved' && (a.comparisonTotal === 0 || S!.equalWeight)) {
     const pct = comparisonPct(a);
     const cls = pct == null ? '' : planColourClass(pct, S!.thresholds);
-    const title = a.comparisonTotal === 0
-      ? 'A shift\'s plan is saved for the press, not for each order — orders show what they made.'
-      : comparisonTitle(a);
-    return '<td class="num ' + cls + '" title="' + escapeHtml(title) + '">' + a.output + '</td>';
+    return '<td class="num ' + cls + '" title="' + title + '">' + a.output + '</td>';
   }
   const complete = a.comparisonCovered === a.comparisonTotal && a.expOutput != null;
   const plan = complete ? String(a.expOutput) : '—';
   const pct = comparisonPct(a);
   const cls = pct == null ? '' : planColourClass(pct, S!.thresholds);
-  return '<td class="num ' + cls + '" title="' + escapeHtml(comparisonTitle(a)) + '">'
+  return '<td class="num ' + cls + '" title="' + title + '">'
     + a.output + ' <span class="kpi-exp">/' + plan + '</span></td>';
 }
 
@@ -2706,6 +2804,24 @@ function downHrsCell(downHrs: number, drillKey?: string): string {
   )}" title="Break down ${downHrs.toFixed(1)} h of breakdown by BDCode (Pareto)">${v}</button></td>`;
 }
 
+/** Yield by weight, with the kilograms behind it and the plain piece count
+ *  beside it: the two differ when big and small parts scrap differently. */
+function yieldCell(a: Pick<ShiftAgg, 'output' | 'reject' | 'goodKg' | 'rejectKg' | 'estimatedKg'>): string {
+  // Yield is meaningless without pieces: a slice with no output AND no
+  // reject shows '—', not a green "100%" that reads as a perfect shift.
+  if (!a.output && !a.reject) return '<td class="num">—</td>';
+  const pct = yieldPctOf(a.goodKg, a.rejectKg);
+  const kg = (v: number): string =>
+    v.toLocaleString('en-AU', { minimumFractionDigits: v < 100 ? 1 : 0, maximumFractionDigits: v < 100 ? 1 : 0 }) + ' kg';
+  const total = a.goodKg + a.rejectKg;
+  const estimated = total > 0 ? Math.round((a.estimatedKg / total) * 100) : 0;
+  const title = `By weight: ${kg(a.goodKg)} good, ${kg(a.rejectKg)} rejected\nBy pieces: ${yieldPctOf(a.output, a.reject)}%`
+    + (a.estimatedKg > 0
+      ? `\n${estimated < 1 ? 'Under 1' : estimated}% of the weight is estimated from press tonnage (no PartWeight on the die)`
+      : '');
+  return `<td class="num ${colourClass(pct, S!.thresholds.yieldGreen, S!.thresholds.yieldAmber)}" title="${escapeHtml(title)}">${pct}%</td>`;
+}
+
 function aggCells(
   a: ShiftAgg,
   _legacy: number | null = null,
@@ -2714,7 +2830,6 @@ function aggCells(
   downtimeDrillKey?: string,
 ): string {
   const t = S!.thresholds;
-  const yc = colourClass(a.yieldPct, t.yieldGreen, t.yieldAmber);
   const eff = efficiencyOf(a);
   const oc = colourClass(eff, t.effGreen, t.effAmber);
   const planPct = comparisonPct(a);
@@ -2724,14 +2839,10 @@ function aggCells(
   // press ran but made nothing), where what we actually mean is "no
   // data for this slice". The dash makes that distinction visible.
   const h = (v: number): string => (v ? v.toFixed(1) : '—');
-  // Yield is meaningless without pieces: emptyAgg() defaults yieldPct to
-  // 100, so a slice with no output AND no reject must show '—', not a
-  // green "100%" that reads as a perfect shift.
-  const noPieces = !a.output && !a.reject;
   return `
     ${outputCell(a)}
     ${rejectCell(a.reject, a.shifts, rejectDrillKey)}
-    <td class="num ${noPieces ? '' : yc}">${noPieces ? '—' : `${a.yieldPct}%`}</td>
+    ${yieldCell(a)}
     <td class="num">${h(a.runHrs)}</td>
     ${downHrsCell(a.downHrs, downtimeDrillKey)}
     <td class="num">${h(a.startupHrs)}</td>
@@ -3793,8 +3904,7 @@ function render(): void {
 
   const tot = sumAggs(S!.rows.map((r) => r.total));
   const totPieces = tot.output + tot.reject;
-  const totYield =
-    totPieces > 0 ? ((tot.output / totPieces) * 100).toFixed(1) : null;
+  const totYield = totPieces > 0 ? yieldPctOf(tot.goodKg, tot.rejectKg).toFixed(1) : null;
   // The headline Efficiency — the same ingredients as the per-row figure and
   // the chart overlay, summed and divided once.
   const totOee = efficiencyOf(tot);
@@ -3802,8 +3912,6 @@ function render(): void {
   // (`tot`); the table follows its shift filter.
   const only = S!.shiftFilter;
   const tableTot = only ? sumAggs(S!.rows.map((r) => r.byShift[only])) : tot;
-  const tablePieces = tableTot.output + tableTot.reject;
-  const tableYield = tablePieces > 0 ? ((tableTot.output / tablePieces) * 100).toFixed(1) : null;
   const tableOee = efficiencyOf(tableTot);
   const onShift = (x: { shiftId: string }): boolean => !only || parseShiftId(x.shiftId)?.code === only;
 
@@ -3927,8 +4035,7 @@ function render(): void {
     body += (only ? [] : SHIFT_ORDER)
       .map((code, i) => {
         const sum = sumAggs(S!.rows.map((r) => r.byShift[code]));
-        const pieces = sum.output + sum.reject;
-        const agg: ShiftAgg = { ...sum, yieldPct: pieces > 0 ? +((sum.output / pieces) * 100).toFixed(1) : 100 };
+        const agg: ShiftAgg = { ...sum, yieldPct: yieldPctOf(sum.goodKg, sum.rejectKg) };
         return `<tr class="kpi-cat-total kpi-shift-total${i === 0 ? ' kpi-cat-first' : ''}">
           <th>${code}</th>
           ${crewCell(S!.staffByShift[code])}
@@ -4295,7 +4402,7 @@ function render(): void {
                     ${colorCell()}
                     ${outputCell(t)}
                     ${rejectCell(t.reject, t.shifts, only ? undefined : 'FLOOR')}
-                    <td class="num ${tableYield != null ? colourClass(+tableYield, S!.thresholds.yieldGreen, S!.thresholds.yieldAmber) : ''}">${tableYield != null ? tableYield + '%' : '—'}</td>
+                    ${yieldCell(t)}
                     <td class="num">${th(t.runHrs)}</td>
                     ${downHrsCell(t.downHrs, only ? undefined : 'FLOOR')}
                     <td class="num">${th(t.startupHrs)}</td>
@@ -4318,7 +4425,7 @@ function render(): void {
       ${foldNote('pmd.notes', 'How these figures are worked out', `
         <div>Every metric uses one traffic-light language: <b>🟢 met · 🟡 close · 🔴 short</b>.</div>
         <div><b>Output 🟢🟡🔴</b> shows Total Good; the small “/n” is the saved ShiftTarget total; “/—” means target data is missing. Its colour matches the comparison percentage beside it.</div>
-        <div><b>Yield%</b> = Good ÷ (Good + Reject).</div>
+        <div><b>Yield%</b> = Good ÷ (Good + Reject), by weight: each order's pieces × the average weight of one piece (PMD_DieMaster.PartWeight of the part's die), then summed — so a scrapped 4 kg shell counts for more than a scrapped clip. A die with no PartWeight is estimated from the press's tonnage: 1600T 4.5 kg, 1300T 3.4 kg, Batt1 / Batt2 (taken as 1,000 T) 2.4 kg, 850T 1.9 kg, 550T 1.0 kg, 320T 0.5 kg, 150T 0.18 kg, 125T 0.14 kg; a press with no tonnage (hot stamp) 0.5 kg. Hover a figure for its kilograms, its yield by pieces, and how much of it is estimated. The operator table's yield stays by pieces.</div>
         <div><b>Reject 🟢🔴</b> = judged per shift: 🟢 up to ${REJECT_PER_SHIFT_MAX} rejects a shift, 🔴 above. Rows covering several shifts (machine, order, TOTAL) scale the allowance by the shifts they roll up, so a machine isn't red for three green shifts.</div>
         <div><b>Startup h</b> = hours in S blocks (warm-up). Counted separately from the D / C / I changeover columns.</div>
         <div><b>Efficiency*</b> = Σ (Good × hours per piece) ÷ Σ R hours. The saved CycleTime is preferred; the matching machine/job planning standard is a fallback. A running job with no finite standard makes the result unavailable (“—”), rather than lowering it. Exception: an Hstamp run with no standard is counted at 2 min a piece (the plant's default); the Efficiency tooltip says how many standard hours came from it. Percentages are calculated from unrounded totals, not averaged. Co-running job rows retain their own output and run time.</div>
@@ -5220,6 +5327,7 @@ export async function renderKpi(dal: PmdDataLayer, assemblyDal?: AssemblyDataLay
     hstampCodes: new Set(),
     hstampSetupEvents: [],
     dieByJob: new Map(),
+    productByJob: new Map(),
     dieNameByNumber: new Map(),
     rejectEvents: null,
     downtimeEvents: null,

@@ -97,6 +97,10 @@ export interface DieMaster {
   /** Nominal cycle time (seconds). */
   cycleTime: number | null;
   dieWeightKg: number | null;
+  /** PartWeight column — the average weight of ONE piece off this die, as
+   *  typed: the column does not say grams or kilograms, core/part-weight
+   *  works out which. */
+  partWeight?: number | null;
   /** Yes/No: tool is lean-changeover ready. Null when the cell is empty. */
   leanReady: boolean | null;
   /** ToolInjectorPlate column (free text / Yes-No as entered). */

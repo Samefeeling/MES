@@ -40,7 +40,10 @@ const text = (row: ListItemFields, ...names: string[]): string | null => {
   return null;
 };
 
-/** Part number → its die and colour. */
+/** Part numbers are typed by hand on the list: case and stray blanks aside. */
+const partKey = (part: string): string => part.trim().toUpperCase();
+
+/** Part number (`partKey`) → its die and colour. */
 export function parseDieColors(rows: readonly ListItemFields[]): Map<string, PartDie> {
   const out = new Map<string, PartDie>();
   for (const row of rows) {
@@ -48,7 +51,7 @@ export function parseDieColors(rows: readonly ListItemFields[]): Map<string, Par
     if (!part) continue;
     const die = text(row, 'DieNumber', 'Die_x0020_Number');
     const dieName = text(row, 'Die', 'DieDescription');
-    out.set(part, {
+    out.set(partKey(part), {
       die: die ?? dieName,
       dieName,
       color: text(row, 'ActualColor', 'Actual_x0020_Color', 'ColorHex'),
@@ -61,7 +64,7 @@ export function parseDieColors(rows: readonly ListItemFields[]): Map<string, Par
 /** The press orders, each told its die and colour where the list knows them. */
 export function withDieColors(jobs: readonly Job[], dies: ReadonlyMap<string, PartDie>): Job[] {
   return jobs.map((job) => {
-    const known = job.press ? dies.get(String(job.partNum)) : undefined;
+    const known = job.press ? dies.get(partKey(String(job.partNum))) : undefined;
     if (!job.press || !known) return job;
     return {
       ...job,

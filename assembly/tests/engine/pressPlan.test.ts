@@ -209,9 +209,15 @@ describe('Planning.csv', () => {
     ]);
     const [a, b] = withDieColors(parsePressPlanningCsv(csv).values, dies);
     expect(a.press?.hex).toBe('#1f2937');
-    // Not a colour: the bar keeps its status colour.
+    // Not a colour: the bar is drawn empty, not in its status colour.
     expect(b.press?.hex).toBeNull();
     expect(readHex('#abc')).toBe('#aabbcc');
+  });
+
+  it('finds the part whatever its case or stray blanks on the list', () => {
+    const dies = parseDieColors([{ PartNum: ' 7911fr ', ActualColor: 'Black', ColorHex: '1F2937' }]);
+    const [a] = withDieColors(parsePressPlanningCsv(csv).values, dies);
+    expect(a.press?.hex).toBe('#1f2937');
   });
 
   it('stands in for Planning1.csv’s press rows and adds the ones it lacks', () => {

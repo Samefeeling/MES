@@ -5,6 +5,7 @@ import {
   type AttainmentTuple,
   kpiComparisonLabel,
   kpiComparisonMode,
+  savedPlanLines,
   savedPlanMissing,
   savedScheduleTuples,
   scheduleAdherenceForShift,
@@ -302,6 +303,20 @@ describe('Schedule Adherence over a wider period, from the saved plans', () => {
     const [line] = savedScheduleTuples([shift('2026-05-11-Day', { plan: 0 }, 80)]);
     expect(line).toMatchObject({ source: 'unscheduled', good: 80 });
     expect(attainmentOfTuples([line]).total).toBe(0);
+  });
+
+  it('lists the orders behind a saved plan, and the pieces of the ones that never ran', () => {
+    const ran = [
+      shift('2026-05-11-Day', { pct: 80, plan: 250 }, 90, 'A', { shiftTarget: 100 }),
+      shift('2026-05-11-Day', { pct: 80, plan: 250 }, 110, 'B', { shiftTarget: 120 }),
+    ];
+    expect(savedPlanLines(ran).map((l) => [l.jobNumber, l.planned])).toEqual([['A', 100], ['B', 120], ['', 30]]);
+    // No targets saved: the shift's plan under the order that made most of it.
+    expect(savedPlanLines([shift('2026-05-11-Day', { pct: 80, plan: 250 }, 200)])).toMatchObject([
+      { jobNumber: '', leadJob: 'A', planned: 250 },
+    ]);
+    // Nothing was planned, whatever the order's own target said.
+    expect(savedPlanLines([shift('2026-05-11-Day', { plan: 0 }, 80, 'A', { shiftTarget: 100 })])).toEqual([]);
   });
 
   it('averages the shifts when some saved a % and no plan', () => {

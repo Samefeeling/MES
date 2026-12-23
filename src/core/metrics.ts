@@ -2,6 +2,7 @@ import type { ProductionRecord } from '../types';
 import { collectChangeoverEvents, type ChangeoverKind } from './changeover';
 import { SLOT_MINUTES } from './shifts';
 import { STATUS_MAP } from './status';
+import type { PieceWeight } from './part-weight';
 import { defaultRecordHoursPerPiece } from './standards';
 
 const SLOT_HOURS = SLOT_MINUTES / 60; // 0.5h per slot
@@ -32,6 +33,12 @@ export interface Kpi {
   output: number; // good qty
   scrap: number; // total reject pieces
   scrapPct: number; // %
+  /** Output and scrap in kilograms, each order's pieces × what one weighs,
+   *  and how much of the two together rests on a press-tonnage estimate.
+   *  0 unless `aggregate` was given the weights. */
+  goodKg: number;
+  rejectKg: number;
+  estimatedKg: number;
   downtimeHrs: number; // B + M
   setupHrs: number; // D + C + I (§4.1)
   /** Slots × 0.5h, broken out so the KPI grid can show the changeover
@@ -117,6 +124,9 @@ export function aggregate(
    * which is where the rate came from in the first place.
    */
   ctByJob?: ReadonlyMap<string, number>,
+  /** What a piece of an order weighs on its press, for Yield by weight
+   *  (core/part-weight). Without it goodKg / rejectKg stay 0. */
+  weigh?: (machineCode: string, jobNumber: string) => PieceWeight,
 ): Kpi {
   let filled = 0;
   let run = 0;
@@ -164,6 +174,9 @@ export function aggregate(
   let ratedJobs = 0;
   let unratedRunHrs = 0;
   let defaultStdHours = 0;
+  let goodKg = 0;
+  let rejectKg = 0;
+  let estimatedKg = 0;
   for (const grp of groups.values()) {
     const canonical = grp.find((r) => r.slotIndex === 0) ?? grp[0];
     const g = canonical
@@ -174,6 +187,12 @@ export function aggregate(
     gross += g;
     scrap += rej;
     output += good;
+    if (weigh && canonical) {
+      const w = weigh(canonical.machineCode, canonical.jobNumber);
+      goodKg += good * w.kg;
+      rejectKg += rej * w.kg;
+      if (w.estimated) estimatedKg += (good + rej) * w.kg;
+    }
 
     /*
      * Efficiency's numerator, per job: what those pieces were worth in standard
@@ -230,6 +249,9 @@ export function aggregate(
     defaultStdHours,
     output,
     scrap,
+    goodKg,
+    rejectKg,
+    estimatedKg,
     scrapPct: gross > 0 ? +((scrap / gross) * 100).toFixed(1) : 0,
     downtimeHrs: +(downSlots * SLOT_HOURS).toFixed(1),
     setupHrs: +(setupSlots * SLOT_HOURS).toFixed(1),
