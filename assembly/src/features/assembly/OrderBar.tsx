@@ -432,7 +432,10 @@ export function OrderBar({
       title={
         `${jobNumOf(String(row.job.id))} · ${row.days.toFixed(1)} d worked with ${row.workers.length}` +
         (row.job.press?.color ? ` · ${row.job.press.color}` : '') +
-        (noColour ? ' · no ColorHex for this part in PMD_ProductDieColor' : '') +
+        (row.job.press?.hexFrom
+          ? ` · drawn as ${row.job.press.hexFrom}: no ColorHex for ${row.job.partNum} in PMD_ProductDieColor`
+          : '') +
+        (noColour ? ` · no ColorHex for ${row.job.partNum} in PMD_ProductDieColor` : '') +
         (after ? `\n${changeTitle}` : '') +
         (readOnly ? '' : ` · position ${row.slot + 1} of ${row.line.parallelOrders}`) +
         (idleDays > 0

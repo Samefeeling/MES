@@ -220,6 +220,36 @@ describe('Planning.csv', () => {
     expect(a.press?.hex).toBe('#1f2937');
   });
 
+  it('draws a part with no ColorHex in the hex of another part of its colour', () => {
+    const list = (row: Record<string, unknown>, other: string) =>
+      withDieColors(parsePressPlanningCsv(csv).values, parseDieColors([
+        { PartNum: '7911FR', DieNumber: 1, ...row },
+        { PartNum: 'OTHER', ActualColor: other, ColorHex: '#0a84ff' },
+      ]))[0].press;
+    // The list spells the graded colour "Aqua-E", the part description "Aqua".
+    expect(list({ ActualColor: 'Aqua' }, 'Aqua-E')).toMatchObject({ color: 'Aqua', hex: '#0a84ff', hexFrom: 'Aqua-E' });
+    expect(list({ ActualColor: 'darkgrey' }, 'Dark Grey')?.hex).toBe('#0a84ff');
+    // Recycled slate is not slate.
+    expect(list({ ActualColor: 'Slate' }, 'Slate PCR')?.hex).toBeNull();
+    // Its own hex always wins.
+    expect(list({ ActualColor: 'Aqua', ColorHex: '#111111' }, 'Aqua-E')).toMatchObject({ hex: '#111111' });
+  });
+
+  it('takes the colour off the description when the list names none', () => {
+    const [job] = parsePressPlanningCsv(csv).values;
+    const dies = parseDieColors([{ PartNum: 'OTHER', ActualColor: 'Aqua-E', ColorHex: '#0a84ff' }]);
+    const [a] = withDieColors([{ ...job, description: 'Postura Max Chair - 335h - Aqua' }], dies);
+    expect(a.press).toMatchObject({ die: null, hex: '#0a84ff', hexFrom: 'Aqua-E' });
+  });
+
+  it('keeps the colour of a part listed twice, once without it', () => {
+    const [a] = withDieColors(parsePressPlanningCsv(csv).values, parseDieColors([
+      { PartNum: '7911FR', DieNumber: 1, ActualColor: 'Black', ColorHex: '#1f2937' },
+      { PartNum: '7911FR', DieNumber: 1 },
+    ]));
+    expect(a.press).toMatchObject({ die: '1', color: 'Black', hex: '#1f2937' });
+  });
+
   it('stands in for Planning1.csv’s press rows and adds the ones it lacks', () => {
     const fromPlanning1 = { ...press('SFM507615', '7911FR', 'PMD', '01T00:00', '02T00:00', null), press: undefined };
     const assembly = { ...press('018140-1-1', 'CSSL', 'x', '01T00:00', '02T00:00', null), department: 'assembly' as const, press: undefined };

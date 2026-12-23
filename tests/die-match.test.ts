@@ -59,6 +59,17 @@ describe('a new part onto its die by description', () => {
     expect(matches[1]).toMatchObject({ dieNumber: 'D-247', name: 'Grey Green', hex: '#6b8e7f' });
   });
 
+  it('reads "Aqua" as the list\'s "Aqua-E", its hex included', () => {
+    const list = [...known, row('VA-AQUA', 'D-300', 'Aqua-E', '#0a84ff')];
+    const place = (rows: typeof list) =>
+      matchNewParts([{ partNumber: 'VB-AQUA', description: 'Viva Backrest Aqua' }], rows, desc).matches[0];
+    expect(place(list)).toMatchObject({ dieNumber: 'D-247', name: 'Aqua-E', hex: '#0a84ff' });
+    // A plain Aqua already on the list without a hex does not hide it.
+    expect(place([...list, row('X', 'D-9', 'Aqua')])).toMatchObject({ name: 'Aqua-E', hex: '#0a84ff' });
+    // A plain Aqua with its own hex is its own colour.
+    expect(place([...list, row('X', 'D-9', 'Aqua', '#00ffff')])).toMatchObject({ name: 'Aqua', hex: '#00ffff' });
+  });
+
   it('does not guess between dies, or without a likeness', () => {
     const { matches, misses } = matchNewParts(
       [

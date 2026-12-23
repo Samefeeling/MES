@@ -268,6 +268,11 @@
 - **Assembly board, PMD bars: no opacity, nothing over the colour**
   (2026-12-23). They are compared to decide colour changes. A bar with no
   `ColorHex` on its part is an empty dashed box, not status green / pink.
+  First the hex is borrowed from another part of the same colour, and the
+  tooltip says from which. **"Aqua" is "Aqua-E"** (2026-12-23): descriptions
+  leave off the one-letter grade the list's ActualColor carries, so
+  `core/die-match` used to add new Aqua parts with a die and no ColorHex.
+  Rows it wrote before that still need their ColorHex filled in by hand.
 - **🔒 Block a cavity** (2026-11-10). On the operator sheet, under the
   header row: shown when a part of the die has less than one full shift of
   its standard output left (8 h ÷ `JobOper_ProdStandard`) and another part
