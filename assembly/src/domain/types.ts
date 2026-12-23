@@ -193,11 +193,8 @@ export interface PressInfo {
   dieName: string | null;
   color: string | null;
   /** The product's colour as `#rrggbb` (PMD_ProductDieColor.ColorHex): the
-   *  press bar is drawn in it. Absent or null draws the bar empty. */
+   *  press bar is drawn in it. Absent or null leaves the bar its status colour. */
   hex?: string | null;
-  /** The colour name the hex was borrowed from: the part itself has no
-   *  ColorHex and another part of the same colour does. */
-  hexFrom?: string;
   /** The insert (size) set, where the source says. */
   insert: string | null;
   /** Hours a changeover in front of it pushed this order back. */

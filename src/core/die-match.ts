@@ -81,13 +81,6 @@ export function descriptionStem(
   return { stem: words.slice(0, words.length - cut).join(' '), colour: words.slice(words.length - cut) };
 }
 
-/**
- * A colour's words without the one-letter grade some names end in: the list
- * says "Aqua-E" where the part descriptions say "Aqua".
- */
-const withoutGrade = (words: string[]): string[] =>
-  words.length > 1 && words[words.length - 1].length === 1 ? words.slice(0, -1) : words;
-
 const titleCase = (words: string[]): string =>
   words.map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
 
@@ -98,8 +91,8 @@ const titleCase = (words: string[]): string =>
  * `known` is PMD_ProductDieColor; `descByPart` the description of each
  * registered part (Planning.csv, then PMD_Production — the list itself has
  * no description column). A match copies the die, its name and category;
- * the colour name is the word(s) taken off, as the list spells it, with the
- * hex another part of that colour already carries. CoRun is left off: it is a judgement about
+ * the colour name is the word(s) taken off, with the hex another part of
+ * that colour already carries. CoRun is left off: it is a judgement about
  * two particular parts.
  */
 export function matchNewParts(
@@ -119,15 +112,6 @@ export function matchNewParts(
       held.set(k.hex, (held.get(k.hex) ?? 0) + 1);
       hexByColour.set(key, held);
     }
-  }
-  // "Aqua" stands for "Aqua-E" wherever the list has no plain Aqua — or has
-  // one without a hex, as this used to write it.
-  for (const [key, name] of [...colourNames]) {
-    const plain = withoutGrade(key.split(' ')).join(' ');
-    const hexes = hexByColour.get(key);
-    if (plain === key || !hexes || hexByColour.has(plain)) continue;
-    colourNames.set(plain, name);
-    hexByColour.set(plain, hexes);
   }
   const colours = [...colourNames.keys()]
     .map((k) => k.split(' '))

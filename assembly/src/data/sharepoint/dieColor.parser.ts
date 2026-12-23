@@ -43,32 +43,6 @@ const text = (row: ListItemFields, ...names: string[]): string | null => {
 /** Part numbers are typed by hand on the list: case and stray blanks aside. */
 const partKey = (part: string): string => part.trim().toUpperCase();
 
-/**
- * A colour name for comparing: "Dark Grey" and "darkgrey" are one colour, and
- * so are "Aqua" and "Aqua-E" — the list adds a one-letter grade that the part
- * descriptions leave off. "slate" and "slate pcr" stay two.
- */
-const colourKey = (name: string): string =>
-  name.trim().toLowerCase().replace(/[\s-]+[a-z]$/, '').replace(/[^a-z0-9]/g, '');
-
-/** Colour (`colourKey`) → the hex most of its parts carry, and its name. */
-function hexByColour(dies: Iterable<PartDie>): Map<string, { hex: string; name: string }> {
-  const counts = new Map<string, Map<string, { n: number; name: string }>>();
-  for (const { color, hex } of dies) {
-    const key = colourKey(color ?? '');
-    if (!key || !hex || !color) continue;
-    const held = counts.get(key) ?? new Map<string, { n: number; name: string }>();
-    held.set(hex, { n: (held.get(hex)?.n ?? 0) + 1, name: held.get(hex)?.name ?? color });
-    counts.set(key, held);
-  }
-  return new Map(
-    [...counts].map(([key, held]) => {
-      const [hex, { name }] = [...held].sort((a, b) => b[1].n - a[1].n)[0];
-      return [key, { hex, name }];
-    }),
-  );
-}
-
 /** Part number (`partKey`) → its die and colour. */
 export function parseDieColors(rows: readonly ListItemFields[]): Map<string, PartDie> {
   const out = new Map<string, PartDie>();
@@ -77,44 +51,29 @@ export function parseDieColors(rows: readonly ListItemFields[]): Map<string, Par
     if (!part) continue;
     const die = text(row, 'DieNumber', 'Die_x0020_Number');
     const dieName = text(row, 'Die', 'DieDescription');
-    // A part listed twice: a blank cell on one row does not wipe the other's.
-    const seen = out.get(partKey(part));
     out.set(partKey(part), {
-      die: die ?? dieName ?? seen?.die ?? null,
-      dieName: dieName ?? seen?.dieName ?? null,
-      color: text(row, 'ActualColor', 'Actual_x0020_Color', 'ColorHex') ?? seen?.color ?? null,
-      hex: readHex(text(row, 'ColorHex', 'Color_x0020_Hex', 'HexColor')) ?? seen?.hex ?? null,
+      die: die ?? dieName,
+      dieName,
+      color: text(row, 'ActualColor', 'Actual_x0020_Color', 'ColorHex'),
+      hex: readHex(text(row, 'ColorHex', 'Color_x0020_Hex', 'HexColor')),
     });
   }
   return out;
 }
 
-/**
- * The press orders, each told its die and colour where the list knows them.
- *
- * A part with no ColorHex takes the hex of another part of its colour: by its
- * own ActualColor, else by the colour its description ends in ("… - Aqua").
- */
+/** The press orders, each told its die and colour where the list knows them. */
 export function withDieColors(jobs: readonly Job[], dies: ReadonlyMap<string, PartDie>): Job[] {
-  const hexes = hexByColour(dies.values());
   return jobs.map((job) => {
-    if (!job.press) return job;
-    const known = dies.get(partKey(String(job.partNum)));
-    const own = job.press.hex ?? known?.hex ?? null;
-    const named = job.press.color ?? known?.color ?? null;
-    const borrowed = own
-      ? undefined
-      : (hexes.get(colourKey(named ?? '')) ?? hexes.get(colourKey(job.description.split(' - ').at(-1) ?? '')));
-    if (!known && !borrowed) return job;
+    const known = job.press ? dies.get(partKey(String(job.partNum))) : undefined;
+    if (!job.press || !known) return job;
     return {
       ...job,
       press: {
         ...job.press,
-        die: job.press.die ?? known?.die ?? null,
-        dieName: job.press.dieName ?? known?.dieName ?? null,
-        color: named,
-        hex: own ?? borrowed?.hex ?? null,
-        ...(borrowed ? { hexFrom: borrowed.name } : {}),
+        die: job.press.die ?? known.die,
+        dieName: job.press.dieName ?? known.dieName,
+        color: job.press.color ?? known.color,
+        hex: job.press.hex ?? known.hex,
       },
     };
   });
