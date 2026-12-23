@@ -43,6 +43,10 @@ describe('the correction log', () => {
     expect(list.map((c) => [c.unlock.at.slice(11, 13), c.resign?.at.slice(11, 13) ?? null])).toEqual([['03', null], ['01', '02']]);
   });
 
+  it('reads two lines of the same instant in the order they were written', () => {
+    expect(correctionsOf([entry({}), entry({ action: 'Re-sign' })])[0].resign).not.toBeNull();
+  });
+
   describe('over the wire', () => {
     let restore: () => void = () => {};
     afterEach(() => restore());

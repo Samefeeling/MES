@@ -393,8 +393,7 @@
 
 ## Process
 
-- Push to `claude/rewrite-production-app-e18pD` only → updates PR #1.
-  **Never open a new PR.** If push is rejected, `git pull --rebase` first
+- Push to `claude/soc-module`. If push is rejected, fetch and merge first
   (the branch sometimes gets commits from the Claude Code UI, e.g. shift
   label tweaks).
 

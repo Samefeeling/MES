@@ -92,6 +92,15 @@ shift tabs, and the Machine dropdown is highlighted.
 
 ---
 
+### What the last shift left you
+
+If the shift before wrote handover notes, or its press broke down, a yellow
+bar says **From … shift** (red when it was a safety stop). Tap **Read**,
+read it, then tap **I have read it**. The bar goes away. To see it again,
+tap **‹ Last shift** beside *Handover*.
+
+---
+
 ## Scene 4 — Pick your Job number
 
 **SHOW**: The Job# field is highlighted. The trainer taps it and a
@@ -230,6 +239,15 @@ breakdown categories — Mechanical, Electrical, Hydraulic, etc.
 **Mango.** Beside **📷 Photos** is a **🥭 Mango** button. It opens Mango
 in a new tab, to raise a maintenance request for a breakdown or check one
 — the sheet stays open behind it.
+
+---
+
+### If it is a Safety stop (SAF)
+
+A red box opens: **Safety stop**. Keep the press stopped. Tell your
+supervisor, then tap **Supervisor told**. If you have not told them yet,
+tap **Not yet — telling them now**, and go and tell them. The page writes a
+line in Handover · Machine for you either way.
 
 ---
 
@@ -472,6 +490,13 @@ Trainer taps it. The banner disappears.
 > Read → tap **🔓 Unlock** → banner gone
 
 **PAUSE 4 seconds**
+
+---
+
+The dialog asks two things before Unlock works: **who** is unlocking, and
+**what is wrong** (tap a reason, or type one). Both are kept, with the
+figures before and after, and supervisors see them on the KPI page under
+**Reopened shifts**.
 
 ---
 

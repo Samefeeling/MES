@@ -1277,6 +1277,27 @@ function safetyTile(): string {
   )}"${n ? '' : ' disabled'}><span class="kpi-stat-label">Safety stops</span><b class="kpi-stat-value">${n}</b></button>`;
 }
 
+/** Why Efficiency reads "—": the orders that ran with no standard hours, longest
+ *  first. A tooltip on a dash is no answer on a tablet, and the fix is one
+ *  figure per part in Epicor. */
+function unratedNote(eff: number | null): string {
+  if (eff != null) return '';
+  const byOrder = new Map<string, { machine: string; job: string; hrs: number }>();
+  for (const c of S!.chartCells) {
+    if (!(c.cell.unratedRunHrs > 0)) continue;
+    const key = `${c.machine}|${c.job}`;
+    const o = byOrder.get(key) ?? { machine: c.machine, job: c.job, hrs: 0 };
+    o.hrs += c.cell.unratedRunHrs;
+    byOrder.set(key, o);
+  }
+  if (!byOrder.size) return '';
+  const orders = [...byOrder.values()].sort((a, b) => b.hrs - a.hrs);
+  const shown = orders.slice(0, 6).map((o) => `<b>${escapeHtml(o.machine)}</b> ${escapeHtml(o.job)} (${o.hrs.toFixed(1)} h)`);
+  return `<div class="kpi-unrated-note">Efficiency shows “—” because ${orders.length === 1 ? 'this order' : `these ${orders.length} orders`} ran with no production standard in Epicor: ${shown.join(' · ')}${
+    orders.length > 6 ? ` · and ${orders.length - 6} more` : ''
+  }</div>`;
+}
+
 /** Every safety stop of the period: press, when, what, how long, whose order. */
 function openSafetyList(): void {
   const stops = S!.stops.filter((s) => isSafetyCode(s.code)).sort((a, b) => b.start.getTime() - a.start.getTime());
@@ -4197,7 +4218,7 @@ function render(): void {
         })()}
         ${stat('Efficiency*', totOee != null ? totOee + '%' : '—', totOee != null ? 'is-' + colourClass(totOee, S!.thresholds.effGreen, S!.thresholds.effAmber) : '')}
         ${factoryTile(tot, totOee, stat)}
-      </div>`;
+      </div>${unratedNote(totOee)}`;
 
   // From/To always reflect the active window: for a preset tab they mirror
   // the computed range (read-only intent, but still editable — editing
@@ -4230,14 +4251,15 @@ function render(): void {
       ${stats}
 
       <div class="kpi-table-wrap">
-        <table class="summary-table kpi-table">
+        <table class="summary-table kpi-table kpi-pmd">
           <colgroup>
             <col class="kpi-col-machine">
             <col class="kpi-col-operator">
             <col class="kpi-col-color">
             <col class="kpi-col-output">
             <col span="8" class="kpi-col-metric">
-            <col span="2" class="kpi-col-pct">
+            <col class="kpi-col-pct">
+            <col class="kpi-col-adherence">
             <col class="kpi-col-handover">
           </colgroup>
           <thead><tr>

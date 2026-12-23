@@ -272,7 +272,7 @@ export function isReadOnlyDevice(): boolean {
 // locked, nothing is auto-carried or mirrored, and navigating away
 // discards whatever the browse left behind. The worker picks Operator +
 // Supervisor and taps ✅ Confirm — from then on the tuple is live: grid
-// entry opens, Count Start carries over, and the 60 s mirror broadcasts
+// entry opens, Count Start carries over, and the 5 min mirror broadcasts
 // it to PMD_LiveStatus (main.ts wires the mirror gate to the same
 // registry). An unfinished order inherits onto the next shift's view but
 // needs a fresh confirmation there — each shift's crew vouches for its

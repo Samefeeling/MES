@@ -7,7 +7,7 @@
 > re-reading the whole codebase.
 
 Backend-agnostic, real-time shift production tracking for the Precision
-Moulding Department (8 machines, 3 shifts, 30-min slots). Rebuilt from the
+Moulding Department (injection presses and hot stamp, 3 shifts, 30-min slots). Rebuilt from the
 DEMO per `PMD_Dashboard_Spec.md` v1.0.
 
 ## Stack

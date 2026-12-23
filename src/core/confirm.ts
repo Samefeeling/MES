@@ -3,7 +3,7 @@
 //
 // The floor's junk-data problem: browsing presses/orders used to leave
 // half-created (machine, shift, job) tuples behind (an auto-carried
-// Count Start, a co-run seeded timeline), and the 60 s live mirror then
+// Count Start, a co-run seeded timeline), and the 5 min live mirror then
 // broadcast them to PMD_LiveStatus forever. The fix is an explicit
 // operator confirmation: after picking machine + order + operator +
 // supervisor, the worker taps ✅ Confirm — only THEN does the tuple

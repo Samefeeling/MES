@@ -585,20 +585,20 @@ export function buildSide(): string {
   const targetTitle = tgt == null
     ? 'No JobOper_ProdStandard on the planning row — Shift Target cannot be computed.'
     : `Shift Target = the smaller of Job Left and (8h − hours used by earlier orders this shift − changeover time) ÷ ${o!.qtyPerHr} h/piece.`;
-  return `<aside class="op-side">
+  return `<aside class="op-side"><div class="side-counters">
     <div class="side-title">Shift counters</div>
     ${
       batchCompanions().length
         ? `<div class="batch-side-note">⛓ Batch of ${batchCompanions().length + 1} orders — no counter needed: Good and Reject per order are entered at sign-off.</div>`
         : ''
     }
-    <div class="sk"><label>Job left</label><b data-live="jobLeft">${jobLeft}</b><span class="jl-warn" data-live="jlWarn" title="${escapeHtml(jobLeftWarnTitle())}"${S!.unsignedEarlier.length ? '' : ' style="display:none"'}>⚠</span></div>
-    <div class="sk"><label title="${escapeHtml(targetTitle)}">Shift Target</label><b title="${escapeHtml(targetTitle)}">${targetDisplay}</b></div>
+    <div class="sk sk-half"><label>Job left</label><b data-live="jobLeft">${jobLeft}</b><span class="jl-warn" data-live="jlWarn" title="${escapeHtml(jobLeftWarnTitle())}"${S!.unsignedEarlier.length ? '' : ' style="display:none"'}>⚠</span></div>
+    <div class="sk sk-half"><label title="${escapeHtml(targetTitle)}">Shift Target</label><b title="${escapeHtml(targetTitle)}">${targetDisplay}</b></div>
     <div class="sk"><label>Count Start</label><input class="count-input${outputWarning ? ' count-invalid' : ''}" type="text" inputmode="numeric" pattern="[0-9]*" data-meta="cstart" value="${cs}" aria-invalid="${outputWarning ? 'true' : 'false'}" ${rdo}${rdoTitle}></div>
     <div class="sk"><label>Count End</label><input class="count-input${outputWarning ? ' count-invalid' : ''}" type="text" inputmode="numeric" pattern="[0-9]*" data-meta="cend" value="${ce}" aria-invalid="${outputWarning ? 'true' : 'false'}" ${rdo}${rdoTitle}></div>
     ${cavityRow(rdo, rdoTitle)}
-    <div class="sk"><label>Total Reject</label><b class="r" data-live="totalReject">${totalReject}</b></div>
-    <div class="sk"><label${cav > 1 ? ` title="(Count End − Count Start) × ${cav} cavities − Reject"` : ''}>Total Good${cav > 1 ? ` <span class="cavity-tag">×${cav}</span>` : ''}</label><b class="g${outputWarning ? ' count-invalid' : ''}" data-live="totalGood">${good}</b></div>
+    <div class="sk sk-half"><label>Total Reject</label><b class="r" data-live="totalReject">${totalReject}</b></div>
+    <div class="sk sk-half"><label${cav > 1 ? ` title="(Count End − Count Start) × ${cav} cavities − Reject"` : ''}>Total Good${cav > 1 ? ` <span class="cavity-tag">×${cav}</span>` : ''}</label><b class="g${outputWarning ? ' count-invalid' : ''}" data-live="totalGood">${good}</b></div>
     <div class="count-warning" data-live="outputWarn" role="alert"${outputWarning ? '' : ' hidden'}>${outputWarning ? escapeHtml(outputWarning.message) : ''}</div>
     <div class="sk"><label>Purge (kg)</label><input type="text" inputmode="numeric" pattern="[0-9]*" data-meta="purge" value="${purge}" ${rdo}${rdoTitle}></div>
     <div class="photos">
@@ -615,7 +615,7 @@ export function buildSide(): string {
             : ''
       }>📷 Take photo</button>
       <input type="file" accept="image/*" capture="environment" data-photo-file hidden>
-    </div>
+    </div></div>
     <div class="handover">
       <div class="handover-title">Handover${lastShiftLink()}</div>
       <div class="handover-grid">

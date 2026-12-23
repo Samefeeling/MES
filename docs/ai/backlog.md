@@ -41,7 +41,6 @@
       `PMD_RejectCategories`, surface as an ℹ️ hover/popover on each D-code
       row so operators see "Incomplete fill; cold/sharp edges…".
 - [ ] Trace view: add OEE% / Yield% columns and a date-grouped chart.
-- [ ] Operator sheet: "previous shift handover" read-only banner (spec §5.8).
 - [ ] Auto-fill rules (spec §5.9) — deferred from v1.
 
 ## P4 — platform
@@ -55,7 +54,6 @@
 
 ## Tech debt / nice-to-have
 
-- [ ] Component/e2e tests (currently business-logic unit tests only).
 - [ ] Batch SharePoint writes via `$batch` instead of serial MERGE in
       `lockShift` (atomicity + fewer round-trips).
 - [ ] Multi-device live sync of in-progress (unsaved) shift edits — today

@@ -282,7 +282,7 @@ export interface PmdDataLayer {
   /** Flush every unsigned editCache entry to the backing store as a
    *  "live snapshot" so other clients can see this iPad's in-progress
    *  work without waiting for Sign Off & Save. Fire-and-forget; the
-   *  operator poll calls this every 60 s. No-op for stores that
+   *  operator poll calls this every 5 min. No-op for stores that
    *  share state in-process (memory DAL). */
   pushLiveSnapshot?(): Promise<void>;
 

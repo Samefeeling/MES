@@ -28,8 +28,8 @@ export class SharePointDataLayer extends SharePointAudit implements PmdDataLayer
 
   /**
    * Reentrancy guard for pushLiveSnapshot. operatorPollTick is
-   * fire-and-forget on a 60 s setInterval, so if a snapshot's network
-   * work takes longer than 60 s (slow Wi-Fi + N upserts × 3 round
+   * fire-and-forget on a 5 min setInterval, so if a snapshot's network
+   * work takes longer than 5 min (slow Wi-Fi + N upserts × 3 round
    * trips) the next tick used to start a SECOND snapshot in parallel,
    * which stacked onto the third, fourth, … until Safari's 6-
    * concurrent-connections cap was saturated and the tab locked up.
@@ -575,7 +575,7 @@ export class SharePointDataLayer extends SharePointAudit implements PmdDataLayer
    * copies the row across and deletes it from here, so the two lists
    * never hold the same tuple simultaneously beyond a brief window.
    *
-   * Called from the operator poll tick (every 60 s) and right after
+   * Called from the operator poll tick (every 5 min) and right after
    * multiFillApply so the new status pattern shows up immediately.
    * Fire-and-forget; a failure just means the live view is up-to-60-s
    * stale until the next tick succeeds.
@@ -598,7 +598,7 @@ export class SharePointDataLayer extends SharePointAudit implements PmdDataLayer
 
   /**
    * Forget a tuple the worker never confirmed: drop its editCache entry +
-   * authorship mark so the 60 s mirror can't re-broadcast it, and
+   * authorship mark so the 5 min mirror can't re-broadcast it, and
    * best-effort delete any PMD_LiveStatus row an earlier tick already
    * pushed. This is the "unconfirmed cache is cleared" half of the
    * confirm flow — signed-off PMD_Production rows are never touched.
@@ -645,7 +645,7 @@ export class SharePointDataLayer extends SharePointAudit implements PmdDataLayer
 
   protected async pushLiveSnapshotInner(): Promise<void> {
     // PartNum lookup for the live mirror. Cached for 5 min so we don't
-    // re-download the whole Planning CSV every 60 s — see
+    // re-download the whole Planning CSV every 5 min — see
     // partNumByJobCache field comment.
     const partNumByJob = await this.getPartNumByJob();
     const now = new Date();
@@ -656,7 +656,7 @@ export class SharePointDataLayer extends SharePointAudit implements PmdDataLayer
       // ONLY tuples this device authored. A cache entry backfilled from
       // PMD_LiveStatus for viewing another press must never be
       // re-broadcast: a device that glanced at a shift once would
-      // otherwise republish that stale copy every 60 s, overwriting the
+      // otherwise republish that stale copy every 5 min, overwriting the
       // editing iPad's fresh mirror (the Batt2 "full timeline collapsed
       // to one slot" echo loop).
       if (!this.dirtyTuples.has(key)) continue;

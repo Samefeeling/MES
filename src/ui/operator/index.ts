@@ -151,7 +151,7 @@ export function operatorPollTick(): void {
   if (!S) return;
   renderNowLine();
   // The PMD_LiveStatus mirror is NOT pushed from here any more: it runs
-  // app-lifetime from main.ts (60 s tick + on-wake push), so leaving the
+  // app-lifetime from main.ts (5 min tick + on-wake push), so leaving the
   // operator page — or the route timer being cleared — can no longer
   // silence this device's mirror. The DAL's own stuck-guard watchdog
   // handles reentrancy.

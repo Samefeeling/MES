@@ -425,7 +425,7 @@ export async function multiFillApply(
   // 600-800 ms (REST + render) down to a single render.
   render();
   // Kick a live snapshot push so other iPads see the new status pattern
-  // without waiting up to 60 s for the next poll tick. Fire-and-forget.
+  // without waiting up to 5 min for the next poll tick. Fire-and-forget.
   if (dalRef.pushLiveSnapshot) void dalRef.pushLiveSnapshot();
   // One report per CONTINUOUS D/I block. Extending an existing block finds
   // the same start slot and edits the same EventKey; a later, separate block

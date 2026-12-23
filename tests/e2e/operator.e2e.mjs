@@ -166,6 +166,11 @@ try {
   });
   s = await step('unlock dialog', () => page.click('[data-unlock]'));
   check.ok(/Unlock/.test(s.modalTitle ?? ''), 'a signed-in supervisor is asked to confirm the unlock');
+  s = await step('unlock without a reason', () => page.click('#mc [data-mod="confirm"]'));
+  check.ok(s.banners.includes('lock-banner'), 'an unlock with no name or reason is refused');
+  check.ok(/Unlock/.test(s.modalTitle ?? ''), 'and the dialog stays open to give them');
+  await page.selectOption('#mc [data-unlock-who]', 'Jeff Penn');
+  await page.click('#mc [data-reason] >> nth=0');
   s = await step('unlocked', () => page.click('#mc [data-mod="confirm"]'));
   check.ok(!s.banners.includes('lock-banner'), 'unlocking lifts the lock');
   check.ok(s.banners.includes('reopened-banner'), 'and marks the sheet reopened for correction');

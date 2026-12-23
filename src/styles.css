@@ -255,15 +255,20 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 /* min-width = the colgroup's own widths (250 + 100 + 11×72 + 230), so the
    fixed layout never has to squeeze a metric column. Bump it when a
    column is added or removed. */
-.kpi-table{background:#fff;font-variant-numeric:tabular-nums;border:0;border-radius:0;overflow:visible;min-width:1632px;table-layout:fixed}
+.kpi-table{background:#fff;font-variant-numeric:tabular-nums;border:0;border-radius:0;overflow:visible;min-width:1492px;table-layout:fixed}
 .kpi-col-machine{width:250px}
 .kpi-col-operator{width:120px}
 .kpi-table td.kpi-op-cell{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .kpi-table td.kpi-op-count{font-weight:800;cursor:help}
 .kpi-col-color{width:100px}
+.kpi-pmd .kpi-col-metric{width:92px}
 .kpi-col-metric{width:80px}
 .kpi-col-output{width:118px}
-.kpi-col-pct{width:104px}
+.kpi-col-pct{width:100px}
+.kpi-col-adherence{width:172px}
+.kpi-pmd{min-width:1802px}
+/* A figure's heading stands over its figures, with no letter cut off. */
+.kpi-pmd thead th:nth-child(n+4):nth-child(-n+14){text-align:right;letter-spacing:0}
 .kpi-col-handover{width:230px}
 .kpi-table td.num,.kpi-table th{white-space:nowrap}
 .kpi-table td.green{color:#15803d;font-weight:800}
@@ -294,6 +299,9 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .kpi-table tfoot th,.kpi-table tfoot td{position:sticky;bottom:0;z-index:2;background:#f8fafc}
 /* Collapse toggle on each machine row. */
 .kpi-toggle{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--bd);background:#fff;color:var(--theme-dark);border-radius:6px;font-weight:800;font-size:16px;cursor:pointer;margin-right:6px;line-height:1;padding:0}
+.kpi-toggle{position:relative}
+/* A finger's worth of button round a small mark: the row is 30px high. */
+.kpi-toggle::after{content:'';position:absolute;inset:-5px -4px}
 .kpi-toggle:hover{background:#eff6ff;border-color:var(--theme-dark)}
 /* Second toggle on machine row: per-Job# rollup across all shifts in
    the period. ">" collapsed → "⌄" expanded. */
@@ -348,6 +356,7 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .sn-meta{grid-area:meta;font-size:13px;opacity:.85}
 .sn-meta em{font-style:normal;font-weight:700}
 @media (max-width:700px){.stopped-now button{grid-template-columns:90px 1fr;grid-template-areas:'mc time' 'what what' 'meta meta'}}
+.kpi-unrated-note{margin-top:8px;padding:8px 12px;border:1px solid #fcd34d;border-radius:8px;background:#fffbeb;color:#78350f;font-size:13px;line-height:1.45}
 .kpi-reliability{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--bd);font-size:13px;color:var(--tx)}
 .kpi-reliability b{font-variant-numeric:tabular-nums}
 .kpi-reliability small{flex-basis:100%;color:var(--mu)}
@@ -744,7 +753,7 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 .op-grid tr.row-qc td.qc-supervisor{background:#fef3c7;border-left:3px solid #f59e0b;border-right:3px solid #f59e0b}
 .op-grid tr.row-qc td.is-signed{background:#dcfce7}
 .op-grid tr.row-qc td.is-signed.qc-supervisor{background:#86efac;border-left-color:#15803d;border-right-color:#15803d}
-.qc-btn{width:100%;height:42px;border:0;background:transparent;font-size:15px;font-weight:800;color:#64748b;letter-spacing:.3px;cursor:pointer;padding:0;font-variant-numeric:tabular-nums}
+.qc-btn{width:100%;border:0;background:transparent;font-size:15px;font-weight:800;color:#64748b;letter-spacing:.3px;cursor:pointer;padding:0;font-variant-numeric:tabular-nums}
 .qc-btn:focus{outline:3px solid var(--theme-dark);outline-offset:-3px}
 .row-qc td.qc-supervisor .qc-btn{color:#92400e}
 .row-qc td.is-signed .qc-btn{color:#166534}
@@ -800,6 +809,7 @@ html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe
 
 /* ===== side summary ===== */
 .op-side{width:270px;display:flex;flex-direction:column;gap:8px;background:var(--theme-panel);padding:12px;border-radius:10px;border:2px solid var(--theme-accent)}
+.side-counters{display:flex;flex-direction:column;gap:8px}
 .side-title{font-size:14px;font-weight:800;color:var(--theme-on-base);text-transform:uppercase;letter-spacing:.6px;border-bottom:2px solid var(--theme-accent);padding-bottom:6px}
 .op-side .sk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--theme-on-base);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
 .op-side .sk label{flex:1}
@@ -1746,6 +1756,33 @@ button.die-maint-badge.wo-ok:hover{background:#dcfce7;border-color:#4ade80}
 @keyframes toast-in{from{opacity:0;transform:translateY(-10px)}}
 /* The bare element baked into the SharePoint shell, before its first message. */
 #toast.toast{display:none}
+
+/* ===== iPad landscape: room for fingers =====
+   The side panel used to be a 270px column taller than the grid, and its
+   height set the zoom of the whole sheet (60 % on the floor iPad) while the
+   grid's columns had width to spare. Wider and shorter, the grid decides,
+   and everything on the sheet comes out larger. */
+@media (min-width:901px){
+  .op-side{width:430px;flex:0 0 auto}
+  .side-counters{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+  .side-counters>*{grid-column:1 / -1}
+  .side-counters>.sk-half{grid-column:auto}
+  .op-side .sk input,.op-side .sk select.cav-val{width:210px;min-height:56px;font-size:24px}
+  .op-side .handover-grid{min-height:270px}
+  .op-side .handover-grid textarea{min-height:80px}
+  .op-side .photos{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:10px}
+  .op-side .photos-head{display:contents}
+  .op-side .photo-strip{grid-column:1 / -1;order:9}
+  .op-side .mango-btn{min-height:56px}
+  .op-side .photo-take{min-height:56px;font-size:18px}
+  .op-side .mic-btn{width:56px;height:44px}
+  .shift-btn,.ab-date-input,.btn-load,.btn-save{min-height:60px;font-size:18px}
+  .ab-zoom-btn{width:58px;height:58px}
+  .ab-zoom-val{height:58px;font-size:15px}
+}
+/* The whole Quality Check cell is the button, not a strip across it. */
+.op-grid tr.row-qc td{height:64px}
+.qc-btn{height:62px}
 
 /* ===== iPad-narrow tweaks ===== */
 @media (max-width:900px){

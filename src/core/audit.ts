@@ -90,7 +90,7 @@ export function correctionsOf(entries: readonly AuditEntry[]): Correction[] {
     .map((unlock) => {
       const same = (e: AuditEntry): boolean =>
         e.machineCode === unlock.machineCode && e.shiftId === unlock.shiftId && e.jobNumber === unlock.jobNumber;
-      const next = sorted.find((e) => same(e) && e.at > unlock.at && !used.has(e));
+      const next = sorted.slice(sorted.indexOf(unlock) + 1).find((e) => same(e) && !used.has(e));
       const resign = next?.action === 'Re-sign' ? next : null;
       if (resign) used.add(resign);
       return { unlock, resign };

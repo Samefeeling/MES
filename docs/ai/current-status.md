@@ -2,12 +2,8 @@
 
 > Snapshot of where the project is. Update this when state changes.
 
-**Branch**: `claude/rewrite-production-app-e18pD` → PR #1
-(`github.com/Samefeeling/MES/pull/1`). Push here; the PR updates itself.
-**Do NOT open new PRs.**
-
-**Build health**: `tsc --noEmit` clean · 56/56 Vitest pass · `npm run build`
-ok (~76 KB JS / 24 KB gzip).
+**Branch**: `claude/soc-module`. Push here. CI (`.github/workflows/ci.yml`)
+runs typecheck, both test suites and the build on every push to it.
 
 **Two npm packages, two installs.** The dashboard is this package; the
 Assembly board is `assembly/`, with its own package.json and lockfile. A
@@ -21,9 +17,34 @@ and the command to fix them (`npm install` / `npm run setup:assembly`).
 Deliberately not a `postinstall`: that would couple installing the
 dashboard to Assembly's registry being reachable.
 
-## SOC module (branch `claude/soc-module`, 2026-12-08, not committed)
+## SOC module (2026-12-08)
 
 SOC button after Die # → `#/soc/<press>/<die>`; standards per die × press × part, history with conditions (Open-Meteo air temp/RH), photo batches to `PMDSOC/Photos`, supervisor review of AI readings, import of `PMDSOC/Export`. The operator sheet's 📷 photos now upload at once to `PMDSOC/Photos/<die>/<press>/<date> <Shift> <job>/` (job.json + PMD_SOCRead) instead of PMD_Production attachments, so the office PC can read them into PMD_SOCRecord. Tests on Node 18: `npm run test:node18` (vitest 3 from `assembly/`; root vitest 4 needs Node 20). See `/docs/SOC.md`. Verified on the memory backend in the browser (tablet size) and with `tests/soc*.test.ts` against the fake site. **Not yet done**: import into the real site, deploy, the two Power Automate flows, tower/chiller water temperature (waiting on sensors). The SOC page makes one external request (`api.open-meteo.com`).
+
+## MES review, 2026-12-23
+
+- **Last shift's handover on the operator sheet** (`ui/operator/last-shift.ts`,
+  `core/shift-handover.ts`): an unread bar and a dialog; read stamps are kept
+  per device and press in localStorage.
+- **Safety stops**: a SAF code opens a notice and writes a Handover · Machine
+  line; the KPI page counts them (`core/stops.ts`), unsigned shifts included.
+  They are coded machine stops, not injury or near-miss reports.
+- **Stopped now** on Live Status: breakdowns, and changeovers past their
+  standard, with the minutes since the half-hour they were first recorded in.
+- **MTTR / MTBF** under the Downtime Pareto, from the half-hour records.
+  PMD_BreakDownlog holds hour totals per order and shift, so it cannot give a
+  count of stops. A stop shorter than half an hour reads as half an hour.
+- **PMD_AuditLog**: a list the app makes on the first unlock. One row per
+  Unlock and per Re-sign with who, why and the figures. If it cannot be
+  written the unlock still goes through and says so.
+- **Supervisor mode** ends after 15 min idle on an iPad, 60 on a PC, and
+  waits after five wrong passwords.
+- **System check** (supervisor, the tag beside the page): version, last link
+  to SharePoint, clock, and list sizes against the 5,000-row view limit.
+- **Operator sheet layout** on a landscape tablet: the side panel is 430px
+  wide and no longer taller than the grid, which used to set the zoom.
+- Not checked on the tenant: creating PMD_AuditLog, the list-size read, and
+  the clock check against the server's Date header.
 
 ## Done & working
 

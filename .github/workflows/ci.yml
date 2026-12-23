@@ -1,7 +1,7 @@
 name: MES and Assembly
 on:
   push:
-    branches: [claude/operator-shift-target-logic-wn5ebj]
+    branches: [claude/soc-module]
   pull_request:
 jobs:
   test-build:

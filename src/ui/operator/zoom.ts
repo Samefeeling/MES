@@ -75,8 +75,23 @@ function measureFitZoom(): number {
   // Chrome above + .vw padding below never scale — subtract at face value.
   // The top bar is position:sticky, so its offsetHeight is scroll-stable.
   const topBar = document.querySelector<HTMLElement>('.top');
-  const availH = window.innerHeight - (topBar?.offsetHeight ?? 56) - 28;
-  return fitDispZoom(availH, sheetH);
+  const banners = [...document.querySelectorAll<HTMLElement>('#backendBanner, #deviceBanner')];
+  const availH =
+    window.innerHeight - (topBar?.offsetHeight ?? 56) - banners.reduce((a, b) => a + b.offsetHeight, 0) - 28;
+  // At zoom 1 the sheet is as narrow as it gets, so rows wrap that will not
+  // once it is scaled down and has the width again. Measure it as it will be
+  // painted, and grow into the room that turns out to be there.
+  let best = fitDispZoom(availH, sheetH);
+  for (let i = 0, z = best; i < 4; i++) {
+    document.body.style.setProperty('--disp-zoom', String(z));
+    const h = sheet.getBoundingClientRect().height;
+    if (h > availH + 1) break;
+    best = z;
+    const next = Math.min(1, (z * availH) / h);
+    if (next - z < 0.005) break;
+    z = next;
+  }
+  return best;
 }
 
 /** Resolve the pref to an effective factor, paint it, sync the % label.
